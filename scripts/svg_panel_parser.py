@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+"""
+A tool that converts tranlates an SVG into the C++ components for VCVRack.
+"""
 
 import sys
 import os
@@ -863,6 +866,7 @@ def UsageExit(message):
 
 
 if __name__ == "__main__":
+  IPython.embed()
   parser = argparse.ArgumentParser()
 
   parser.add_argument(
