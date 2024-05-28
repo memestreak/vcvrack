@@ -1,6 +1,28 @@
 #!/usr/bin/env python3
 """
 A tool that converts tranlates an SVG into the C++ components for VCVRack.
+
+USAGE
+svg_panel_parser.py INPUT_SVG_FILENAME [--output_style OUTPUT_STYLE]
+
+example
+# Inkscape
+./svg_panel_parser.py ../res/af_des_test.svg
+# Affinity Design
+./svg_panel_parser.py ../res/MyModule.svg
+
+OUTPUT_STYLE:
+  raw    : A debug dump of the parsed FILE
+  define : TODO, as we shouldn't have to be invoked twice for the header, etc.
+  class  : TODO, as we shouldn't have to be invoked twice for the header, etc.
+
+Working notes
+This script is a library that captures the SVG parsing aspects of the VCV Rack
+helper.py script.
+
+TODO: Include overview
+TODO: Include usage statement.
+
 """
 
 import sys
@@ -8,7 +30,7 @@ import os
 import re
 import json
 import xml.etree.ElementTree
-import IPython
+# import IPython
 import argparse
 from enum import Enum
 
@@ -38,9 +60,6 @@ from enum import Enum
 
 # def is_valid_slug(slug):
 # 	return re.match(r'^[a-zA-Z0-9_\-]+$', slug) != None
-
-
-
 
 
 # def create_plugin(slug, plugin_dir=None):
@@ -601,6 +620,8 @@ class ParseException(Exception):
     pass
 
 class Shape:
+  """An abstract bass class."""
+
   class ShapeType(Enum):
     RECTANGLE = 1
     CIRCLE = 2
@@ -636,6 +657,7 @@ class Rectangle(Shape):
     return Shape.ShapeType.RECTANGLE
 
   def __str__(self):
+    """Returns a human readable representation suitable for debugging."""
     return f"RECTANGLE top_left_cord={self.top_left_coord}"
 
 class Circle(Shape):
@@ -648,6 +670,7 @@ class Circle(Shape):
     return Shape.ShapeType.CIRCLE
 
   def __str__(self):
+    """Returns a human readable representation suitable for debugging."""
     return f"CIRCLE xy=({self.x},{self.y})"
 
 class SvgComponent:
@@ -761,6 +784,8 @@ class SvgComponent:
       return Shape.ComponentType.WIDGET
 
   def __str__(self):
+    """Returns a human readable representation suitable for debugging."""
+
     return f"""
     Component: {self.name}
         class: {self.class_name}
@@ -815,6 +840,7 @@ class SvgPanelParser:
     return components
 
   def __str__(self):
+    """Returns a human readable representation suitable for debugging."""
 
     return f"""
     {self.input_filename}
@@ -856,34 +882,37 @@ class SvgPanelParser:
     pass
 
 
-
 def UsageExit(message):
   """Prints the optional message an exits with an error code."""
 
   if messsage:
     print(str, file=sys.stderr)
+
   sys.exit(1)
 
 
 if __name__ == "__main__":
-  IPython.embed()
-  parser = argparse.ArgumentParser()
+  # This entry point is used for either debugging or to generate the the C++
+  # boiler plate based on the parsed SVG file.
 
-  parser.add_argument(
+  # IPython.embed()
+  argument_parser = argparse.ArgumentParser()
+
+  argument_parser.add_argument(
     "svg_filename", help="The SVG file to be parsed")
 
-  parser.add_argument("--output_style",
-                      type=str,
-                      choices=["raw", "define", "class"],
-                      default="raw",
-                      help="The format of our parsing output")
+  argument_parser.add_argument("--output_style",
+                               type=str,
+                               choices=["raw", "define", "class"],
+                               default="raw",
+                               help="The format of our parsing output")
 
-  args = parser.parse_args()
+  args = argument_parser.parse_args()
 
   svg_panel_parser = SvgPanelParser(args.svg_filename)
 
   svg_panel_parser.parse()
-  print("svg_panel is:\n" ,svg_panel_parser)
+  print("svg_panel is:\n", svg_panel_parser)
 
 
   # try:
