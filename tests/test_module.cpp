@@ -82,6 +82,47 @@ int main() {
 	m->processBypass(args);
 	CHECK(m->outputs[P::TRIG_OUTPUT + 3].getVoltage() == 6.f);
 
+	// Saved patches find their cables by these numbers.
+	CHECK(P::TRIG_INPUT == 0 && P::LEFT_INPUT == 1 && P::RIGHT_INPUT == 2 && P::VELOCITY_INPUT == 3);
+	CHECK(P::TRIG_OUTPUT == 0 && P::LEFT_OUTPUT == 4 && P::RIGHT_OUTPUT == 5 && P::VELOCITY_OUTPUT == 6 && P::OUTPUTS_LEN == 9);
+
+	// Velocity leaves all three outputs in the same step as the trigger, for the
+	// cable and the button alike. With no velocity cable every hit is full.
+	auto velocities = [&](float volts) {
+		for (int i = 0; i < 3; i++) CHECK(m->outputs[P::VELOCITY_OUTPUT + i].getVoltage() == volts);
+	};
+	auto rest = [&]() {
+		m->params[P::TRIG_PARAM].setValue(0);
+		m->inputs[P::TRIG_INPUT].voltages[0] = 0;
+		for (int i = 0; i < 4800; i++) m->process(args);
+	};
+	for (int i = 0; i < 3; i++) m->outputs[P::VELOCITY_OUTPUT + i].channels = 1;
+	rest();
+	velocities(10);
+	m->inputs[P::VELOCITY_INPUT].channels = 1;
+	for (float volts : {0.08f, 4.f, 10.f, 1.5f})
+		for (bool button : {false, true}) {
+			m->inputs[P::VELOCITY_INPUT].voltages[0] = volts;
+			(button ? m->params[P::TRIG_PARAM].value : m->inputs[P::TRIG_INPUT].voltages[0]) = button ? 1 : 10;
+			m->process(args);
+			CHECK(m->outputs[P::TRIG_OUTPUT].getVoltage() == 10.f);
+			velocities(volts);
+			rest();
+			m->inputs[P::VELOCITY_INPUT].voltages[0] = 9;
+			rest();
+			velocities(volts);
+		}
+	json_t* before = m->dataToJson();
+	m->inputs[P::VELOCITY_INPUT].channels = 0;
+	m->inputs[P::VELOCITY_INPUT].voltages[0] = 0;
+	m->params[P::TRIG_PARAM].setValue(1);
+	m->process(args);
+	velocities(10);
+	rest();
+	m->dataFromJson(before);
+	m->process(args);
+	velocities(1.5f);
+
 	// Texts survive saving, and undo in bursts.
 	context->engine->addModule(m);
 	history::State* h = context->history;

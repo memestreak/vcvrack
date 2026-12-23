@@ -28,10 +28,13 @@ PadModule::PadModule() {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	configButton(TRIG_PARAM, "Trigger");
 	configInput(TRIG_INPUT, "Trigger");
+	configInput(VELOCITY_INPUT, "Velocity");
 	configInput(LEFT_INPUT, "Left/mono audio");
 	configInput(RIGHT_INPUT, "Right audio");
 	for (int i = 0; i < pad::TRIGGER_OUTS; i++)
 		configOutput(TRIG_OUTPUT + i, string::f("Trigger %d", i + 1));
+	for (int i = 0; i < pad::VELOCITY_OUTS; i++)
+		configOutput(VELOCITY_OUTPUT + i, string::f("Velocity %d", i + 1));
 	configOutput(LEFT_OUTPUT, "Left/mono audio");
 	configOutput(RIGHT_OUTPUT, "Right audio");
 }
@@ -46,6 +49,12 @@ bool PadModule::processTrigger(bool button, float dt) {
 	}
 	lights[HIT_LIGHT].setBrightnessSmooth(hit ? 1.f : 0.f, dt);
 	return hit;
+}
+
+void PadModule::processVelocity(bool hit, float dt) {
+	float held = velocity.process(inputs[VELOCITY_INPUT].getNormalVoltage(pad::VelocityHold::FULL_VOLTS), hit, dt);
+	for (int i = 0; i < pad::VELOCITY_OUTS; i++)
+		outputs[VELOCITY_OUTPUT + i].setVoltage(held);
 }
 
 void PadModule::processAudio(bool hit, float dt) {
@@ -74,18 +83,21 @@ void PadModule::processAudio(bool hit, float dt) {
 
 void PadModule::process(const ProcessArgs& args) {
 	bool hit = processTrigger(params[TRIG_PARAM].getValue() > 0.5f, args.sampleTime);
+	processVelocity(hit, args.sampleTime);
 	processAudio(hit, args.sampleTime);
 }
 
 void PadModule::processBypass(const ProcessArgs& args) {
 	// Bypassed, only the button stops working: cables stay connected through.
 	bool hit = processTrigger(false, args.sampleTime);
+	processVelocity(hit, args.sampleTime);
 	processAudio(hit, args.sampleTime);
 }
 
 void PadModule::onReset(const ResetEvent& e) {
 	Module::onReset(e);
 	trigger = {};
+	velocity = {};
 	for (int i = 0; i < TEXTS_LEN; i++)
 		setText(i, "");
 }
@@ -94,10 +106,14 @@ json_t* PadModule::dataToJson() {
 	json_t* root = json_object();
 	for (int i = 0; i < TEXTS_LEN; i++)
 		json_object_set_new(root, TEXT_KEYS[i], json_stringn(texts[i].c_str(), texts[i].size()));
+	json_object_set_new(root, "velocity", json_real(velocity.held));
 	return root;
 }
 
 void PadModule::dataFromJson(json_t* root) {
+	json_t* held = json_object_get(root, "velocity");
+	if (json_is_number(held))
+		velocity.held = math::clamp((float) json_number_value(held), 0.f, pad::VelocityHold::FULL_VOLTS);
 	for (int i = 0; i < TEXTS_LEN; i++) {
 		json_t* text = json_object_get(root, TEXT_KEYS[i]);
 		if (json_is_string(text))

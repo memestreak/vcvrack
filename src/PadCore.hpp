@@ -6,6 +6,7 @@ namespace pad {
 
 constexpr int MAX_CHANNELS = 16;
 constexpr int TRIGGER_OUTS = 4;
+constexpr int VELOCITY_OUTS = 3;
 
 /** Combines the trigger input with the button.
 The input's voltage passes through untouched. A click adds one 10 V pulse, with
@@ -74,6 +75,25 @@ struct StartupMute {
 		gain = hit ? 1.f : gain + dt / FADE_SECONDS;
 		if (gain > 1.f) gain = 1.f;
 		return gain;
+	}
+};
+
+/** Holds the velocity of this pad's last hit, so that all pads can share one
+velocity cable. It keeps following the cable for a moment after a hit, in case
+the velocity comes slightly later than the trigger. A millisecond is about one
+MIDI message on a cable, so only a key pressed together with it can slip in. */
+struct VelocityHold {
+	static constexpr float FULL_VOLTS = 10.f, FOLLOW_SECONDS = 0.001f;
+
+	float held = FULL_VOLTS, follow = 0.f;
+
+	float process(float velocity, bool hit, float dt) {
+		if (hit) follow = FOLLOW_SECONDS;
+		if (follow > 0.f) {
+			held = velocity < 0.f ? 0.f : velocity > FULL_VOLTS ? FULL_VOLTS : velocity;
+			follow -= dt;
+		}
+		return held;
 	}
 };
 

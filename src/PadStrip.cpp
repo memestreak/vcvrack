@@ -12,6 +12,7 @@ struct Jack : app::SvgPort {
 	}
 };
 struct TriggerJack : Jack { TriggerJack() : Jack("res/JackTrigger.svg") {} };
+struct VelocityJack : Jack { VelocityJack() : Jack("res/JackVelocity.svg") {} };
 struct AudioJack : Jack { AudioJack() : Jack("res/JackAudio.svg") {} };
 
 /** The flat round button, which lights up on every hit. */
@@ -67,6 +68,9 @@ struct PadStripWidget : app::ModuleWidget {
 		addParam(createParamCentered<HitButton>(at(standard::BUTTON), module, PadModule::TRIG_PARAM));
 		for (int i = 0; i < pad::TRIGGER_OUTS; i++)
 			addOutput(createOutputCentered<TriggerJack>(at(standard::TRIG_OUT[i]), module, PadModule::TRIG_OUTPUT + i));
+		addInput(createInputCentered<VelocityJack>(at(standard::VELOCITY_IN), module, PadModule::VELOCITY_INPUT));
+		for (int i = 0; i < pad::VELOCITY_OUTS; i++)
+			addOutput(createOutputCentered<VelocityJack>(at(standard::VELOCITY_OUT[i]), module, PadModule::VELOCITY_OUTPUT + i));
 		for (int i = 0; i < 2; i++) {
 			addInput(createInputCentered<AudioJack>(at(standard::AUDIO_IN[i]), module, PadModule::LEFT_INPUT + i));
 			addOutput(createOutputCentered<AudioJack>(at(standard::AUDIO_OUT[i]), module, PadModule::LEFT_OUTPUT + i));

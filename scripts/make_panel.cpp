@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
 	std::string fonts = argv[1], res = argv[2];
 	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
 	Font wordmark(fonts + "/SpaceGrotesk-Medium.ttf"); // as in the Magpie logo
-	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6";
+	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6", *lavender = "#b69cf0";
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
 	p += "<g transform=\"translate(" + num(LOGO.x) + " " + num(LOGO.y) + ") scale(" + num(LOGO.w / 44) + ")\"><path fill=\""
@@ -159,21 +159,25 @@ int main(int argc, char** argv) {
 		p += rect({8, y - 0.5f, 26, 1}, 0, color) + rect({86, y - 0.5f, 26, 1}, 0, color);
 	};
 	auto label = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, 7.5f, ink); };
-	heading("TRIGGER", 150, orange);
+	heading("TRIGGER", TRIG_HEADING, orange);
 	p += rect(TRIG_PLATE, 3, plate);
-	label("IN", 30, 170);
-	label("TRIG", 30, 208);
-	label("OUT", 84, 170);
-	heading("AUDIO", 256, blue);
+	label("IN", TRIG_IN.x, 122);
+	label("TRIG", BUTTON.x, 160);
+	label("OUT", 84, 122);
+	heading("VELOCITY", VELOCITY_HEADING, lavender);
+	p += rect(VELOCITY_PLATE, 3, plate);
+	label("IN", VELOCITY_IN.x, 217);
+	label("OUT", VELOCITY_OUT[1].x, 217);
+	heading("AUDIO", AUDIO_HEADING, blue);
 	p += rect(AUDIO_PLATE, 3, plate);
-	label("IN", 60, 270);
-	label("OUT", 60, 322);
-	for (float y : {304.f, 357.5f}) {
-		label("L/MONO", 35, y);
-		label("R", 85, y);
+	label("IN", 60, 273);
+	label("OUT", 60, 326);
+	for (float y : {307.5f, 361.5f}) {
+		label("L/MONO", AUDIO_IN[0].x, y);
+		label("R", AUDIO_IN[1].x, y);
 	}
 	write(res + "/PadStrip.svg", WIDTH, HEIGHT, p);
-	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Audio", blue)})
+	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Velocity", lavender), std::make_pair("Audio", blue)})
 		write(res + "/Jack" + jack.first + ".svg", JACK_SIZE, JACK_SIZE,
 			circle(11.9f, jack.second) + circle(10.5f, "#aab2ba") + circle(6.3f, "#0c0e10"));
 }

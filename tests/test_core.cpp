@@ -98,5 +98,20 @@ int main() {
 	g = gains([](int i) { return i < 28800 ? 5.f : 0.f; }, [](int i) { return i == 0 || i == 14400; });
 	CHECK(g[14399] == 0.f && g[14400] == 1.f);
 
+	// Velocity: full before any hit, the new value on the hit itself, then held.
+	pad::VelocityHold a, b;
+	CHECK(a.process(3, false, DT) == 10.f);
+	CHECK(a.process(0.08f, true, DT) == 0.08f);
+	for (int i = 0; i < 480; i++) a.process(0.08f, false, DT);
+	// Another pad's hit on the same cable, 10 ms later, changes only that pad.
+	CHECK(b.process(9, true, DT) == 9.f && a.process(9, false, DT) == 0.08f);
+	// A velocity that comes up to a millisecond late still counts; later doesn't.
+	a.process(2, true, DT);
+	for (int i = 0; i < 20; i++) a.process(2, false, DT);
+	CHECK(a.process(7, false, DT) == 7.f);
+	for (int i = 0; i < 48; i++) a.process(7, false, DT);
+	CHECK(a.process(1, false, DT) == 7.f);
+	CHECK(a.process(-3, true, DT) == 0.f && a.process(12, true, DT) == 10.f);
+
 	printf("core: %d checks passed\n", checks);
 }

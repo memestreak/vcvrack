@@ -11,19 +11,25 @@ struct Rect { float x, y, w, h; };
 constexpr float WIDTH = 120, HEIGHT = 380;
 
 constexpr Rect LOGO{8, 5, 13, 13};
-constexpr Rect NAME{8, 24, 104, 30};
-constexpr Rect NOTES{8, 58, 104, 80};
+constexpr Rect NAME{8, 23, 104, 28};
+constexpr Rect NOTES{8, 53.5f, 104, 44}; // three lines
 constexpr float NAME_SIZE = 17;
 // Capitals 7.5 tall and small letters 5.6, against 7.45 and 5.3 in VCV Notes.
 constexpr float NOTES_SIZE = 10.4f;
 
-constexpr Point TRIG_IN{30, 189}, BUTTON{30, 225};
-constexpr Rect TRIG_PLATE{56, 160, 56, 81};
-constexpr Point TRIG_OUT[4] = {{70.5f, 189}, {97.5f, 189}, {70.5f, 225}, {97.5f, 225}};
+constexpr float TRIG_HEADING = 105, VELOCITY_HEADING = 204, AUDIO_HEADING = 260;
 
-constexpr Point AUDIO_IN[2] = {{35, 286}, {85, 286}};
-constexpr Rect AUDIO_PLATE{8, 313, 104, 54};
-constexpr Point AUDIO_OUT[2] = {{35, 339}, {85, 339}};
+constexpr Point TRIG_IN{30, 141}, BUTTON{30, 177};
+constexpr Rect TRIG_PLATE{56, 112, 56, 81};
+constexpr Point TRIG_OUT[4] = {{70.5f, 141}, {97.5f, 141}, {70.5f, 177}, {97.5f, 177}};
+
+constexpr Point VELOCITY_IN{20.5f, 235};
+constexpr Rect VELOCITY_PLATE{37, 211, 75, 38};
+constexpr Point VELOCITY_OUT[3] = {{50, 235}, {74.5f, 235}, {99, 235}};
+
+constexpr Point AUDIO_IN[2] = {{35, 289}, {85, 289}};
+constexpr Rect AUDIO_PLATE{8, 317, 104, 55};
+constexpr Point AUDIO_OUT[2] = {{35, 343}, {85, 343}};
 
 constexpr float JACK_SIZE = 24, BUTTON_SIZE = 23;
 

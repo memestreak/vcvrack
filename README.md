@@ -8,6 +8,8 @@ of a drum's row.
   pulse, even while the input is held high.
 - **Audio in:** L and R is stereo, L alone is mono, R alone stays on the right.
 - **Audio out:** L and R is stereo. L alone is everything in mono.
+- **Velocity:** OUT holds the velocity of this pad's last hit, so one cable from
+  the keyboard can feed IN on every strip. With nothing in, every hit is full.
 - **Startup:** silent until the drum settles, because some drums play a hit by
   themselves every time a patch opens.
 

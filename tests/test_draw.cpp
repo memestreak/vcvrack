@@ -41,8 +41,17 @@ int main(int argc, char** argv) {
 		svg->loadFile(file);
 		return svg;
 	};
-	window::Svg *panel = load("res/PadStrip.svg"), *trigger = load("res/JackTrigger.svg"), *audio = load("res/JackAudio.svg");
+	window::Svg *panel = load("res/PadStrip.svg"), *trigger = load("res/JackTrigger.svg"), *audio = load("res/JackAudio.svg"), *velocity = load("res/JackVelocity.svg");
 	CHECK(panel->getSize().x == WIDTH && panel->getSize().y == HEIGHT);
+
+	std::vector<Point> round = {TRIG_IN, BUTTON, VELOCITY_IN};
+	for (Point p : TRIG_OUT) round.push_back(p);
+	for (Point p : VELOCITY_OUT) round.push_back(p);
+	for (Point p : AUDIO_IN) round.push_back(p);
+	for (Point p : AUDIO_OUT) round.push_back(p);
+	for (size_t i = 0; i < round.size(); i++)
+		for (size_t k = 0; k < i; k++)
+			CHECK(std::hypot(round[i].x - round[k].x, round[i].y - round[k].y) >= JACK_SIZE);
 
 	GLuint fbo, buffers[2];
 	glGenFramebuffers(1, &fbo);
@@ -64,7 +73,7 @@ int main(int argc, char** argv) {
 	const char* longNotes = "Tune low, short decay.\n\nThe second layer is the click. Keep it quiet, and check it "
 		"against the closed hat.\nTry the noise at half, then bring up the snap until it cuts through the mix.";
 	const char* names[] = {"Kick Drum", "Side Stick 2", "Crash Cymbal", "Snare Drum, long name"};
-	const char* sixLines = "Tune low\nShort decay\n\nSnap about 3/4, noise at half";
+	const char* threeLines = "Tune low\nShort decay\nSnap about 3/4";
 	for (int side = 0; side < 4; side++) {
 		bool editing = side == 3;
 		nvgSave(vg);
@@ -78,6 +87,8 @@ int main(int argc, char** argv) {
 		};
 		jack(TRIG_IN, trigger);
 		for (Point p : TRIG_OUT) jack(p, trigger);
+		jack(VELOCITY_IN, velocity);
+		for (Point p : VELOCITY_OUT) jack(p, velocity);
 		for (Point p : AUDIO_IN) jack(p, audio);
 		for (Point p : AUDIO_OUT) jack(p, audio);
 		nvgBeginPath(vg);
@@ -91,7 +102,7 @@ int main(int argc, char** argv) {
 			field.box.size = math::Vec(r.w, r.h);
 			field.multiline = !isName;
 			field.fontSize = isName ? NAME_SIZE : NOTES_SIZE;
-			field.text = isName ? names[side] : editing ? longNotes : sixLines;
+			field.text = isName ? names[side] : editing ? longNotes : threeLines;
 			field.cursor = field.text.size();
 			field.selection = editing && !isName ? field.cursor - 30 : field.cursor;
 			nvgSave(vg);
