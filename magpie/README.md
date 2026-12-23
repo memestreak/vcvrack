@@ -37,6 +37,9 @@ Copyright (c) 2026 Jeremy Ellington
 
 MIT, in `LICENSE`: use it for anything, and keep the copyright notice with it.
 
+The Magpie name and logo are not covered by the MIT license, and all rights in
+them are reserved. If you share a changed version, use your own name and logo.
+
 The fonts have their own license, the SIL Open Font License: Manrope's is in
 `res/fonts/OFL.txt`, and Space Grotesk's, used for the title, is in
 `res/fonts/OFL-SpaceGrotesk.txt`.

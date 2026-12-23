@@ -2,7 +2,7 @@
 RACK_DIR ?= $(HOME)/rack_sdk
 
 SOURCES += $(wildcard src/*.cpp)
-DISTRIBUTABLES += res LICENSE
+DISTRIBUTABLES += res LICENSE NOTICE
 EXTRA_FLAGS := -Wall -Wextra -Wno-unused-parameter
 FLAGS += $(EXTRA_FLAGS)
 
