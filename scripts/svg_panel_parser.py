@@ -1,4 +1,21 @@
 #!/usr/bin/env python3
+#
+# Based on helper.py from VCV Rack, https://github.com/VCVRack/Rack
+# Copyright (C) 2016-2023 VCV
+# Modified by Jeremy Ellington in 2024: split out the SVG panel parsing and
+# added other output styles.
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU General Public License as published by the Free Software
+# Foundation, either version 3 of the License, or (at your option) any later
+# version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+#
+# The license is in LICENSE-GPLv3.txt beside this file. It covers this script
+# only, not the rest of the repository.
 """
 A tool that converts tranlates an SVG into the C++ components for VCVRack.
 
