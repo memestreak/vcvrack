@@ -146,12 +146,13 @@ int main(int argc, char** argv) {
 	if (argc != 3) return 2;
 	std::string fonts = argv[1], res = argv[2];
 	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
+	Font wordmark(fonts + "/SpaceGrotesk-Medium.ttf"); // as in the Magpie logo
 	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6";
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
 	p += "<g transform=\"translate(" + num(LOGO.x) + " " + num(LOGO.y) + ") scale(" + num(LOGO.w / 44) + ")\"><path fill=\""
 		+ ink + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
-	p += semi.centered("PAD STRIP", 60, 11.5f, 7.5f, "#bbb8b6");
+	p += wordmark.centered("PAD STRIP", 60, LOGO.y + LOGO.h / 2, 9, "#bbb8b6");
 	p += rect(NAME, 3, field) + rect(NOTES, 3, field);
 	auto heading = [&](const char* text, float y, const char* color) {
 		p += bold.centered(text, 60, y, 8, color);

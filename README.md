@@ -27,3 +27,4 @@ Never change the slugs `Magpie` and `PadStrip`: saved patches find the module by
 them.
 
 The Manrope typeface is under the SIL Open Font License, in `res/fonts/OFL.txt`.
+So is Space Grotesk, the title's, in `res/fonts/OFL-SpaceGrotesk.txt`.
