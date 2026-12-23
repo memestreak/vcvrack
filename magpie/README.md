@@ -31,5 +31,9 @@ of another width needs only a layout like `src/Layout.hpp` and a widget like
 Never change the slugs `Magpie` and `PadStrip`: saved patches find the module by
 them.
 
-The Manrope typeface is under the SIL Open Font License, in `res/fonts/OFL.txt`.
+## License
+
+MIT, in `LICENSE`: use it for anything, and keep the copyright notice with it.
+
+The fonts have their own. The Manrope typeface is under the SIL Open Font License, in `res/fonts/OFL.txt`.
 So is Space Grotesk, the title's, in `res/fonts/OFL-SpaceGrotesk.txt`.

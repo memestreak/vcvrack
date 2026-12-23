@@ -2,7 +2,7 @@
   "slug": "Magpie",
   "name": "Magpie",
   "version": "2.1.0",
-  "license": "proprietary",
+  "license": "MIT",
   "brand": "Magpie",
   "author": "Jeremy",
   "minRackVersion": "2.6.0",
