@@ -1,0 +1,17 @@
+{
+  "slug": "Magpie",
+  "name": "Magpie",
+  "version": "2.0.0",
+  "license": "proprietary",
+  "brand": "Magpie",
+  "author": "Jeremy",
+  "minRackVersion": "2.6.0",
+  "modules": [
+    {
+      "slug": "PadStrip",
+      "name": "Pad Strip",
+      "description": "Name, notes, a four-way trigger split with a button, and stereo or mono audio for one drum sound.",
+      "tags": ["Multiple", "Utility"]
+    }
+  ]
+}

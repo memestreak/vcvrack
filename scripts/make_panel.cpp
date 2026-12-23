@@ -1,0 +1,178 @@
+// Writes the panel and jack SVGs. Rack's SVG renderer draws no text, so the
+// lettering becomes outlines here. Usage: make_panel <font folder> <res folder>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <initializer_list>
+#include <iterator>
+#include <string>
+#include <vector>
+#define STB_TRUETYPE_IMPLEMENTATION
+#include <stb_truetype.h>
+#include "Layout.hpp"
+
+using namespace standard;
+
+static std::string num(float v) {
+	char s[32];
+	snprintf(s, sizeof s, "%.3f", v);
+	return s;
+}
+
+/** One closed outline of a letter. */
+struct Contour {
+	std::string d;
+	std::vector<Point> points;
+
+	float area() const {
+		float sum = 0;
+		for (size_t i = 0; i < points.size(); i++) {
+			Point a = points[i], b = points[(i + 1) % points.size()];
+			sum += a.x * b.y - b.x * a.y;
+		}
+		return sum / 2;
+	}
+	/** Where a straight-sided outline crosses itself around one short edge, as at
+	the tip of an A, replaces that edge with the crossing point. NanoVG takes such
+	an outline for a convex shape and fills it solid. */
+	void uncross() {
+		if (d.find_first_of("QC") != std::string::npos) return;
+		if (points.front().x == points.back().x && points.front().y == points.back().y) points.pop_back();
+		size_t n = points.size();
+		for (size_t i = 0; n > 4 && i < n; i++) {
+			Point a = points[i], b = points[(i + 1) % n], c = points[(i + 2) % n], e = points[(i + 3) % n];
+			float ux = b.x - a.x, uy = b.y - a.y, vx = e.x - c.x, vy = e.y - c.y;
+			float cross = ux * vy - uy * vx;
+			if (cross == 0) continue;
+			float s = ((c.x - a.x) * vy - (c.y - a.y) * vx) / cross, t = ((c.x - a.x) * uy - (c.y - a.y) * ux) / cross;
+			if (s <= 0 || s >= 1 || t <= 0 || t >= 1) continue;
+			points[(i + 1) % n] = {a.x + s * ux, a.y + s * uy};
+			points.erase(points.begin() + (i + 2) % n);
+			n--;
+		}
+		d.clear();
+		for (Point p : points) d += (d.empty() ? "M" : "L") + num(p.x) + " " + num(p.y) + " ";
+	}
+	bool surrounds(const Contour& other) const {
+		auto range = [](const Contour& c) {
+			Rect r{1e9f, 1e9f, -1e9f, -1e9f}; // w and h hold the far corner
+			for (Point p : c.points)
+				r = {std::min(r.x, p.x), std::min(r.y, p.y), std::max(r.w, p.x), std::max(r.h, p.y)};
+			return r;
+		};
+		Rect a = range(*this), b = range(other);
+		return a.x <= b.x && a.y <= b.y && a.w >= b.w && a.h >= b.h;
+	}
+};
+
+struct Font {
+	std::vector<unsigned char> data;
+	stbtt_fontinfo info;
+	Font(const std::string& path) {
+		std::ifstream file(path, std::ios::binary);
+		data.assign(std::istreambuf_iterator<char>(file), {});
+		if (data.empty() || !stbtt_InitFont(&info, data.data(), 0)) {
+			fprintf(stderr, "Can't read font %s\n", path.c_str());
+			exit(1);
+		}
+	}
+	/** Text centered on (cx, cy), as a browser centers a line of it. */
+	std::string centered(const std::string& text, float cx, float cy, float size, const char* color) const {
+		float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
+		int ascent, descent, gap, advance, bearing;
+		stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
+		float width = 0;
+		for (size_t i = 0; i < text.size(); i++) {
+			stbtt_GetCodepointHMetrics(&info, text[i], &advance, &bearing);
+			width += advance + (i + 1 < text.size() ? stbtt_GetCodepointKernAdvance(&info, text[i], text[i + 1]) : 0);
+		}
+		float x = cx - width * scale / 2, y = cy + (ascent + descent) * scale / 2;
+		std::string paths;
+		for (size_t i = 0; i < text.size(); i++) {
+			stbtt_vertex* v;
+			int n = stbtt_GetCodepointShape(&info, text[i], &v);
+			std::vector<Contour> contours;
+			auto add = [&](const char* command, std::initializer_list<Point> points) {
+				if (*command == 'M') contours.push_back({});
+				contours.back().d += command;
+				for (Point p : points) {
+					Point q{x + p.x * scale, y - p.y * scale};
+					contours.back().d += num(q.x) + " " + num(q.y) + " ";
+					contours.back().points.push_back(q);
+				}
+			};
+			for (int j = 0; j < n; j++) {
+				Point to{float(v[j].x), float(v[j].y)}, c{float(v[j].cx), float(v[j].cy)}, c1{float(v[j].cx1), float(v[j].cy1)};
+				if (v[j].type == STBTT_vmove) add("M", {to});
+				if (v[j].type == STBTT_vline) add("L", {to});
+				if (v[j].type == STBTT_vcurve) add("Q", {c, to});
+				if (v[j].type == STBTT_vcubic) add("C", {c, c1, to});
+			}
+			for (Contour& contour : contours) contour.uncross();
+			// Letters such as A are overlapping solid shapes, and Rack would cut
+			// a hole where they overlap. So each solid is a path of its own, with
+			// only its own holes, which run the other way round.
+			for (const Contour& solid : contours) {
+				if (solid.area() < 0) continue;
+				std::string d = solid.d + "Z";
+				for (const Contour& hole : contours)
+					if (hole.area() < 0 && solid.surrounds(hole)) d += hole.d + "Z";
+				paths += "<path fill=\"" + std::string(color) + "\" d=\"" + d + "\"/>\n";
+			}
+			stbtt_FreeShape(&info, v);
+			stbtt_GetCodepointHMetrics(&info, text[i], &advance, &bearing);
+			x += scale * (advance + (i + 1 < text.size() ? stbtt_GetCodepointKernAdvance(&info, text[i], text[i + 1]) : 0));
+		}
+		return paths;
+	}
+};
+
+static std::string rect(Rect r, float radius, const char* color) {
+	return "<rect x=\"" + num(r.x) + "\" y=\"" + num(r.y) + "\" width=\"" + num(r.w) + "\" height=\"" + num(r.h)
+		+ "\" rx=\"" + num(radius) + "\" fill=\"" + color + "\"/>\n";
+}
+
+static std::string circle(float r, const char* color) {
+	return "<circle cx=\"12\" cy=\"12\" r=\"" + num(r) + "\" fill=\"" + color + "\"/>\n";
+}
+
+static void write(const std::string& path, float w, float h, const std::string& body) {
+	std::string size = "width=\"" + num(w) + "\" height=\"" + num(h) + "\" viewBox=\"0 0 " + num(w) + " " + num(h) + "\"";
+	std::ofstream(path) << "<svg xmlns=\"http://www.w3.org/2000/svg\" " << size << ">\n" << body << "</svg>\n";
+}
+
+int main(int argc, char** argv) {
+	if (argc != 3) return 2;
+	std::string fonts = argv[1], res = argv[2];
+	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
+	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6";
+
+	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
+	p += "<g transform=\"translate(" + num(LOGO.x) + " " + num(LOGO.y) + ") scale(" + num(LOGO.w / 44) + ")\"><path fill=\""
+		+ ink + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
+	p += semi.centered("PAD STRIP", 60, 11.5f, 7.5f, "#bbb8b6");
+	p += rect(NAME, 3, field) + rect(NOTES, 3, field);
+	auto heading = [&](const char* text, float y, const char* color) {
+		p += bold.centered(text, 60, y, 8, color);
+		p += rect({8, y - 0.5f, 26, 1}, 0, color) + rect({86, y - 0.5f, 26, 1}, 0, color);
+	};
+	auto label = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, 7.5f, ink); };
+	heading("TRIGGER", 150, orange);
+	p += rect(TRIG_PLATE, 3, plate);
+	label("IN", 30, 170);
+	label("TRIG", 30, 208);
+	label("OUT", 84, 170);
+	heading("AUDIO", 256, blue);
+	p += rect(AUDIO_PLATE, 3, plate);
+	label("IN", 60, 270);
+	label("OUT", 60, 322);
+	for (float y : {304.f, 357.5f}) {
+		label("L/MONO", 35, y);
+		label("R", 85, y);
+	}
+	write(res + "/PadStrip.svg", WIDTH, HEIGHT, p);
+	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Audio", blue)})
+		write(res + "/Jack" + jack.first + ".svg", JACK_SIZE, JACK_SIZE,
+			circle(11.9f, jack.second) + circle(10.5f, "#aab2ba") + circle(6.3f, "#0c0e10"));
+}
