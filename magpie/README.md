@@ -33,6 +33,8 @@ them.
 
 ## License
 
+Copyright (c) 2026 Jeremy Ellington
+
 MIT, in `LICENSE`: use it for anything, and keep the copyright notice with it.
 
 The fonts have their own license, the SIL Open Font License: Manrope's is in

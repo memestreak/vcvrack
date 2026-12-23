@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
 // The real Rack module object, without Rack running.
 #include "PadModule.hpp"
 #include "check.hpp"

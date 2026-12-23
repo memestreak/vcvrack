@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
 #pragma once
 // What a pad strip does to triggers and sound, free of Rack so it can be
 // tested alone and shared by strips of any width.

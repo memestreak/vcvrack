@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
 #include "TextBox.hpp"
 
 using namespace rack;

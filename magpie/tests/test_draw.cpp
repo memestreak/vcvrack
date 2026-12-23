@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
 // Draws the panel with Rack's own SVG and text code in an unseen window, and
 // saves a PNG. Usage: test_draw <file.png>
 #include <GL/glew.h>

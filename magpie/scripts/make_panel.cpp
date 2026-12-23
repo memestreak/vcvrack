@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
 // Writes the panel and jack SVGs. Rack's SVG renderer draws no text, so the
 // lettering becomes outlines here. Usage: make_panel <font folder> <res folder>
 #include <algorithm>

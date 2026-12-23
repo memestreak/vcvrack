@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
 #pragma once
 // Where everything sits on the standard, 8 HP Pad Strip, in Rack pixels
 // (15 per HP, 380 tall). The panel art, the widgets and the drawing test all
