@@ -21,6 +21,16 @@ int main() {
 	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
 	typedef PadModule P;
 
+	// Silent at first, then exactly the sound that comes in.
+	m->inputs[P::LEFT_INPUT].channels = m->outputs[P::LEFT_OUTPUT].channels = 1;
+	m->inputs[P::LEFT_INPUT].voltages[0] = 5;
+	for (int i = 0; i < 9600; i++) {
+		m->process(args);
+		CHECK(m->outputs[P::LEFT_OUTPUT].getVoltage() == 0.f);
+	}
+	for (int i = 0; i < 4 * 48000; i++) m->process(args);
+	CHECK(m->outputs[P::LEFT_OUTPUT].getVoltage() == 5.f);
+
 	// All 16 ways to connect the four audio jacks, mono and polyphonic.
 	for (int channels : {1, 3})
 		for (int cables = 0; cables < 16; cables++) {

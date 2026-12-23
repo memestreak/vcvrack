@@ -1,3 +1,4 @@
+#include <cmath>
 #include <functional>
 #include <vector>
 #include "PadCore.hpp"
@@ -74,5 +75,28 @@ int main() {
 	CHECK(is(pad::routeAudio(false, true, false, 0, q), 5, 5));
 	CHECK(is(pad::routeAudio(false, false, true, 9, 9), 0, 0));
 	CHECK(is(pad::routeAudio(false, false, false, 9, 9), 0, 0));
+	// The startup mute: gains over time for a sound, with hits at given samples.
+	auto gains = [](std::function<float(int)> sound, std::function<bool(int)> hit) {
+		pad::StartupMute mute;
+		std::vector<float> g;
+		for (int i = 0; i < 48000 * 4; i++) g.push_back(mute.process(std::fabs(sound(i)), hit(i), DT));
+		return g;
+	};
+	auto firstAbove = [](const std::vector<float>& g, float level) {
+		for (size_t i = 0; i < g.size(); i++) if (g[i] > level) return float(i * DT);
+		return -1.f;
+	};
+	auto noHit = [](int) { return false; };
+	auto near = [](float a, float b) { return std::fabs(a - b) < 0.002f; };
+	// Silence opens it after a quarter of a second, and a 0.6 s burst is never heard.
+	CHECK(near(firstAbove(gains([](int) { return 0.f; }, noHit), 0), 0.25f));
+	std::vector<float> g = gains([](int i) { return i < 28800 ? 5.f : 0.f; }, noHit);
+	CHECK(near(firstAbove(g, 0), 0.65f) && near(firstAbove(g, 0.999f), 0.655f) && g.back() == 1.f);
+	// A steady drone comes through after about three seconds.
+	CHECK(std::fabs(firstAbove(gains([](int) { return 5.f; }, noHit), 0) - 3.f) < 0.05f);
+	// A real hit opens it at once, at full level, but not in the first moments.
+	g = gains([](int i) { return i < 28800 ? 5.f : 0.f; }, [](int i) { return i == 0 || i == 14400; });
+	CHECK(g[14399] == 0.f && g[14400] == 1.f);
+
 	printf("core: %d checks passed\n", checks);
 }

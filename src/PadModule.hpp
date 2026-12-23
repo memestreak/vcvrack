@@ -11,6 +11,7 @@ struct PadModule : rack::engine::Module {
 	enum TextId { NAME_TEXT, NOTES_TEXT, TEXTS_LEN };
 
 	pad::Trigger trigger;
+	pad::StartupMute startupMute;
 
 	PadModule();
 	void process(const ProcessArgs& args) override;
@@ -27,8 +28,9 @@ struct PadModule : rack::engine::Module {
 	int getTextRevision() const { return textRevision; }
 
 private:
-	void processTrigger(bool button, float dt);
-	void processAudio();
+	/** Returns whether a hit began. */
+	bool processTrigger(bool button, float dt);
+	void processAudio(bool hit, float dt);
 
 	std::string texts[TEXTS_LEN];
 	int textRevision = 0;

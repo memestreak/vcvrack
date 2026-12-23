@@ -49,6 +49,34 @@ struct Trigger {
 	}
 };
 
+/** Keeps a new strip silent until its drum has settled.
+Some drums (4ms Clap and Clave) play a full hit when they are created, so every
+time a patch is opened. The mute lifts once the sound has been quiet for a
+moment, on the first real hit, or after a few seconds whatever happens. */
+struct StartupMute {
+	static constexpr float SHORTEST_SECONDS = 0.25f, LONGEST_SECONDS = 3.f;
+	static constexpr float QUIET_SECONDS = 0.05f, QUIET_VOLTS = 0.02f, FADE_SECONDS = 0.005f;
+
+	float age = 0.f, quiet = 0.f, gain = 0.f;
+	bool open = false;
+
+	/** Takes the loudest input voltage and returns the gain for the sound. */
+	float process(float loudest, bool hit, float dt) {
+		if (gain >= 1.f) return 1.f;
+		if (!open) {
+			age += dt;
+			quiet = loudest < QUIET_VOLTS ? quiet + dt : 0.f;
+			if (age < SHORTEST_SECONDS) return 0.f;
+			if (hit) gain = 1.f; // no fade, which would soften the attack
+			open = hit || quiet >= QUIET_SECONDS || age >= LONGEST_SECONDS;
+			return gain;
+		}
+		gain = hit ? 1.f : gain + dt / FADE_SECONDS;
+		if (gain > 1.f) gain = 1.f;
+		return gain;
+	}
+};
+
 struct Stereo { float left, right; };
 
 /** Sends sound from the inputs to the outputs, by which jacks have cables.

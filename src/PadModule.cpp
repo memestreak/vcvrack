@@ -36,7 +36,7 @@ PadModule::PadModule() {
 	configOutput(RIGHT_OUTPUT, "Right audio");
 }
 
-void PadModule::processTrigger(bool button, float dt) {
+bool PadModule::processTrigger(bool button, float dt) {
 	int channels = std::max(1, inputs[TRIG_INPUT].getChannels());
 	float out[pad::MAX_CHANNELS];
 	bool hit = trigger.process(inputs[TRIG_INPUT].getVoltages(), channels, button, dt, out);
@@ -45,9 +45,10 @@ void PadModule::processTrigger(bool button, float dt) {
 		outputs[TRIG_OUTPUT + i].writeVoltages(out);
 	}
 	lights[HIT_LIGHT].setBrightnessSmooth(hit ? 1.f : 0.f, dt);
+	return hit;
 }
 
-void PadModule::processAudio() {
+void PadModule::processAudio(bool hit, float dt) {
 	Input &inL = inputs[LEFT_INPUT], &inR = inputs[RIGHT_INPUT];
 	Output &outL = outputs[LEFT_OUTPUT], &outR = outputs[RIGHT_OUTPUT];
 	bool hasL = inL.isConnected(), hasR = inR.isConnected();
@@ -55,25 +56,31 @@ void PadModule::processAudio() {
 	int channelsL = outR.isConnected() ? inL.getChannels() : std::max(inL.getChannels(), channelsR);
 	channelsL = std::max(channelsL, 1);
 	channelsR = std::max(channelsR, 1);
+	float loudest = 0.f;
+	for (Input* input : {&inL, &inR})
+		for (int c = 0; c < input->getChannels(); c++)
+			loudest = std::max(loudest, std::fabs(input->getVoltage(c)));
+	float gain = startupMute.process(loudest, hit, dt);
+
 	outL.setChannels(channelsL);
 	outR.setChannels(channelsR);
 	for (int c = 0; c < std::max(channelsL, channelsR); c++) {
 		// A one-channel side counts for every channel when mixed with a wider one.
 		pad::Stereo out = pad::routeAudio(hasL, hasR, outR.isConnected(), inL.getPolyVoltage(c), inR.getPolyVoltage(c));
-		if (c < channelsL) outL.setVoltage(out.left, c);
-		if (c < channelsR) outR.setVoltage(out.right, c);
+		if (c < channelsL) outL.setVoltage(out.left * gain, c);
+		if (c < channelsR) outR.setVoltage(out.right * gain, c);
 	}
 }
 
 void PadModule::process(const ProcessArgs& args) {
-	processTrigger(params[TRIG_PARAM].getValue() > 0.5f, args.sampleTime);
-	processAudio();
+	bool hit = processTrigger(params[TRIG_PARAM].getValue() > 0.5f, args.sampleTime);
+	processAudio(hit, args.sampleTime);
 }
 
 void PadModule::processBypass(const ProcessArgs& args) {
 	// Bypassed, only the button stops working: cables stay connected through.
-	processTrigger(false, args.sampleTime);
-	processAudio();
+	bool hit = processTrigger(false, args.sampleTime);
+	processAudio(hit, args.sampleTime);
 }
 
 void PadModule::onReset(const ResetEvent& e) {
