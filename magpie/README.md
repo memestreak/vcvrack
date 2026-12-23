@@ -19,7 +19,10 @@ of a drum's row.
     make test    # tests the logic, the module and the drawing without Rack
     make dist    # makes dist/Magpie and a .vcvplugin package
 
-`RACK_DIR` points at a Rack 2.6 SDK; see the Makefile for its default.
+These need the Rack SDK, 2.6 or later, from <https://vcvrack.com/downloads>. They
+look for it in `~/rack_sdk`. If yours is elsewhere, say so:
+
+    make dist RACK_DIR=/path/to/Rack-SDK
 
 `src/PadCore.hpp` and `src/PadModule.*` hold everything the module does. A strip
 of another width needs only a layout like `src/Layout.hpp` and a widget like

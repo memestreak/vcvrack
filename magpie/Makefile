@@ -1,5 +1,5 @@
-# The Rack SDK that the MCP plugin's build already downloaded. Any 2.6 SDK works.
-RACK_DIR ?= $(HOME)/repos/vcv-rack-plugin-mcp-server/build/_deps/rack-sdk/Rack-SDK
+# Where the Rack SDK is, 2.6 or later.
+RACK_DIR ?= $(HOME)/rack_sdk
 
 SOURCES += $(wildcard src/*.cpp)
 DISTRIBUTABLES += res
