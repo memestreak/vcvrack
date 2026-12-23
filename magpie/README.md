@@ -35,5 +35,6 @@ them.
 
 MIT, in `LICENSE`: use it for anything, and keep the copyright notice with it.
 
-The fonts have their own. The Manrope typeface is under the SIL Open Font License, in `res/fonts/OFL.txt`.
-So is Space Grotesk, the title's, in `res/fonts/OFL-SpaceGrotesk.txt`.
+The fonts have their own license, the SIL Open Font License: Manrope's is in
+`res/fonts/OFL.txt`, and Space Grotesk's, used for the title, is in
+`res/fonts/OFL-SpaceGrotesk.txt`.
