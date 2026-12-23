@@ -11,9 +11,11 @@ struct Rect { float x, y, w, h; };
 constexpr float WIDTH = 120, HEIGHT = 380;
 
 constexpr Rect LOGO{8, 5, 13, 13};
-constexpr Rect NAME{8, 24, 104, 24};
-constexpr Rect NOTES{8, 52, 104, 86};
-constexpr float NAME_SIZE = 13, NOTES_SIZE = 8.5f;
+constexpr Rect NAME{8, 24, 104, 30};
+constexpr Rect NOTES{8, 58, 104, 80};
+constexpr float NAME_SIZE = 17;
+// Capitals 7.5 tall and small letters 5.6, against 7.45 and 5.3 in VCV Notes.
+constexpr float NOTES_SIZE = 10.4f;
 
 constexpr Point TRIG_IN{30, 189}, BUTTON{30, 225};
 constexpr Rect TRIG_PLATE{56, 160, 56, 81};

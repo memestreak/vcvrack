@@ -2,9 +2,11 @@
 #include <rack.hpp>
 #include "PadModule.hpp"
 
-/** Text laid out in one size: where each line starts and ends. */
+/** Text laid out in one size, in em as in a design: where each line starts and ends. */
 struct TextLayout {
-	static constexpr float LINE_HEIGHT = 1.25f, BASELINE = 1.008f;
+	static constexpr float LINE_HEIGHT = 1.15f, BASELINE = 0.958f;
+	// NanoVG sizes a font by its full height, which in Manrope is 1.366 em.
+	static constexpr float NANOVG_SIZE = 1.366f;
 
 	struct Row { int start, end; };
 	std::vector<Row> rows;
@@ -20,11 +22,13 @@ struct TextLayout {
 
 /** A plain text box: one font, one size, on the panel's own background. */
 struct TextBox : rack::ui::TextField {
-	static constexpr float PAD_X = 5, PAD_Y = 4;
+	static constexpr float PAD_X = 4, PAD_Y = 4;
 
 	PadModule* module = nullptr;
 	int textId = 0;
-	float fontSize = 8.5f;
+	float fontSize = 10.4f;
+	/** A line too long for the box shrinks to fit, down to this size. */
+	float smallestSize = 10.4f;
 
 	void step() override;
 	void draw(const DrawArgs& args) override {}
@@ -35,6 +39,11 @@ struct TextBox : rack::ui::TextField {
 
 	/** Draws the text, with the selection and cursor if `editing`. */
 	void drawText(NVGcontext* vg, int font, bool editing);
+
+	/** The layout as shown, using the font already chosen on `vg`. */
+	TextLayout layOut(NVGcontext* vg) const;
+	/** Where the first line starts. A single line is centered. */
+	rack::math::Vec origin(const TextLayout& layout) const;
 
 private:
 	int loadFont();

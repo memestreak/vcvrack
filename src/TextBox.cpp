@@ -5,7 +5,7 @@ using namespace rack;
 extern Plugin* pluginInstance;
 
 TextLayout::TextLayout(NVGcontext* vg, const std::string& text, float size, float width, bool wrap) : size(size) {
-	nvgFontSize(vg, size);
+	nvgFontSize(vg, size * NANOVG_SIZE);
 	nvgTextLetterSpacing(vg, 0);
 	nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
 	const char *begin = text.c_str(), *end = begin + text.size(), *next = begin;
@@ -55,7 +55,7 @@ int TextLayout::indexAt(NVGcontext* vg, const std::string& text, math::Vec pos) 
 }
 
 int TextBox::loadFont() {
-	std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/Manrope-Regular.ttf"));
+	std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/Manrope-Medium.ttf"));
 	return font ? font->handle : -1;
 }
 
@@ -96,14 +96,27 @@ void TextBox::onSelectKey(const SelectKeyEvent& e) {
 		e.consume(this);
 }
 
+TextLayout TextBox::layOut(NVGcontext* vg) const {
+	float width = inner().x;
+	TextLayout layout(vg, text, fontSize, width, multiline);
+	if (multiline) return layout;
+	float used = nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
+	if (used <= width) return layout;
+	return TextLayout(vg, text, std::max(smallestSize, fontSize * width / used), width, false);
+}
+
+math::Vec TextBox::origin(const TextLayout& layout) const {
+	return math::Vec(PAD_X, multiline ? PAD_Y : (box.size.y - layout.height()) / 2);
+}
+
 int TextBox::getTextPosition(math::Vec mousePos) {
 	int font = loadFont();
 	if (font < 0) return cursor;
 	NVGcontext* vg = APP->window->vg;
 	nvgSave(vg);
 	nvgFontFaceId(vg, font);
-	TextLayout layout(vg, text, fontSize, inner().x, multiline);
-	int index = layout.indexAt(vg, text, mousePos.minus(math::Vec(PAD_X, PAD_Y)).plus(scroll));
+	TextLayout layout = layOut(vg);
+	int index = layout.indexAt(vg, text, mousePos.minus(origin(layout)).plus(scroll));
 	nvgRestore(vg);
 	return index;
 }
@@ -113,20 +126,21 @@ void TextBox::drawText(NVGcontext* vg, int font, bool editing) {
 	nvgSave(vg);
 	nvgIntersectScissor(vg, 1, 1, box.size.x - 2, box.size.y - 2);
 	nvgFontFaceId(vg, font);
-	TextLayout layout(vg, text, fontSize, view.x, multiline);
-	float line = fontSize * TextLayout::LINE_HEIGHT;
+	TextLayout layout = layOut(vg);
+	float line = layout.size * TextLayout::LINE_HEIGHT;
 
 	math::Vec caret;
 	if (editing) {
 		caret = math::Vec(layout.xAt(vg, text, cursor), layout.rowAt(cursor) * line);
 		// Scroll just enough to keep the cursor in view.
 		scroll.x = multiline ? 0 : std::max(0.f, math::clamp(scroll.x, caret.x - view.x, caret.x));
-		scroll.y = std::max(0.f, math::clamp(scroll.y, caret.y + line - view.y, caret.y));
+		scroll.y = multiline ? std::max(0.f, math::clamp(scroll.y, caret.y + line - view.y, caret.y)) : 0;
 	}
 	else {
 		scroll = math::Vec();
 	}
-	nvgTranslate(vg, PAD_X - scroll.x, PAD_Y - scroll.y);
+	math::Vec start = origin(layout).minus(scroll);
+	nvgTranslate(vg, start.x, start.y);
 
 	int from = std::min(cursor, selection), to = std::max(cursor, selection);
 	for (size_t i = 0; i < layout.rows.size(); i++) {
@@ -145,7 +159,7 @@ void TextBox::drawText(NVGcontext* vg, int font, bool editing) {
 		}
 		nvgFillColor(vg, nvgRGB(0xe8, 0xe8, 0xe7));
 		if (row.end > row.start)
-			nvgText(vg, 0, y + fontSize * TextLayout::BASELINE, text.c_str() + row.start, text.c_str() + row.end);
+			nvgText(vg, 0, y + layout.size * TextLayout::BASELINE, text.c_str() + row.start, text.c_str() + row.end);
 	}
 	if (editing) {
 		nvgBeginPath(vg);
