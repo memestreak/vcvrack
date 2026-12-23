@@ -1,0 +1,45 @@
+# Magpie for VCV Rack
+
+A VCV Rack 2 plugin with one module so far, **Pad Strip**: one strip at the start
+of a drum's row.
+
+- **Name and notes:** two plain text fields, saved with the patch.
+- **Trigger:** the input goes unchanged to four outputs. The button adds a 10 V
+  pulse, even while the input is held high.
+- **Audio in:** L and R is stereo, L alone is mono, R alone stays on the right.
+- **Audio out:** L and R is stereo. L alone is everything in mono.
+- **Velocity:** OUT holds the velocity of this pad's last hit, so one cable from
+  the keyboard can feed IN on every strip. With nothing in, every hit is full.
+- **Startup:** silent until the drum settles, because some drums play a hit by
+  themselves every time a patch opens.
+
+## Build
+
+    make art     # redraws the SVGs in res from src/Layout.hpp
+    make test    # tests the logic, the module and the drawing without Rack
+    make dist    # makes dist/Magpie and a .vcvplugin package
+
+These need the Rack SDK, 2.6 or later, from <https://vcvrack.com/downloads>. They
+look for it in `~/rack_sdk`. If yours is elsewhere, say so:
+
+    make dist RACK_DIR=/path/to/Rack-SDK
+
+`src/PadCore.hpp` and `src/PadModule.*` hold everything the module does. A strip
+of another width needs only a layout like `src/Layout.hpp` and a widget like
+`src/PadStrip.cpp`.
+
+Never change the slugs `Magpie` and `PadStrip`: saved patches find the module by
+them.
+
+## License
+
+Copyright (c) 2026 Jeremy Ellington
+
+MIT, in `LICENSE`: use it for anything, and keep the copyright notice with it.
+
+The Magpie name and logo are not covered by the MIT license, and all rights in
+them are reserved. If you share a changed version, use your own name and logo.
+
+The fonts have their own license, the SIL Open Font License: Manrope's is in
+`res/fonts/OFL.txt`, and Space Grotesk's, used for the title, is in
+`res/fonts/OFL-SpaceGrotesk.txt`.

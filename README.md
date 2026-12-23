@@ -1,5 +1,7 @@
 # vcvrack README
 
+The Magpie plugin, with the Pad Strip module, is in [magpie](magpie/README.md).
+
 ## Setup
 ```sh
 export RACK_DIR=~/rack_sdk

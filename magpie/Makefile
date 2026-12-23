@@ -1,0 +1,38 @@
+# Where the Rack SDK is, 2.6 or later.
+RACK_DIR ?= $(HOME)/rack_sdk
+
+SOURCES += $(wildcard src/*.cpp)
+DISTRIBUTABLES += res LICENSE NOTICE
+EXTRA_FLAGS := -Wall -Wextra -Wno-unused-parameter
+FLAGS += $(EXTRA_FLAGS)
+
+include $(RACK_DIR)/plugin.mk
+
+TESTFLAGS := -std=c++17 -Wno-deprecated-declarations -O1 -g $(EXTRA_FLAGS) -I$(RACK_DIR)/include -I$(RACK_DIR)/dep/include -Isrc
+TESTLINK := -L$(RACK_DIR) -lRack -undefined dynamic_lookup
+
+build/make_panel: scripts/make_panel.cpp src/Layout.hpp
+	@mkdir -p build
+	$(CXX) -std=c++17 -O1 -I$(RACK_DIR)/dep/include -Isrc $< -o $@
+
+# Rebuilds the SVGs in res from src/Layout.hpp.
+art: build/make_panel
+	build/make_panel scripts res
+
+# The core logic builds without Rack at all.
+build/test_core: tests/test_core.cpp tests/check.hpp src/PadCore.hpp
+	@mkdir -p build
+	$(CXX) -std=c++17 -O1 -g $(EXTRA_FLAGS) -Isrc $< -o $@
+
+build/test_%: tests/test_%.cpp $(wildcard src/*)
+	@mkdir -p build
+	$(CXX) $(TESTFLAGS) $< src/TextBox.cpp src/PadModule.cpp $(TESTLINK) -framework OpenGL -o $@
+	install_name_tool -change libRack.dylib $(abspath $(RACK_DIR))/libRack.dylib $@
+	codesign -f -s - $@
+
+test: build/test_core build/test_module build/test_draw
+	build/test_core
+	build/test_module
+	build/test_draw build/panel.png
+
+.PHONY: art test
