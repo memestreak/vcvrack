@@ -1,0 +1,43 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+#pragma once
+// Where everything sits on ADAT CV 8, which is 12 HP. Used like Layout.hpp.
+#include "Layout.hpp"
+
+namespace adatlayout {
+
+using standard::Point;
+using standard::Rect;
+using standard::HEIGHT;
+using standard::LOGO;
+
+constexpr float WIDTH = 180;
+
+constexpr float ROW = 16; // of the audio settings
+constexpr Rect AUDIO{8, 23, 164, 3 * ROW};
+constexpr Rect DRIVER{8, 23, 164, ROW}, DEVICE{8, 23 + ROW, 164, ROW};
+constexpr Rect RATE{8, 23 + 2 * ROW, 82, ROW}, BLOCK{90, 23 + 2 * ROW, 82, ROW};
+constexpr Rect RANGES{8, 75, 164, 23};
+constexpr Rect OUT_RANGE{8, 75, 86, 23}, IN_RANGE{94, 75, 78, 23};
+constexpr Point OUT_LABEL{25, 86.5f}, IN_LABEL{106, 86.5f}; // centers
+constexpr float OUT_TEXT = 36, IN_TEXT = 115; // left edges
+constexpr Point STATUS{90, 109};
+
+constexpr float TO_HEADING = 127, FROM_HEADING = 236;
+constexpr Rect FROM_PLATE{8, 246, 164, 94};
+constexpr float COLUMNS[4] = {28, 69.3f, 110.7f, 152};
+constexpr float TO_ROWS[2] = {164, 208}, FROM_ROWS[2] = {275, 319};
+
+// Beside each jack, from its center.
+constexpr float LABEL_UP = 19;
+constexpr float TO_NUMBER = -9, TO_LIGHT = 1, CLIP = 11.5f;
+constexpr float FROM_NUMBER = -5, FROM_LIGHT = 5;
+constexpr float LIGHT_SIZE = 6, CLIP_WIDTH = 9, CLIP_HEIGHT = 3.5f;
+
+constexpr float LEGEND = 358;
+
+inline Point toJack(int channel) { return {COLUMNS[channel % 4], TO_ROWS[channel / 4]}; }
+inline Point fromJack(int channel) { return {COLUMNS[channel % 4], FROM_ROWS[channel / 4]}; }
+
+} // namespace adatlayout

@@ -1,7 +1,12 @@
 # Magpie for VCV Rack
 
-A VCV Rack 2 plugin with one module so far, **Pad Strip**: one strip at the start
-of a drum's row.
+A VCV Rack 2 plugin with two modules:
+
+- **Pad Strip**, below: one strip at the start of a drum's row.
+- **[ADAT CV 8](docs/adat-cv-8.md)**: eight channels of CV each way through any
+  channels of an audio device, for an Expert Sleepers ES-10 on ADAT.
+
+## Pad Strip
 
 - **Name and notes:** two plain text fields, saved with the patch.
 - **Trigger:** the input goes unchanged to four outputs. The button adds a 10 V
@@ -15,7 +20,7 @@ of a drum's row.
 
 ## Build
 
-    make art     # redraws the SVGs in res from src/Layout.hpp
+    make art     # redraws the SVGs in res from src/*Layout.hpp
     make test    # tests the logic, the module and the drawing without Rack
     make dist    # makes dist/Magpie and a .vcvplugin package
 
@@ -28,8 +33,12 @@ look for it in `~/rack_sdk`. If yours is elsewhere, say so:
 of another width needs only a layout like `src/Layout.hpp` and a widget like
 `src/PadStrip.cpp`.
 
-Never change the slugs `Magpie` and `PadStrip`: saved patches find the module by
-them.
+ADAT CV 8 is split the same way: `src/AdatCore.hpp` has the voltage, calibration
+and channel maths without Rack, `src/AdatPort.*` the audio device,
+`src/AdatModule.*` the engine side and `src/AdatCv8.cpp` the panel.
+
+Never change the slugs `Magpie`, `PadStrip` and `AdatCv8`: saved patches find the
+modules by them.
 
 ## License
 

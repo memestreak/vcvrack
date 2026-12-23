@@ -1,7 +1,7 @@
 {
   "slug": "Magpie",
   "name": "Magpie",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "license": "MIT",
   "brand": "Magpie",
   "author": "Jeremy",
@@ -12,6 +12,12 @@
       "name": "Pad Strip",
       "description": "Name, notes, a four-way trigger split with a button, held velocity, and stereo or mono audio for one drum sound.",
       "tags": ["Multiple", "Utility"]
+    },
+    {
+      "slug": "AdatCv8",
+      "name": "ADAT CV 8",
+      "description": "Sends and receives eight channels of CV through any channels of a DC-coupled audio device, such as an Expert Sleepers ES-10 on ADAT, with calibration for accurate V/Oct.",
+      "tags": ["External"]
     }
   ]
 }

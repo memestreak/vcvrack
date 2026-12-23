@@ -12,6 +12,8 @@
 #define STB_IMAGE_WRITE_STATIC
 #pragma clang diagnostic ignored "-Wunused-function"
 #include <stb_image_write.h>
+#include "AdatLayout.hpp"
+#include "AdatScreen.hpp"
 #include "Layout.hpp"
 #include "TextBox.hpp"
 #include "check.hpp"
@@ -25,7 +27,7 @@ int main(int argc, char** argv) {
 	CHECK(glfwInit());
 	glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 	glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_FALSE);
-	const int SCALE = 3, GAP = 20, W = (6 * WIDTH + 4 * GAP) * SCALE, H = HEIGHT * SCALE;
+	const int SCALE = 3, GAP = 20, ADAT_X = 6 * WIDTH + 5 * GAP, W = (ADAT_X + 2 * adatlayout::WIDTH + GAP) * SCALE, H = HEIGHT * SCALE;
 	GLFWwindow* window = glfwCreateWindow(W, H, "", NULL, NULL);
 	CHECK(window);
 	glfwMakeContextCurrent(window);
@@ -146,6 +148,58 @@ int main(int argc, char** argv) {
 		bndIconLabelCaret(vg, 5, 20, 230, 120, -1, nvgRGB(0xff, 0xd7, 0x14), 12, "Kick Drum\nTune low\nShort decay\n\nSnap about 3/4, noise at half", nvgRGB(0, 0, 0), 0, -1);
 		nvgRestore(vg);
 	}
+
+	// ADAT CV 8: working, and with a problem to show.
+	namespace ad = adatlayout;
+	window::Svg* adatPanel = load("res/AdatCv8.svg");
+	CHECK(adatPanel->getSize().x == ad::WIDTH && adatPanel->getSize().y == HEIGHT);
+	std::vector<Point> adatJacks;
+	for (int i = 0; i < 8; i++) {
+		adatJacks.push_back(ad::toJack(i));
+		adatJacks.push_back(ad::fromJack(i));
+	}
+	for (size_t i = 0; i < adatJacks.size(); i++)
+		for (size_t k = 0; k < i; k++)
+			CHECK(std::hypot(adatJacks[i].x - adatJacks[k].x, adatJacks[i].y - adatJacks[k].y) >= JACK_SIZE);
+	for (int side = 0; side < 2; side++) {
+		AdatScreen screen;
+		screen.driver = "Core Audio";
+		screen.device = side ? "An Audio Device With A Very Long Name (12345678)" : "Fireface UCX II (12345678)";
+		screen.rate = side ? "96 kHz" : "48 kHz";
+		screen.block = "Block 64";
+		screen.out = side ? "101–108" : "13–20";
+		screen.in = side ? "none" : "13–20";
+		screen.status = side ? "Resampling: Rack 44.1, device 48 kHz" : "Rates match, no resampling";
+		screen.warning = side;
+		nvgSave(vg);
+		nvgTranslate(vg, ADAT_X + side * (ad::WIDTH + GAP), 0);
+		window::svgDraw(vg, adatPanel->handle);
+		for (int i = 0; i < 16; i++) {
+			Point p = adatJacks[i];
+			nvgSave(vg);
+			nvgTranslate(vg, p.x - JACK_SIZE / 2, p.y - JACK_SIZE / 2);
+			window::svgDraw(vg, (i % 2 ? audio : trigger)->handle);
+			nvgRestore(vg);
+			// Stand-ins for the lights: red, blue, off, and one clipping.
+			auto light = [&](float x, float w, float h, NVGcolor color) {
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, x - w / 2, p.y - ad::LABEL_UP - h / 2, w, h, std::min(w, h) / 2);
+				nvgFillColor(vg, color);
+				nvgFill(vg);
+			};
+			NVGcolor off = nvgRGB(0x15, 0x12, 0x0f), signal[] = {nvgRGB(0xff, 0x40, 0x38), nvgRGB(0x4a, 0x7d, 0xff), off};
+			light(p.x + (i % 2 ? ad::FROM_LIGHT : ad::TO_LIGHT), ad::LIGHT_SIZE, ad::LIGHT_SIZE, signal[i / 2 % 3]);
+			if (i % 2 == 0) light(p.x + ad::CLIP, ad::CLIP_WIDTH, ad::CLIP_HEIGHT, i == 6 ? nvgRGB(0xff, 0xc5, 0x31) : off);
+		}
+		screen.draw(vg, font);
+		nvgRestore(vg);
+	}
+	// Every status line that the module can show fits.
+	nvgFontFaceId(vg, font);
+	nvgFontSize(vg, 8);
+	for (const char* text : {"Resampling: Rack 176.4, device 176.4 kHz", "Another module sends on these channels", "Calibrate TO 8 with a meter first",
+			"FROM 8: Not steady, check DC jumper", "FROM 8: 5 V reading is too far off", "FROM 8: No change, check the cable", "Round trip 100.00 ms (19200 samples)"})
+		CHECK(nvgTextBounds(vg, 0, 0, text, NULL, NULL) <= ad::WIDTH - 12);
 
 	// Finding a character by its place on screen and back.
 	nvgFontFaceId(vg, font);

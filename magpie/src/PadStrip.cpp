@@ -2,21 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 #include "plugin.hpp"
+#include "Jack.hpp"
 #include "Layout.hpp"
 #include "PadModule.hpp"
 #include "TextBox.hpp"
 
 namespace {
-
-struct Jack : app::SvgPort {
-	Jack(const std::string& file) {
-		setSvg(Svg::load(asset::plugin(pluginInstance, file)));
-		shadow->opacity = 0.f;
-	}
-};
-struct TriggerJack : Jack { TriggerJack() : Jack("res/JackTrigger.svg") {} };
-struct VelocityJack : Jack { VelocityJack() : Jack("res/JackVelocity.svg") {} };
-struct AudioJack : Jack { AudioJack() : Jack("res/JackAudio.svg") {} };
 
 /** The flat round button, which lights up on every hit. */
 struct HitButton : app::Switch {
