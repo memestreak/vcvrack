@@ -1,0 +1,133 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+#pragma once
+#include <array>
+#include <atomic>
+#include <rack.hpp>
+#include "CaptureCore.hpp"
+#include "CaptureFiles.hpp"
+#include "TextModule.hpp"
+
+/** The engine side of Capture, and its takes.
+
+The audio thread only fills memory that is already there, and reads takes that
+never change. Everything else happens on Rack's main thread: the public functions
+below are for that thread, and update() has to be called there now and then. */
+struct CaptureModule : TextModule {
+	// Patches save knobs and cables by these numbers, so new ones go at the end.
+	enum ParamId { LAYERS_PARAM, MODE_PARAM, PARAMS_LEN };
+	enum InputId { LEFT_INPUT, RIGHT_INPUT, INPUTS_LEN };
+	enum OutputId { TRIG_OUTPUT, VELOCITY_OUTPUT, LEFT_OUTPUT, RIGHT_OUTPUT, OUTPUTS_LEN };
+	enum LightId { LIGHTS_LEN };
+	enum TextId { NAME_TEXT, TEXTS_LEN };
+	/** What makes the takes differ. In VARIATION, every hit is at full velocity. */
+	enum Mode { VARIATION, VELOCITY };
+	static constexpr int SILENCE_DB[5] = {-80, -70, -60, -50, -40};
+	static constexpr int LONGEST_SECONDS[5] = {2, 5, 10, 20, 30};
+
+	CaptureModule();
+	~CaptureModule();
+	void process(const ProcessArgs& args) override;
+	void processBypass(const ProcessArgs& args) override;
+	void onSampleRateChange(const SampleRateChangeEvent& e) override;
+	void onReset(const ResetEvent& e) override;
+	void onAdd(const AddEvent& e) override;
+	void onSave(const SaveEvent& e) override;
+	json_t* dataToJson() override;
+	void dataFromJson(json_t* root) override;
+
+	int getLayers();
+	Mode getMode();
+	/** Each of these is one undo step. */
+	void setLayers(int layers);
+	void setMode(Mode mode);
+
+	/** Records a new set, or cancels the recording that is going on. */
+	void pressCapture();
+	/** Records one take again, and leaves the others. */
+	void retake(int slot);
+	bool isRecording() const { return job != IDLE; }
+	/** The slot being recorded or played, or -1. */
+	int activeSlot() const;
+
+	void playTake(int slot);
+	/** Plays all takes in order, or stops that. */
+	void pressPlayAll();
+	bool isPlayingAll() const { return playingAll && playingSlot >= 0; }
+
+	/** Swaps the takes with those before them. */
+	void bringBack();
+	bool hasPrevious() const { return count(previous) > 0; }
+
+	capture::TakePtr getTake(int slot) const { return current.takes[slot]; }
+	/** The takes of the chosen layers, which PLAY ALL and SAVE use. */
+	std::vector<capture::TakePtr> usedTakes();
+	capture::SaveResult save(bool replace);
+
+	const std::string& getFolder() const { return folder; }
+	void setFolder(const std::string& path) { folder = path; }
+	int getSilenceDb() const { return silenceDb; }
+	void setSilenceDb(int db) { silenceDb = db; }
+	int getLongestSeconds() const { return longestSeconds; }
+	void setLongestSeconds(int seconds) { longestSeconds = seconds; }
+
+	/** Takes in a finished recording, and frees what nothing uses any more. */
+	void update();
+	struct StatusLine {
+		std::string text;
+		bool warns;
+	};
+	StatusLine getStatus();
+
+protected:
+	std::string textEditName(int id) const override { return "edit sound name"; }
+
+private:
+	struct TakeSet {
+		std::array<capture::TakePtr, capture::SLOTS> takes;
+		bool saved = false;
+	};
+	/** Who may touch `recorder`: the audio thread while RUNNING, else the main one. */
+	enum Job { IDLE, RUNNING, DONE, NO_SOUND, CANCELED };
+
+	static int count(const TakeSet& set);
+	void setParam(int param, float value, const std::string& name);
+	void startRecording(const std::vector<int>& slots);
+	void finishRecording();
+	void setTakes(const TakeSet& next);
+	/** Returns false if the audio thread isn't taking any. */
+	bool send(const capture::Playlist& list);
+	void freeUnused();
+	void say(const std::string& text, bool warns = false);
+	std::string storagePath(int slot);
+
+	TakeSet current, previous;
+	std::string message;
+	bool messageWarns = false;
+	std::string folder;
+	int silenceDb = -60, longestSeconds = 10;
+	/** The current takes aren't in the patch's storage yet. */
+	bool storageDirty = false;
+
+	capture::Recorder recorder;
+	std::vector<int> recordingSlots;
+	std::atomic<Job> job{IDLE};
+	std::atomic<bool> cancelRequested{false};
+	std::atomic<int> recordingIndex{0};
+
+	capture::TakePlayer player;
+	rack::dsp::RingBuffer<capture::Playlist, 16> playlists;
+	/** Playlists sent, and picked up by the audio thread. */
+	int sent = 0;
+	std::atomic<int> received{0};
+	std::atomic<int> playingSlot{-1};
+	bool playingAll = false;
+	/** Takes that a playlist may still point to, until the audio thread has picked
+	up the one numbered `until`. */
+	struct Unused {
+		capture::TakePtr take;
+		int until;
+	};
+	std::vector<Unused> unused;
+};
