@@ -1,4 +1,4 @@
-# Magpie for VCV Rack
+# Magpie Utilities for VCV Rack
 
 A VCV Rack 2 plugin with two modules:
 
@@ -37,7 +37,8 @@ CV 8 is split the same way: `src/Cv8Core.hpp` has the voltage, calibration
 and channel maths without Rack, `src/Cv8Port.*` the audio device,
 `src/Cv8Module.*` the engine side and `src/Cv8.cpp` the panel.
 
-Never change the slugs `Magpie`, `PadStrip` and `CV8`: saved patches find the
+The package is called Magpie Utilities, but its slug is just `Magpie`. Never
+change the slugs `Magpie`, `PadStrip` and `CV8`: saved patches find the
 modules by them.
 
 ## License

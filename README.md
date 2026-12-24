@@ -1,6 +1,6 @@
 # vcvrack README
 
-The Magpie plugin, with the Pad Strip module, is in [magpie](magpie/README.md).
+The Magpie Utilities plugin, with the Pad Strip and CV 8 modules, is in [magpie](magpie/README.md).
 
 ## Setup
 ```sh
