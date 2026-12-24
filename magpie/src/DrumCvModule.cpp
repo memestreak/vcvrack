@@ -253,15 +253,24 @@ void DrumCvModule::loadSound(const SoundPreset& sound) {
 	edit("load drum sound", p);
 }
 
-void DrumCvModule::resetAmounts(Mode mode) {
-	Program p = getProgram();
-	Settings& s = p.settings;
-	if (mode == VARIATION) s.variation = {};
+static Settings withoutAmounts(Settings s, DrumCvModule::Mode mode) {
+	if (mode == DrumCvModule::VARIATION) s.variation = {};
 	else {
 		s.velocity = {};
 		s.triggerVelocity = 0;
 	}
-	if (s == getSettings()) return; // no empty undo step
+	return s;
+}
+
+bool DrumCvModule::hasAmounts(Mode mode) {
+	const Settings s = getSettings();
+	return !(withoutAmounts(s, mode) == s);
+}
+
+void DrumCvModule::resetAmounts(Mode mode) {
+	if (!hasAmounts(mode)) return; // no empty undo step
+	Program p = getProgram();
+	p.settings = withoutAmounts(p.settings, mode);
 	edit(mode == VARIATION ? "reset all variation" : "reset all velocity", p);
 }
 

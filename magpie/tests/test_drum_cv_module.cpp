@@ -259,7 +259,9 @@ static void testReset() {
 	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
 		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 			m->setMode(shown);
+			CHECK(m->hasAmounts(mode));
 			m->resetAmounts(mode);
+			CHECK(!m->hasAmounts(mode));
 			Settings expected = before;
 			if (mode == M::VARIATION) expected.variation = {};
 			else {
@@ -502,6 +504,37 @@ static void testPanel() {
 		CHECK(after.volts == before.volts && after.trigger == before.trigger);
 		CHECK(mode == M::VELOCITY ? after.velocity == Numbers{} && after.triggerVelocity == 0 && after.variation == before.variation : after.variation == Numbers{});
 	}
+
+	// A right-click on a mode's button offers to reset that mode's amounts, whichever
+	// shows. It is one undo step, and gray when there is nothing to reset.
+	APP->scene = new app::Scene;
+	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
+	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
+		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+			m->setMode(shown);
+			const Settings before = m->getSettings();
+			auto rightClick = [&]() {
+				widget::EventContext context;
+				widget::Widget::ButtonEvent e;
+				e.context = &context;
+				e.pos = math::Vec(mode == M::VARIATION ? 348 : 412, 102);
+				e.button = GLFW_MOUSE_BUTTON_RIGHT;
+				e.action = GLFW_PRESS;
+				widget->Widget::onButton(e);
+				auto* menu = APP->scene->children.back()->getFirstDescendantOfType<ui::Menu>();
+				CHECK(context.target && menu && menu->children.size() == 1 && m->getMode() == shown);
+				return dynamic_cast<ui::MenuItem*>(menu->children.front());
+			};
+			ui::MenuItem* item = rightClick();
+			CHECK(item->text == (mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes") && !item->disabled);
+			item->doAction(false);
+			const Settings after = m->getSettings();
+			CHECK(!m->hasAmounts(mode) && m->hasAmounts(mode == M::VARIATION ? M::VELOCITY : M::VARIATION));
+			CHECK(after.volts == before.volts && after.trigger == before.trigger && m->getMode() == shown);
+			CHECK(rightClick()->disabled);
+			APP->history->undo();
+			CHECK(m->getSettings() == before);
+		}
 
 	ui::Menu menu;
 	widget->appendContextMenu(&menu);
