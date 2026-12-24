@@ -33,6 +33,14 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Hits change by", {"Variation", "Velocity"});
 	for (int param : {TRIGGER_PARAM, TRIGGER_VELOCITY_PARAM, MODE_PARAM}) paramQuantities[param]->randomizeEnabled = false;
 	configButton(PLAY_PARAM, "Play a hit");
+	// What a Cmd-click does, for the tooltips.
+	const std::string click = RACK_MOD_CTRL_NAME "-click";
+	for (int c = 0; c < COLUMNS; c++) {
+		paramQuantities[VOLTS_PARAM + c]->description = click + " resets the variation or velocity amount that shows";
+		for (int first : {VELOCITY_PARAM, VARIATION_PARAM}) paramQuantities[first + c]->description = click + " resets it";
+	}
+	paramQuantities[TRIGGER_VELOCITY_PARAM]->description = click + " resets it";
+	paramQuantities[PLAY_PARAM]->description = click + " resets the trigger's velocity amount if it shows";
 	configInput(TRIG_INPUT, "Trigger");
 	configInput(VELOCITY_INPUT, "Velocity");
 	configOutput(TRIG_OUTPUT, "Trigger");
@@ -291,6 +299,15 @@ void DrumCvModule::resetAmounts(Mode mode) {
 	Program p = getProgram();
 	p.settings = withoutAmounts(p.settings, mode);
 	edit(mode == VARIATION ? "reset all variation" : "reset all velocity", p);
+}
+
+void DrumCvModule::resetAmount(Mode mode, int column) {
+	if (column == 0 && mode == VARIATION) return; // the trigger doesn't vary
+	Program p = getProgram();
+	float& amount = column == 0 ? p.settings.triggerVelocity : (mode == VARIATION ? p.settings.variation : p.settings.velocity)[column - 1];
+	if (amount == 0) return; // no empty undo step
+	amount = 0;
+	edit(mode == VARIATION ? "reset variation" : "reset velocity", p);
 }
 
 void DrumCvModule::setPresetNames(const std::string& module, const std::string& sound) {

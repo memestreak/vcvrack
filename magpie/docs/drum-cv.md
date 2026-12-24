@@ -41,6 +41,11 @@ The ring around each knob shows and edits one of two amounts. Drag it,
 double-click it to reset it, or right-click it to type. While the mouse is on it,
 the number below is the ring's.
 
+**Cmd-click** a knob or its ring (Ctrl-click on Windows and Linux) to set the
+amount that shows, variation or velocity, to 0. The knob stays where it is. On the
+trigger button this resets the trigger's velocity amount, without playing a hit.
+Cmd-drag is still Rack's fine adjustment.
+
 - **VARIATION**, the default. Every hit is off by a random part of this amount, up
   or down. Every hit is at full strength.
 - **VELOCITY**. The knob is the hardest hit, and the dot on the ring is where the

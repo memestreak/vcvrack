@@ -72,6 +72,8 @@ struct DrumCvModule : TextModule {
 	void loadSound(const drumcv::SoundPreset& sound);
 	/** Sets all variation amounts to 0, or all velocity amounts with the trigger's. */
 	void resetAmounts(Mode mode);
+	/** Sets one amount to 0. Column 0 is the trigger, 1 to 10 are the CVs. */
+	void resetAmount(Mode mode, int column);
 	/** Whether there is anything for resetAmounts() to do. */
 	bool hasAmounts(Mode mode);
 	/** Shows the names that the current settings were saved under. */

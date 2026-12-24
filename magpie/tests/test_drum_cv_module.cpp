@@ -496,6 +496,121 @@ static void testUserPresets() {
 	asset::userDir = folder;
 }
 
+/** Cmd-click on a knob, a ring or the trigger button resets the amount that shows in
+its column. Cmd-drag still turns the knob. */
+static void testCommandClick(M* m, app::ModuleWidget* widget) {
+	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
+	for (int c = 0; c < COLUMNS; c++) {
+		set(m, M::VELOCITY_PARAM + c, 0.5f);
+		set(m, M::VARIATION_PARAM + c, 0.25f);
+	}
+	const Settings before = m->getSettings();
+	CHECK(before.triggerVelocity != 0);
+	// Rack's knobs ask the window for the keys held. GLFW hasn't started here, so it
+	// says none without looking at the window, which only has to be there.
+	alignas(window::Window) static char emptyWindow[sizeof(window::Window)] = {};
+	APP->window = reinterpret_cast<window::Window*>(emptyWindow);
+	APP->window->win = reinterpret_cast<GLFWwindow*>(emptyWindow);
+	settings::allowCursorLock = false;
+	widget::EventContext context;
+	// Presses at a place in the panel and drags the mouse, as Rack does it.
+	auto drag = [&](math::Vec pos, int mods, std::vector<math::Vec> moves) {
+		widget::Widget::ButtonEvent press;
+		context = widget::EventContext();
+		press.context = &context;
+		press.pos = pos;
+		press.button = GLFW_MOUSE_BUTTON_LEFT;
+		press.action = GLFW_PRESS;
+		press.mods = mods;
+		widget->Widget::onButton(press);
+		widget::Widget* target = context.target;
+		CHECK(target);
+		widget::Widget::DragStartEvent start;
+		start.context = &context;
+		start.button = GLFW_MOUSE_BUTTON_LEFT;
+		target->onDragStart(start);
+		for (math::Vec delta : moves) {
+			widget::Widget::DragMoveEvent move;
+			move.context = &context;
+			move.button = GLFW_MOUSE_BUTTON_LEFT;
+			move.mouseDelta = delta;
+			target->onDragMove(move);
+		}
+		widget::Widget::DragEndEvent end;
+		end.context = &context;
+		end.button = GLFW_MOUSE_BUTTON_LEFT;
+		target->onDragEnd(end);
+		return target;
+	};
+	const math::Vec STILL(0, 0), ONE(1, 1), FAR(0, -40), RING(17.4f, 0);
+
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+		m->setMode(mode);
+		widget->step();
+		for (int c = 0; c < COLUMNS; c++)
+			for (math::Vec offset : {STILL, RING}) {
+				math::Vec pos = widget->getParam(M::VOLTS_PARAM + c)->box.getCenter().plus(offset);
+				Settings expected = before;
+				(mode == M::VARIATION ? expected.variation : expected.velocity)[c] = 0;
+				drag(pos, RACK_MOD_CTRL, {STILL, ONE, STILL});
+				CHECK(m->getSettings() == expected);
+				int steps = APP->history->actionIndex;
+				drag(pos, RACK_MOD_CTRL, {}); // nothing left to reset, and nothing to undo
+				CHECK(m->getSettings() == expected && APP->history->actionIndex == steps);
+				APP->history->undo();
+				CHECK(m->getSettings() == before);
+				// Not with another key as well.
+				drag(pos, RACK_MOD_CTRL | GLFW_MOD_SHIFT, {});
+				CHECK(m->getSettings() == before);
+			}
+
+		// The trigger has a velocity amount only, and no hit is played.
+		math::Vec button = widget->getParam(M::PLAY_PARAM)->box.getCenter();
+		Settings expected = before;
+		if (mode == M::VELOCITY) expected.triggerVelocity = 0;
+		for (math::Vec offset : {STILL, RING}) {
+			if (offset.x != 0 && mode == M::VARIATION) continue; // no ring there
+			widget::Widget* pressed = drag(button.plus(offset), RACK_MOD_CTRL, {ONE});
+			CHECK((pressed == widget->getParam(M::PLAY_PARAM)) == (offset.x == 0));
+			CHECK(m->getSettings() == expected && m->params[M::PLAY_PARAM].getValue() == 0);
+			if (mode == M::VELOCITY) APP->history->undo();
+			CHECK(m->getSettings() == before);
+		}
+		drag(button, RACK_MOD_CTRL, {FAR}); // let go elsewhere
+		CHECK(m->getSettings() == before && m->params[M::PLAY_PARAM].getValue() == 0);
+
+		// Cmd-drag turns the knob or the ring, and resets nothing.
+		for (math::Vec offset : {STILL, RING}) {
+			auto* control = static_cast<app::ParamWidget*>(drag(widget->getParam(M::VOLTS_PARAM + 1)->box.getCenter().plus(offset), RACK_MOD_CTRL, {ONE, FAR, FAR}));
+			Settings after = m->getSettings();
+			float &amount = (mode == M::VARIATION ? after.variation : after.velocity)[1], amountBefore = (mode == M::VARIATION ? before.variation : before.velocity)[1];
+			float& changed = offset.x == 0 ? after.volts[1] : amount;
+			const float was = offset.x == 0 ? before.volts[1] : amountBefore;
+			CHECK(control && changed > was);
+			changed = was;
+			CHECK(after == before);
+			APP->history->undo();
+			CHECK(m->getSettings() == before);
+		}
+	}
+
+	// A double-click still sets the knob to its default, but not with Cmd.
+	auto* knob = widget->getParam(M::VOLTS_PARAM + 1);
+	for (int mods : {RACK_MOD_CTRL, 0}) {
+		set(m, M::VOLTS_PARAM + 1, 3);
+		widget::Widget::ButtonEvent press;
+		press.context = &context;
+		press.pos = knob->box.size.div(2);
+		press.button = GLFW_MOUSE_BUTTON_LEFT;
+		press.action = GLFW_PRESS;
+		press.mods = mods;
+		knob->onButton(press);
+		knob->onDoubleClick(widget::Widget::DoubleClickEvent());
+		CHECK((m->getSettings().volts[1] == 3) == (mods != 0));
+	}
+	APP->window = nullptr;
+}
+
 static void testPanel() {
 	delete modelDrumCv->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(8);
@@ -545,9 +660,11 @@ static void testPanel() {
 		CHECK(mode == M::VELOCITY ? after.velocity == Numbers{} && after.triggerVelocity == 0 && after.variation == before.variation : after.variation == Numbers{});
 	}
 
+	APP->scene = new app::Scene;
+	testCommandClick(m, widget);
+
 	// A right-click on a mode's button offers to reset that mode's amounts, whichever
 	// shows. It is one undo step, and gray when there is nothing to reset.
-	APP->scene = new app::Scene;
 	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
 	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
 		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
