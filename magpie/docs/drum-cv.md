@@ -17,6 +17,8 @@ sampling it. It is meant for hardware: patch its outputs to
   at once.
 - Click a **label** to rename it, up to 8 characters. Right-click it for the
   voltage range.
+- The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
+  over the module, unless you are typing in a label or the note.
 - The number under **TRIG** is the trigger's height, for drums that play harder
   with a higher one. Drag it.
 

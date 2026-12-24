@@ -648,6 +648,63 @@ static void testCommandClick(M* m, app::ModuleWidget* widget) {
 	APP->window = nullptr;
 }
 
+/** Space plays a hit as the trigger button does, with the mouse anywhere over the
+module. The keys go through Rack's own dispatch. */
+static void testSpace(M* m, app::ModuleWidget* widget) {
+	m->setMode(M::VELOCITY);
+	m->inputs[M::VELOCITY_INPUT].channels = 0;
+	const Settings before = m->getSettings();
+	const int undoSteps = APP->history->actionIndex;
+	run(m, 0.05f);
+	widget::Widget root; // stands for the rack
+	root.addChild(widget);
+	APP->event->rootWidget = &root;
+	const math::Vec KNOB = widget->getParam(M::VOLTS_PARAM)->box.getCenter(), RING = KNOB.plus(math::Vec(17.4f, 0));
+	const math::Vec BUTTON = widget->getParam(M::PLAY_PARAM)->box.getCenter(), EMPTY(5, 375), OUTSIDE(500, 100);
+	/** Returns whether the key was taken. */
+	auto key = [&](math::Vec pos, int action, int mods = 0) { return APP->event->handleKey(pos, GLFW_KEY_SPACE, 0, action, mods); };
+	auto plays = [&]() { return secondsToTrigger(m) > 0; };
+
+	for (math::Vec pos : {KNOB, RING, BUTTON, EMPTY}) {
+		CHECK(key(pos, GLFW_PRESS) && m->params[M::PLAY_PARAM].getValue() == 0);
+		CHECK(near(secondsToTrigger(m), 0.005f) && near(trigger(m), before.trigger)); // the hardest hit
+		run(m, 0.05f);
+		// Held down it repeats, which plays nothing more, but goes nowhere else either.
+		CHECK(key(pos, GLFW_REPEAT) && !plays());
+		key(pos, GLFW_RELEASE);
+		CHECK(!plays());
+		for (int mods : {GLFW_MOD_SHIFT, GLFW_MOD_CONTROL, GLFW_MOD_ALT, GLFW_MOD_SUPER})
+			CHECK(!key(pos, GLFW_PRESS, mods) && !plays());
+		CHECK(key(pos, GLFW_PRESS, GLFW_MOD_CAPS_LOCK) && plays());
+		run(m, 0.05f);
+	}
+	CHECK(!key(OUTSIDE, GLFW_PRESS) && !plays());
+
+	// A press while bypassed isn't saved up.
+	key(EMPTY, GLFW_PRESS);
+	m->processBypass(engine::Module::ProcessArgs{48000.f, 1.f / 48000, 0});
+	CHECK(!plays());
+	CHECK(m->getSettings() == before && APP->history->actionIndex == undoSteps);
+
+	// While a label or the note is edited, it types.
+	int fields = 0;
+	for (widget::Widget* child : widget->children)
+		if (auto* field = dynamic_cast<ui::TextField*>(child)) {
+			fields++;
+			field->setText("a");
+			field->cursor = field->selection = 1;
+			APP->event->setSelectedWidget(field);
+			CHECK(key(EMPTY, GLFW_PRESS) && APP->event->handleText(EMPTY, ' ') && field->text == "a ");
+			CHECK(key(EMPTY, GLFW_REPEAT) && !plays());
+			APP->event->setSelectedWidget(NULL);
+			CHECK(key(EMPTY, GLFW_PRESS) && plays() && field->text == "a ");
+			run(m, 0.05f);
+		}
+	CHECK(fields == COLUMNS + 1);
+	APP->event->rootWidget = NULL;
+	root.removeChild(widget);
+}
+
 static void testPanel() {
 	delete modelDrumCv->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(8);
@@ -699,6 +756,7 @@ static void testPanel() {
 
 	APP->scene = new app::Scene;
 	testCommandClick(m, widget);
+	testSpace(m, widget);
 
 	// A right-click on a mode's button offers to reset that mode's amounts, whichever
 	// shows. It is one undo step, and gray when there is nothing to reset.
