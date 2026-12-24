@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-// Where everything sits on ADAT CV 8, which is 12 HP. Used like Layout.hpp.
+// Where everything sits on CV 8, which is 12 HP. Used like Layout.hpp.
 #include "Layout.hpp"
 
-namespace adatlayout {
+namespace cv8layout {
 
 using standard::Point;
 using standard::Rect;
@@ -44,4 +44,4 @@ constexpr float LEGEND = 368;
 inline Point toJack(int channel) { return {COLUMNS[channel % 4], TO_ROWS[channel / 4]}; }
 inline Point fromJack(int channel) { return {COLUMNS[channel % 4], FROM_ROWS[channel / 4]}; }
 
-} // namespace adatlayout
+} // namespace cv8layout

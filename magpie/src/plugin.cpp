@@ -8,5 +8,5 @@ Plugin* pluginInstance;
 void init(Plugin* p) {
 	pluginInstance = p;
 	p->addModel(modelPadStrip);
-	p->addModel(modelAdatCv8);
+	p->addModel(modelCv8);
 }

@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Jeremy Ellington
 // SPDX-License-Identifier: MIT
 
-#include "AdatScreen.hpp"
-#include "AdatLayout.hpp"
+#include "Cv8Screen.hpp"
+#include "Cv8Layout.hpp"
 
-using namespace adatlayout;
+using namespace cv8layout;
 
 static constexpr float PAD = 6;
 // NanoVG sizes a font by its full height, which in Manrope is 1.366 em.
@@ -27,7 +27,7 @@ static void line(NVGcontext* vg, std::string text, float x, float y, float width
 	nvgText(vg, x, y, text.c_str(), NULL);
 }
 
-void AdatScreen::draw(NVGcontext* vg, int font) const {
+void Cv8Screen::draw(NVGcontext* vg, int font) const {
 	const NVGcolor ink = nvgRGB(0xe8, 0xe8, 0xe7), quiet = nvgRGB(0x9a, 0x95, 0x90), amber = nvgRGB(0xff, 0xc5, 0x31);
 	nvgSave(vg);
 	nvgFontFaceId(vg, font);

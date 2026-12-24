@@ -5,8 +5,8 @@
 #include <string>
 #include <nanovg.h>
 
-/** The words on ADAT CV 8's displays, drawn over the panel art. */
-struct AdatScreen {
+/** The words on CV 8's displays, drawn over the panel art. */
+struct Cv8Screen {
 	std::string driver, device, rate, block, out, in, status;
 	bool warning = false;
 

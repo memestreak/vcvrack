@@ -3,8 +3,8 @@
 A VCV Rack 2 plugin with two modules:
 
 - **Pad Strip**, below: one strip at the start of a drum's row.
-- **[ADAT CV 8](docs/adat-cv-8.md)**: eight channels of CV each way through any
-  channels of an audio device, for an Expert Sleepers ES-10 on ADAT.
+- **[CV 8](docs/cv-8.md)**: eight channels of CV each way through any
+  channels of an audio device.
 
 ## Pad Strip
 
@@ -33,11 +33,11 @@ look for it in `~/rack_sdk`. If yours is elsewhere, say so:
 of another width needs only a layout like `src/Layout.hpp` and a widget like
 `src/PadStrip.cpp`.
 
-ADAT CV 8 is split the same way: `src/AdatCore.hpp` has the voltage, calibration
-and channel maths without Rack, `src/AdatPort.*` the audio device,
-`src/AdatModule.*` the engine side and `src/AdatCv8.cpp` the panel.
+CV 8 is split the same way: `src/Cv8Core.hpp` has the voltage, calibration
+and channel maths without Rack, `src/Cv8Port.*` the audio device,
+`src/Cv8Module.*` the engine side and `src/Cv8.cpp` the panel.
 
-Never change the slugs `Magpie`, `PadStrip` and `AdatCv8`: saved patches find the
+Never change the slugs `Magpie`, `PadStrip` and `CV8`: saved patches find the
 modules by them.
 
 ## License

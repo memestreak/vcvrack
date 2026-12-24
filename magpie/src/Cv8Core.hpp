@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-// The voltage, calibration and channel arithmetic of ADAT CV 8, free of Rack so
+// The voltage, calibration and channel arithmetic of CV 8, free of Rack so
 // it can be tested alone.
 //
 // "Raw" volts are what the converter would give with no calibration: 10 raw
@@ -13,11 +13,11 @@
 #include <cstdlib>
 #include <string>
 
-namespace adat {
+namespace cv8 {
 
 constexpr int CHANNELS = 8;
 constexpr float FULL_SCALE_VOLTS = 10.f;
-/** Channel 13, where the Fireface UCX II's ADAT channels begin. */
+/** Channel 13: clear of the speakers, and where the Fireface UCX II's ADAT begins. */
 constexpr int DEFAULT_START = 12;
 
 ////////////////////
@@ -249,4 +249,4 @@ struct LatencyTest {
 	}
 };
 
-} // namespace adat
+} // namespace cv8

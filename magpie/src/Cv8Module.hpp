@@ -4,27 +4,27 @@
 #pragma once
 #include <atomic>
 #include <rack.hpp>
-#include "AdatCore.hpp"
-#include "AdatPort.hpp"
+#include "Cv8Core.hpp"
+#include "Cv8Port.hpp"
 
-/** The engine side of ADAT CV 8. "To" is Rack to hardware, "from" is back. */
-struct AdatModule : rack::engine::Module {
+/** The engine side of CV 8. "To" is Rack to hardware, "from" is back. */
+struct Cv8Module : rack::engine::Module {
 	// Patches save cables by these numbers.
 	enum ParamId { PARAMS_LEN };
-	enum InputId { TO_INPUT, INPUTS_LEN = TO_INPUT + adat::CHANNELS };
-	enum OutputId { FROM_OUTPUT, OUTPUTS_LEN = FROM_OUTPUT + adat::CHANNELS };
+	enum InputId { TO_INPUT, INPUTS_LEN = TO_INPUT + cv8::CHANNELS };
+	enum OutputId { FROM_OUTPUT, OUTPUTS_LEN = FROM_OUTPUT + cv8::CHANNELS };
 	enum LightId {
 		TO_LIGHT, // positive, then negative, for each channel
-		FROM_LIGHT = TO_LIGHT + 2 * adat::CHANNELS,
-		CLIP_LIGHT = FROM_LIGHT + 2 * adat::CHANNELS,
-		LIGHTS_LEN = CLIP_LIGHT + adat::CHANNELS
+		FROM_LIGHT = TO_LIGHT + 2 * cv8::CHANNELS,
+		CLIP_LIGHT = FROM_LIGHT + 2 * cv8::CHANNELS,
+		LIGHTS_LEN = CLIP_LIGHT + cv8::CHANNELS
 	};
 	enum Direction { TO, FROM };
 
-	AdatPort port;
+	Cv8Port port;
 
-	AdatModule();
-	~AdatModule();
+	Cv8Module();
+	~Cv8Module();
 	void process(const ProcessArgs& args) override;
 	void processBypass(const ProcessArgs& args) override;
 	void onSampleRateChange(const SampleRateChangeEvent& e) override;
@@ -33,8 +33,8 @@ struct AdatModule : rack::engine::Module {
 	json_t* dataToJson() override;
 	void dataFromJson(json_t* root) override;
 
-	adat::Calibration getCalibration(Direction direction, int channel) const { return calibration[direction][channel]; }
-	void setCalibration(Direction direction, int channel, adat::Calibration c);
+	cv8::Calibration getCalibration(Direction direction, int channel) const { return calibration[direction][channel]; }
+	void setCalibration(Direction direction, int channel, cv8::Calibration c);
 	void resetCalibration();
 	/** Saves this calibration for new modules, or loads it. */
 	static std::string defaultsPath();
@@ -54,8 +54,8 @@ struct AdatModule : rack::engine::Module {
 	struct Result {
 		Test test = Test::NONE;
 		int channel = 0;
-		adat::Fit fit = adat::Fit::NO_SIGNAL;
-		adat::Calibration calibration;
+		cv8::Fit fit = cv8::Fit::NO_SIGNAL;
+		cv8::Calibration calibration;
 		float latencySeconds = -1.f;
 	};
 	/** Returns false if the channels aren't in use or a test is running. */
@@ -71,16 +71,16 @@ private:
 	void send(const ProcessArgs& args, bool bypassed);
 	void setLights(int first, float volts, float dt);
 
-	std::atomic<adat::Calibration> calibration[2][adat::CHANNELS];
+	std::atomic<cv8::Calibration> calibration[2][cv8::CHANNELS];
 	std::atomic<int> rawChannel{-1};
 	std::atomic<float> rawVolts{0.f};
 
 	std::atomic<bool> testing{false}, testRequested{false}, testDone{false};
 	Result test;
-	adat::InputCalibrator calibrator;
-	adat::LatencyTest latency;
+	cv8::InputCalibrator calibrator;
+	cv8::LatencyTest latency;
 
 	rack::dsp::ClockDivider lightDivider;
-	float clipTime[adat::CHANNELS] = {};
-	float lastTo[adat::CHANNELS] = {}, lastFrom[adat::CHANNELS] = {};
+	float clipTime[cv8::CHANNELS] = {};
+	float lastTo[cv8::CHANNELS] = {}, lastFrom[cv8::CHANNELS] = {};
 };

@@ -8,4 +8,4 @@ using namespace rack;
 
 extern Plugin* pluginInstance;
 extern Model* modelPadStrip;
-extern Model* modelAdatCv8;
+extern Model* modelCv8;

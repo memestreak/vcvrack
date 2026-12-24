@@ -5,10 +5,10 @@
 #include <deque>
 #include <functional>
 #include <limits>
-#include "AdatCore.hpp"
+#include "Cv8Core.hpp"
 #include "check.hpp"
 
-using namespace adat;
+using namespace cv8;
 
 static bool near(float a, float b, float by = 0.0005f) { return std::fabs(a - b) <= by; }
 
@@ -127,5 +127,5 @@ int main() {
 	for (int i = 0; i < 48000 * 2 && !done; i++) done = unplugged.process(0, DT);
 	CHECK(done && unplugged.result == -1);
 
-	printf("adat core: %d checks passed\n", checks);
+	printf("cv8 core: %d checks passed\n", checks);
 }

@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Jeremy Ellington
 // SPDX-License-Identifier: MIT
 
-#include "AdatPort.hpp"
+#include "Cv8Port.hpp"
 
 using namespace rack;
-using adat::CHANNELS;
+using cv8::CHANNELS;
 
-static const AdatPort::Start HARDWARE_START(adat::DEFAULT_START, adat::DEFAULT_START), DAW_START(0, 0);
+static const Cv8Port::Start HARDWARE_START(cv8::DEFAULT_START, cv8::DEFAULT_START), DAW_START(0, 0);
 
 /** The driver Rack will really use for this ID, which may not exist here. */
 static bool isDawDriver(int driverId) {
@@ -23,7 +23,7 @@ static size_t mostWaiting(int frames, float engineRate, float deviceRate) {
 	return std::max((int) std::ceil(2.0 * frames * engineRate / deviceRate) - 1, 1);
 }
 
-AdatPort::AdatPort(engine::Module* module)
+Cv8Port::Cv8Port(engine::Module* module)
 	: module(module), hardwareStart(HARDWARE_START), dawStart(DAW_START) {
 	maxInputs = maxOutputs = CHANNELS;
 	for (auto& sample : idle) sample = 0.f;
@@ -35,22 +35,22 @@ AdatPort::AdatPort(engine::Module* module)
 // Settings, on the UI thread
 ////////////////////
 
-void AdatPort::setMaster(bool master) {
+void Cv8Port::setMaster(bool master) {
 	if (master)
 		APP->engine->setMasterModule(module);
 	else if (isMaster())
 		APP->engine->setMasterModule(NULL);
 }
 
-bool AdatPort::isMaster() {
+bool Cv8Port::isMaster() {
 	return APP->engine->getMasterModule() == module;
 }
 
-bool AdatPort::isDaw() {
+bool Cv8Port::isDaw() {
 	return isDawDriver(getDriverId());
 }
 
-void AdatPort::selectDriver(int driverId) {
+void Cv8Port::selectDriver(int driverId) {
 	// Close the device first, so that the channels can't change under it.
 	setDeviceId(-1);
 	Start start = isDawDriver(driverId) ? dawStart : hardwareStart;
@@ -59,7 +59,7 @@ void AdatPort::selectDriver(int driverId) {
 	setDriverId(driverId);
 }
 
-void AdatPort::setStart(Start start) {
+void Cv8Port::setStart(Start start) {
 	start.out = std::max(start.out, 0);
 	start.in = std::max(start.in, 0);
 	(isDaw() ? dawStart : hardwareStart) = start;
@@ -77,22 +77,22 @@ void AdatPort::setStart(Start start) {
 		apply();
 }
 
-void AdatPort::resetStarts() {
+void Cv8Port::resetStarts() {
 	setDeviceId(-1);
 	hardwareStart = HARDWARE_START;
 	dawStart = DAW_START;
 }
 
-bool AdatPort::hasOverlap() {
+bool Cv8Port::hasOverlap() {
 	if (!device) return false;
 	// Only the UI thread changes this set, so reading it here needs no lock.
 	for (audio::Port* other : device->subscribed)
-		if (other != this && adat::overlaps(outputOffset, getNumOutputs(), other->outputOffset, other->getNumOutputs()))
+		if (other != this && cv8::overlaps(outputOffset, getNumOutputs(), other->outputOffset, other->getNumOutputs()))
 			return true;
 	return false;
 }
 
-json_t* AdatPort::saveJson() {
+json_t* Cv8Port::saveJson() {
 	json_t* root = json_object();
 	json_object_set_new(root, "audio", toJson());
 	auto save = [&](const char* key, Start start) {
@@ -103,7 +103,7 @@ json_t* AdatPort::saveJson() {
 	return root;
 }
 
-void AdatPort::loadJson(json_t* root) {
+void Cv8Port::loadJson(json_t* root) {
 	resetStarts();
 	auto load = [&](const char* key, Start& start) {
 		json_t* start_ = json_object_get(root, key);
@@ -136,7 +136,7 @@ void AdatPort::loadJson(json_t* root) {
 // The device thread
 ////////////////////
 
-void AdatPort::processInput(const float* input, int stride, int frames) {
+void Cv8Port::processInput(const float* input, int stride, int frames) {
 	int in = getNumInputs(), out = getNumOutputs();
 	deviceRate = getSampleRate();
 	framesWanted = 0;
@@ -168,12 +168,12 @@ void AdatPort::processInput(const float* input, int stride, int frames) {
 	}
 }
 
-void AdatPort::processBuffer(const float* input, int inputStride, float* output, int outputStride, int frames) {
+void Cv8Port::processBuffer(const float* input, int inputStride, float* output, int outputStride, int frames) {
 	if (framesWanted > 0 && isMaster())
 		APP->engine->stepBlock(framesWanted);
 }
 
-void AdatPort::processOutput(float* output, int stride, int frames) {
+void Cv8Port::processOutput(float* output, int stride, int frames) {
 	int out = activeOut;
 	if (deviceRate <= 0.f) return;
 	float engineRate = APP->engine->getSampleRate();
@@ -196,12 +196,12 @@ void AdatPort::processOutput(float* output, int stride, int frames) {
 		toDevice.clear();
 }
 
-void AdatPort::onStartStream() {
+void Cv8Port::onStartStream() {
 	toDevice.clear();
 	fromDevice.clear();
 }
 
-void AdatPort::onStopStream() {
+void Cv8Port::onStopStream() {
 	activeOut = activeIn = 0;
 	deviceRate = 0.f;
 	toDevice.clear();

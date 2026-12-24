@@ -4,13 +4,13 @@
 // The real module on a simulated audio device, without Rack or hardware.
 #include <deque>
 #include <unistd.h>
-#include "AdatModule.hpp"
+#include "Cv8Module.hpp"
 #include "check.hpp"
 
 using namespace rack;
 Plugin* pluginInstance = nullptr;
-extern Model* modelAdatCv8;
-typedef AdatModule M;
+extern Model* modelCv8;
+typedef Cv8Module M;
 
 static bool near(float a, float b, float by = 0.001f) { return std::fabs(a - b) <= by; }
 
@@ -70,7 +70,7 @@ struct OtherPort : audio::Port {
 
 int main() {
 	const char* temp = getenv("TMPDIR");
-	std::string made = std::string(temp ? temp : "/tmp") + "/adat-test-XXXXXX";
+	std::string made = std::string(temp ? temp : "/tmp") + "/cv8-test-XXXXXX";
 	CHECK(mkdtemp(&made[0]));
 	asset::userDir = made;
 
@@ -146,18 +146,18 @@ int main() {
 	// Different start channels, also ones where fewer than 8 or none are left.
 	for (int i = 0; i < 8; i++) input(i, {1.f + i});
 	for (int start : {0, 5, 12, 13, 19, 20, 100}) {
-		m->port.setStart(AdatPort::Start(start, start));
+		m->port.setStart(Cv8Port::Start(start, start));
 		device.run(20);
-		int active = adat::activeChannels(20, start);
+		int active = cv8::activeChannels(20, start);
 		CHECK(m->port.activeOut == active && m->port.activeIn == active);
 		for (int c = 0; c < 20; c++)
 			CHECK(near(device.sent(c), c >= start && c < start + active ? (1 + c - start) / 10.f : 0.f, 1e-6f));
 		for (int i = 0; i < 8; i++) CHECK(near(output(i), i < active ? 1.f + i : 0.f, 1e-5f));
 	}
-	m->port.setStart(AdatPort::Start(0, 12)); // out and in apart
+	m->port.setStart(Cv8Port::Start(0, 12)); // out and in apart
 	device.run(20);
 	CHECK(near(device.sent(0), 0.1f, 1e-6f) && device.sent(12) == 0.f && output(0) == 0.f);
-	m->port.setStart(AdatPort::Start(12, 12));
+	m->port.setStart(Cv8Port::Start(12, 12));
 
 	// Beside another module on the same device.
 	OtherPort other;
@@ -198,8 +198,8 @@ int main() {
 		m->sendRaw(i, 5);
 		device.run(20);
 		CHECK(near(device.sent(12 + i), 0.5f, 1e-6f));
-		adat::Calibration c;
-		CHECK(adat::fitOutput(low, jackVolts(i), c) == adat::Fit::OK);
+		cv8::Calibration c;
+		CHECK(cv8::fitOutput(low, jackVolts(i), c) == cv8::Fit::OK);
 		m->setCalibration(M::TO, i, c);
 	}
 	m->stopRaw();
@@ -240,7 +240,7 @@ int main() {
 	M::Result result;
 	for (int i = 0; i < 8; i++) {
 		CHECK(m->startTest(M::Test::CALIBRATE, i) && !m->startTest(M::Test::CALIBRATE, i));
-		CHECK(finish(result) && result.channel == i && result.fit == adat::Fit::OK && !m->isTesting());
+		CHECK(finish(result) && result.channel == i && result.fit == cv8::Fit::OK && !m->isTesting());
 	}
 	for (float v : {-10.f, -0.1f, 0.f, 5.f, 10.f}) {
 		input(3, {v});
@@ -251,14 +251,14 @@ int main() {
 	CHECK(m->startTest(M::Test::LATENCY, 2) && finish(result));
 	CHECK(near(result.latencySeconds, 64 / 48000.f, 1.5f / 48000));
 	// No cable: refused, and the old calibration stays.
-	adat::Calibration kept = m->getCalibration(M::FROM, 0);
-	m->port.setStart(AdatPort::Start(0, 12));
-	CHECK(m->startTest(M::Test::CALIBRATE, 0) && finish(result) && result.fit == adat::Fit::NO_SIGNAL);
+	cv8::Calibration kept = m->getCalibration(M::FROM, 0);
+	m->port.setStart(Cv8Port::Start(0, 12));
+	CHECK(m->startTest(M::Test::CALIBRATE, 0) && finish(result) && result.fit == cv8::Fit::NO_SIGNAL);
 	CHECK(m->getCalibration(M::FROM, 0).gain == kept.gain);
-	m->port.setStart(AdatPort::Start(12, 12));
+	m->port.setStart(Cv8Port::Start(12, 12));
 
 	// Everything is saved and comes back.
-	m->port.setStart(AdatPort::Start(10, 12));
+	m->port.setStart(Cv8Port::Start(10, 12));
 	json_t* saved = m->dataToJson();
 	auto* copy = new M;
 	copy->id = 9;
@@ -275,7 +275,7 @@ int main() {
 	copy->onReset(engine::Module::ResetEvent());
 	CHECK(copy->port.getStart().out == 12 && copy->port.getDeviceId() == -1 && !copy->getCalibration(M::TO, 0).isDefault());
 	// A DAW starts at 1, and hardware is still where it was afterwards.
-	copy->port.setStart(AdatPort::Start(4, 4));
+	copy->port.setStart(Cv8Port::Start(4, 4));
 	copy->port.selectDriver(101);
 	CHECK(copy->port.isDaw() && copy->port.outputOffset == 0 && copy->port.inputOffset == 0 && copy->port.getDeviceId() == 0);
 	copy->port.selectDriver(100);
@@ -286,7 +286,7 @@ int main() {
 	CHECK(copy->getCalibration(M::TO, 0).gain == m->getCalibration(M::TO, 0).gain && copy->port.getStart().out == 0 && copy->port.getStart().in == 12);
 
 	// Defaults for new modules, kept in the user folder.
-	CHECK(m->saveDefaults() && system::isFile(made + "/Magpie/adat-cv-8.json"));
+	CHECK(m->saveDefaults() && system::isFile(made + "/Magpie/cv-8.json"));
 	auto* fresh = new M;
 	CHECK(fresh->getCalibration(M::FROM, 7).gain == m->getCalibration(M::FROM, 7).gain && fresh->port.getStart().out == 12);
 	fresh->resetCalibration();
@@ -298,9 +298,9 @@ int main() {
 	pluginInstance = new Plugin;
 	pluginInstance->path = ".";
 	pluginInstance->slug = "Magpie";
-	delete modelAdatCv8->createModuleWidget(NULL); // as the module browser does
-	m->model = modelAdatCv8;
-	app::ModuleWidget* widget = modelAdatCv8->createModuleWidget(m);
+	delete modelCv8->createModuleWidget(NULL); // as the module browser does
+	m->model = modelCv8;
+	app::ModuleWidget* widget = modelCv8->createModuleWidget(m);
 	CHECK(widget->box.size.x == 180 && widget->getInputs().size() == 8 && widget->getOutputs().size() == 8);
 	// These need Rack's window in every step.
 	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
@@ -323,7 +323,7 @@ int main() {
 	CHECK(submenus == 6);
 	system::removeRecursively(made);
 
-	printf("adat module: %d checks passed\n", checks);
+	printf("cv8 module: %d checks passed\n", checks);
 	fflush(stdout);
 	_Exit(0);
 }

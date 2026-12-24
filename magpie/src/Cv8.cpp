@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "plugin.hpp"
-#include "AdatLayout.hpp"
-#include "AdatModule.hpp"
-#include "AdatScreen.hpp"
+#include "Cv8Layout.hpp"
+#include "Cv8Module.hpp"
+#include "Cv8Screen.hpp"
 #include "Jack.hpp"
 
-using adat::CHANNELS;
+using cv8::CHANNELS;
 
 namespace {
 
-Vec at(adatlayout::Point p) { return Vec(p.x, p.y); }
+Vec at(cv8layout::Point p) { return Vec(p.x, p.y); }
 
 ////////////////////
 // Lights
@@ -19,7 +19,7 @@ Vec at(adatlayout::Point p) { return Vec(p.x, p.y); }
 
 struct SignalLight : app::ModuleLightWidget {
 	SignalLight() {
-		box.size = Vec(adatlayout::LIGHT_SIZE, adatlayout::LIGHT_SIZE);
+		box.size = Vec(cv8layout::LIGHT_SIZE, cv8layout::LIGHT_SIZE);
 		bgColor = nvgRGB(0x15, 0x12, 0x0f);
 		addBaseColor(nvgRGB(0xff, 0x40, 0x38));
 		addBaseColor(nvgRGB(0x4a, 0x7d, 0xff));
@@ -28,7 +28,7 @@ struct SignalLight : app::ModuleLightWidget {
 
 struct ClipLight : app::ModuleLightWidget {
 	ClipLight() {
-		box.size = Vec(adatlayout::CLIP_WIDTH, adatlayout::CLIP_HEIGHT);
+		box.size = Vec(cv8layout::CLIP_WIDTH, cv8layout::CLIP_HEIGHT);
 		bgColor = nvgRGB(0x15, 0x12, 0x0f);
 		addBaseColor(nvgRGB(0xff, 0xc5, 0x31));
 	}
@@ -44,16 +44,16 @@ struct ClipLight : app::ModuleLightWidget {
 
 /** Fades the channels that the open device doesn't have. */
 struct InactiveShade : widget::TransparentWidget {
-	AdatModule* module = nullptr;
+	Cv8Module* module = nullptr;
 
 	void draw(const DrawArgs& args) override {
 		if (!module || !module->port.getDevice()) return;
 		for (int i = 0; i < CHANNELS; i++) {
-			if (i >= module->port.activeOut) shade(args.vg, adatlayout::toJack(i), nvgRGBA(0x23, 0x20, 0x1e, 0xb0));
-			if (i >= module->port.activeIn) shade(args.vg, adatlayout::fromJack(i), nvgRGBA(0x40, 0x3c, 0x38, 0xb0));
+			if (i >= module->port.activeOut) shade(args.vg, cv8layout::toJack(i), nvgRGBA(0x23, 0x20, 0x1e, 0xb0));
+			if (i >= module->port.activeIn) shade(args.vg, cv8layout::fromJack(i), nvgRGBA(0x40, 0x3c, 0x38, 0xb0));
 		}
 	}
-	void shade(NVGcontext* vg, adatlayout::Point p, NVGcolor color) {
+	void shade(NVGcontext* vg, cv8layout::Point p, NVGcolor color) {
 		nvgBeginPath(vg);
 		nvgRect(vg, p.x - 18, p.y - 24, 36, 37);
 		nvgFillColor(vg, color);
@@ -66,27 +66,27 @@ struct InactiveShade : widget::TransparentWidget {
 ////////////////////
 
 /** A menu may outlive its module, so each action looks the module up again. */
-AdatModule* findModule(int64_t id) {
-	return dynamic_cast<AdatModule*>(APP->engine->getModule(id));
+Cv8Module* findModule(int64_t id) {
+	return dynamic_cast<Cv8Module*>(APP->engine->getModule(id));
 }
 
-void addDriverItems(ui::Menu* menu, AdatModule* module) {
+void addDriverItems(ui::Menu* menu, Cv8Module* module) {
 	int64_t id = module->id;
 	menu->addChild(createMenuLabel("Audio driver"));
 	for (int driverId : audio::getDriverIds())
 		menu->addChild(createCheckMenuItem(audio::getDriver(driverId)->getName(), "",
-			[=]() { AdatModule* m = findModule(id); return m && m->port.getDriverId() == driverId; },
-			[=]() { if (AdatModule* m = findModule(id)) m->port.selectDriver(driverId); }));
+			[=]() { Cv8Module* m = findModule(id); return m && m->port.getDriverId() == driverId; },
+			[=]() { if (Cv8Module* m = findModule(id)) m->port.selectDriver(driverId); }));
 }
 
 /** Rack's own device menu lists every device once per 8 channels, and goes back
 to one of those blocks. This one leaves the channels as they are. */
-void addDeviceItems(ui::Menu* menu, AdatModule* module) {
+void addDeviceItems(ui::Menu* menu, Cv8Module* module) {
 	int64_t id = module->id;
 	auto add = [&](const std::string& name, const std::string& channels, int deviceId) {
 		menu->addChild(createCheckMenuItem(name, channels,
-			[=]() { AdatModule* m = findModule(id); return m && m->port.getDeviceId() == deviceId; },
-			[=]() { if (AdatModule* m = findModule(id)) m->port.setDeviceId(deviceId); }));
+			[=]() { Cv8Module* m = findModule(id); return m && m->port.getDeviceId() == deviceId; },
+			[=]() { if (Cv8Module* m = findModule(id)) m->port.setDeviceId(deviceId); }));
 	};
 	menu->addChild(createMenuLabel("Audio device"));
 	add("(No device)", "", -1);
@@ -95,22 +95,22 @@ void addDeviceItems(ui::Menu* menu, AdatModule* module) {
 			string::f("%d in, %d out", module->port.getDeviceNumInputs(deviceId), module->port.getDeviceNumOutputs(deviceId)), deviceId);
 }
 
-void addStartItems(ui::Menu* menu, AdatModule* module, AdatModule::Direction direction) {
+void addStartItems(ui::Menu* menu, Cv8Module* module, Cv8Module::Direction direction) {
 	int64_t id = module->id;
 	audio::Device* device = module->port.getDevice();
-	bool out = direction == AdatModule::TO;
+	bool out = direction == Cv8Module::TO;
 	int channels = !device ? 32 : out ? device->getNumOutputs() : device->getNumInputs();
-	menu->addChild(createMenuLabel(out ? "Send TO ES-10 on channels" : "Receive FROM ES-10 on channels"));
+	menu->addChild(createMenuLabel(out ? "Send TO DEVICE on channels" : "Receive FROM DEVICE on channels"));
 	for (int start = 0; start < std::min(channels, 128); start++)
-		menu->addChild(createCheckMenuItem(adat::rangeText(start, device ? adat::activeChannels(channels, start) : CHANNELS), "",
+		menu->addChild(createCheckMenuItem(cv8::rangeText(start, device ? cv8::activeChannels(channels, start) : CHANNELS), "",
 			[=]() {
-				AdatModule* m = findModule(id);
+				Cv8Module* m = findModule(id);
 				return m && (out ? m->port.getStart().out : m->port.getStart().in) == start;
 			},
 			[=]() {
-				AdatModule* m = findModule(id);
+				Cv8Module* m = findModule(id);
 				if (!m) return;
-				AdatPort::Start both = m->port.getStart();
+				Cv8Port::Start both = m->port.getStart();
 				(out ? both.out : both.in) = start;
 				m->port.setStart(both);
 			}));
@@ -139,7 +139,7 @@ struct OutputCalibrationMenu : ui::Menu {
 	};
 
 	~OutputCalibrationMenu() {
-		if (AdatModule* m = findModule(moduleId)) m->stopRaw();
+		if (Cv8Module* m = findModule(moduleId)) m->stopRaw();
 	}
 
 	Step* addStep(const std::string& text) {
@@ -148,23 +148,23 @@ struct OutputCalibrationMenu : ui::Menu {
 		return item;
 	}
 
-	void build(AdatModule* module, int channel) {
+	void build(Cv8Module* module, int channel) {
 		moduleId = module->id;
 		this->channel = channel;
-		addChild(createMenuLabel(string::f("Calibrate TO ES-10 %d", channel + 1)));
-		addChild(createMenuLabel(string::f("Put the meter on the ES-10's output jack %d", channel + 1)));
+		addChild(createMenuLabel(string::f("Calibrate TO DEVICE %d", channel + 1)));
+		addChild(createMenuLabel(string::f("Put the meter on the device's output jack %d", channel + 1)));
 		for (int i = 0; i < 2; i++) {
-			float volts = i ? adat::HIGH_VOLTS : adat::LOW_VOLTS;
+			float volts = i ? cv8::HIGH_VOLTS : cv8::LOW_VOLTS;
 			Step* send = addStep(string::f("%d. Send raw %g V", i + 1, volts));
 			send->action = [=]() {
-				AdatModule* m = findModule(moduleId);
+				Cv8Module* m = findModule(moduleId);
 				if (!m) return;
 				m->sendRaw(this->channel, volts);
 				sent[i] = true;
 				APP->event->setSelectedWidget(readings[i]);
 			};
 			send->checked = [=]() {
-				AdatModule* m = findModule(moduleId);
+				Cv8Module* m = findModule(moduleId);
 				return m && m->isSendingRaw(this->channel, volts);
 			};
 			readings[i] = new ui::TextField;
@@ -180,22 +180,22 @@ struct OutputCalibrationMenu : ui::Menu {
 	}
 
 	void save() {
-		AdatModule* m = findModule(moduleId);
+		Cv8Module* m = findModule(moduleId);
 		if (!m) return;
 		float low, high;
 		if (!sent[0] || !sent[1])
 			message->text = "Do steps 1 and 2 first";
-		else if (!adat::parseVolts(readings[0]->text, low) || !adat::parseVolts(readings[1]->text, high))
+		else if (!cv8::parseVolts(readings[0]->text, low) || !cv8::parseVolts(readings[1]->text, high))
 			message->text = "Type both readings, such as 5.483";
 		else {
-			adat::Calibration c;
-			adat::Fit fit = adat::fitOutput(low, high, c);
-			if (fit == adat::Fit::OK) {
-				m->setCalibration(AdatModule::TO, channel, c);
+			cv8::Calibration c;
+			cv8::Fit fit = cv8::fitOutput(low, high, c);
+			if (fit == cv8::Fit::OK) {
+				m->setCalibration(Cv8Module::TO, channel, c);
 				message->text = string::f("Saved: gain %.4f, offset %.1f mV", c.gain, c.offset * 1000);
 			}
 			else
-				message->text = std::string("Not saved. ") + adat::describe(fit);
+				message->text = std::string("Not saved. ") + cv8::describe(fit);
 		}
 	}
 };
@@ -211,7 +211,7 @@ struct ClickArea : widget::OpaqueWidget {
 	}
 };
 
-/** One of Rack's audio choices, for its menu only. AdatScreen draws the text. */
+/** One of Rack's audio choices, for its menu only. Cv8Screen draws the text. */
 template <class TChoice>
 struct HiddenChoice : TChoice {
 	void step() override { widget::OpaqueWidget::step(); }
@@ -224,7 +224,7 @@ struct HiddenChoice : TChoice {
 ////////////////////
 
 struct ScreenWidget : widget::TransparentWidget {
-	AdatScreen screen;
+	Cv8Screen screen;
 	void drawLayer(const DrawArgs& args, int layer) override {
 		if (layer != 1) return;
 		std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/Manrope-Medium.ttf"));
@@ -232,35 +232,35 @@ struct ScreenWidget : widget::TransparentWidget {
 	}
 };
 
-struct AdatCv8Widget : app::ModuleWidget {
+struct Cv8Widget : app::ModuleWidget {
 	static constexpr double MESSAGE_SECONDS = 10.0;
 	ScreenWidget* display;
 	std::string message;
 	bool messageWarns = false;
 	double messageTime = -1e9;
 
-	AdatModule* adatModule() { return static_cast<AdatModule*>(module); }
+	Cv8Module* cv8Module() { return static_cast<Cv8Module*>(module); }
 
 	template <class T>
-	T* addArea(adatlayout::Rect r) {
+	T* addArea(cv8layout::Rect r) {
 		T* area = createWidget<T>(Vec(r.x, r.y));
 		area->box.size = Vec(r.w, r.h);
 		addChild(area);
 		return area;
 	}
 
-	AdatCv8Widget(AdatModule* module) {
-		using namespace adatlayout;
+	Cv8Widget(Cv8Module* module) {
+		using namespace cv8layout;
 		setModule(module);
-		setPanel(createPanel(asset::plugin(pluginInstance, "res/AdatCv8.svg")));
+		setPanel(createPanel(asset::plugin(pluginInstance, "res/Cv8.svg")));
 
 		for (int i = 0; i < CHANNELS; i++) {
 			Point to = toJack(i), from = fromJack(i);
-			addInput(createInputCentered<SendingJack>(at(to), module, AdatModule::TO_INPUT + i));
-			addOutput(createOutputCentered<AudioJack>(at(from), module, AdatModule::FROM_OUTPUT + i));
-			addChild(createLightCentered<SignalLight>(Vec(to.x + adatlayout::TO_LIGHT, to.y - LABEL_UP), module, AdatModule::TO_LIGHT + 2 * i));
-			addChild(createLightCentered<SignalLight>(Vec(from.x + adatlayout::FROM_LIGHT, from.y - LABEL_UP), module, AdatModule::FROM_LIGHT + 2 * i));
-			addChild(createLightCentered<ClipLight>(Vec(to.x + CLIP, to.y - LABEL_UP), module, AdatModule::CLIP_LIGHT + i));
+			addInput(createInputCentered<SendingJack>(at(to), module, Cv8Module::TO_INPUT + i));
+			addOutput(createOutputCentered<AudioJack>(at(from), module, Cv8Module::FROM_OUTPUT + i));
+			addChild(createLightCentered<SignalLight>(Vec(to.x + cv8layout::TO_LIGHT, to.y - LABEL_UP), module, Cv8Module::TO_LIGHT + 2 * i));
+			addChild(createLightCentered<SignalLight>(Vec(from.x + cv8layout::FROM_LIGHT, from.y - LABEL_UP), module, Cv8Module::FROM_LIGHT + 2 * i));
+			addChild(createLightCentered<ClipLight>(Vec(to.x + CLIP, to.y - LABEL_UP), module, Cv8Module::CLIP_LIGHT + i));
 		}
 		auto* shade = addArea<InactiveShade>({0, 0, WIDTH, HEIGHT});
 		shade->module = module;
@@ -272,8 +272,8 @@ struct AdatCv8Widget : app::ModuleWidget {
 		addArea<ClickArea>(DEVICE)->fill = [=](ui::Menu* menu) { addDeviceItems(menu, module); };
 		addArea<HiddenChoice<app::AudioSampleRateChoice>>(RATE)->port = &module->port;
 		addArea<HiddenChoice<app::AudioBlockSizeChoice>>(BLOCK)->port = &module->port;
-		addArea<ClickArea>(OUT_RANGE)->fill = [=](ui::Menu* menu) { addStartItems(menu, module, AdatModule::TO); };
-		addArea<ClickArea>(IN_RANGE)->fill = [=](ui::Menu* menu) { addStartItems(menu, module, AdatModule::FROM); };
+		addArea<ClickArea>(OUT_RANGE)->fill = [=](ui::Menu* menu) { addStartItems(menu, module, Cv8Module::TO); };
+		addArea<ClickArea>(IN_RANGE)->fill = [=](ui::Menu* menu) { addStartItems(menu, module, Cv8Module::FROM); };
 	}
 
 	void say(const std::string& text, bool warns) {
@@ -283,12 +283,12 @@ struct AdatCv8Widget : app::ModuleWidget {
 	}
 
 	void updateScreen() {
-		AdatScreen& s = display->screen;
-		s = AdatScreen();
-		AdatModule* m = adatModule();
-		AdatPort* port = m ? &m->port : nullptr;
+		Cv8Screen& s = display->screen;
+		s = Cv8Screen();
+		Cv8Module* m = cv8Module();
+		Cv8Port* port = m ? &m->port : nullptr;
 		audio::Device* device = port ? port->getDevice() : nullptr;
-		AdatPort::Start start = port ? port->getStart() : AdatPort::Start(adat::DEFAULT_START, adat::DEFAULT_START);
+		Cv8Port::Start start = port ? port->getStart() : Cv8Port::Start(cv8::DEFAULT_START, cv8::DEFAULT_START);
 		s.driver = port ? port->getDriverName() : "Core Audio";
 		if (s.driver.empty()) s.driver = "(No driver)";
 		s.device = device ? device->getName() : "(No device)";
@@ -297,8 +297,8 @@ struct AdatCv8Widget : app::ModuleWidget {
 		int block = device ? port->getBlockSize() : 0;
 		s.block = block > 0 ? string::f("Block %d", block) : "Block ---";
 		int out = device ? port->getNumOutputs() : CHANNELS, in = device ? port->getNumInputs() : CHANNELS;
-		s.out = adat::rangeText(start.out, out);
-		s.in = adat::rangeText(start.in, in);
+		s.out = cv8::rangeText(start.out, out);
+		s.in = cv8::rangeText(start.in, in);
 
 		auto status = [&](const std::string& text, bool warning) {
 			s.status = text;
@@ -316,11 +316,11 @@ struct AdatCv8Widget : app::ModuleWidget {
 	}
 
 	void step() override {
-		if (AdatModule* m = adatModule()) {
-			AdatModule::Result r;
+		if (Cv8Module* m = cv8Module()) {
+			Cv8Module::Result r;
 			if (m->takeResult(r)) {
-				if (r.test == AdatModule::Test::CALIBRATE)
-					say(string::f("FROM %d: %s", r.channel + 1, adat::describe(r.fit)), r.fit != adat::Fit::OK);
+				if (r.test == Cv8Module::Test::CALIBRATE)
+					say(string::f("FROM %d: %s", r.channel + 1, cv8::describe(r.fit)), r.fit != cv8::Fit::OK);
 				else if (r.latencySeconds >= 0)
 					say(string::f("Round trip %.2f ms (%d samples)", r.latencySeconds * 1000,
 						(int) std::round(r.latencySeconds * APP->engine->getSampleRate())), false);
@@ -332,16 +332,16 @@ struct AdatCv8Widget : app::ModuleWidget {
 		ModuleWidget::step();
 	}
 
-	void startTest(AdatModule::Test test, int channel) {
-		AdatModule* m = adatModule();
-		if (test == AdatModule::Test::CALIBRATE && m->getCalibration(AdatModule::TO, channel).isDefault())
+	void startTest(Cv8Module::Test test, int channel) {
+		Cv8Module* m = cv8Module();
+		if (test == Cv8Module::Test::CALIBRATE && m->getCalibration(Cv8Module::TO, channel).isDefault())
 			say(string::f("Calibrate TO %d with a meter first", channel + 1), true);
 		else if (!m->startTest(test, channel))
 			say("That channel isn't running", true);
 	}
 
 	void appendContextMenu(ui::Menu* menu) override {
-		AdatModule* m = adatModule();
+		Cv8Module* m = cv8Module();
 		typedef std::function<void(ui::Menu*)> Fill;
 		auto submenu = [&](const std::string& text, Fill fill) { menu->addChild(createSubmenuItem(text, "", fill)); };
 		auto perChannel = [&](const std::string& text, const std::string& label, const std::string& item, std::function<void(int)> action) {
@@ -352,31 +352,31 @@ struct AdatCv8Widget : app::ModuleWidget {
 			});
 		};
 		menu->addChild(new ui::MenuSeparator);
-		AdatPort::Start start = m->port.getStart();
-		menu->addChild(createSubmenuItem("First channel out", string::f("%d", start.out + 1), Fill([=](ui::Menu* menu) { addStartItems(menu, m, AdatModule::TO); })));
-		menu->addChild(createSubmenuItem("First channel in", string::f("%d", start.in + 1), Fill([=](ui::Menu* menu) { addStartItems(menu, m, AdatModule::FROM); })));
+		Cv8Port::Start start = m->port.getStart();
+		menu->addChild(createSubmenuItem("First channel out", string::f("%d", start.out + 1), Fill([=](ui::Menu* menu) { addStartItems(menu, m, Cv8Module::TO); })));
+		menu->addChild(createSubmenuItem("First channel in", string::f("%d", start.in + 1), Fill([=](ui::Menu* menu) { addStartItems(menu, m, Cv8Module::FROM); })));
 		menu->addChild(createBoolMenuItem("Master audio module", "",
 			[=]() { return m->port.isMaster(); }, [=](bool master) { m->port.setMaster(master); }));
 
 		menu->addChild(new ui::MenuSeparator);
-		perChannel("Calibrate TO ES-10", "Needs a multimeter", "TO %d…", [=](int i) {
+		perChannel("Calibrate TO DEVICE", "Needs a multimeter", "TO %d…", [=](int i) {
 			createMenu<OutputCalibrationMenu>()->build(m, i);
 		});
-		perChannel("Calibrate FROM ES-10", "Patch the ES-10's output to the same input first", "FROM %d", [=](int i) {
-			startTest(AdatModule::Test::CALIBRATE, i);
+		perChannel("Calibrate FROM DEVICE", "Patch the device's output to the same input first", "FROM %d", [=](int i) {
+			startTest(Cv8Module::Test::CALIBRATE, i);
 		});
-		perChannel("Measure round trip", "Patch the ES-10's output to the same input first", "TO %d to FROM %d", [=](int i) {
-			startTest(AdatModule::Test::LATENCY, i);
+		perChannel("Measure round trip", "Patch the device's output to the same input first", "TO %d to FROM %d", [=](int i) {
+			startTest(Cv8Module::Test::LATENCY, i);
 		});
 		submenu("Reset calibration", [=](ui::Menu* menu) {
 			menu->addChild(createMenuItem("All channels", "", [=]() { m->resetCalibration(); }));
-			for (AdatModule::Direction direction : {AdatModule::TO, AdatModule::FROM}) {
+			for (Cv8Module::Direction direction : {Cv8Module::TO, Cv8Module::FROM}) {
 				menu->addChild(new ui::MenuSeparator);
 				for (int i = 0; i < CHANNELS; i++) {
-					adat::Calibration c = m->getCalibration(direction, i);
-					menu->addChild(createMenuItem(string::f(direction == AdatModule::TO ? "TO %d" : "FROM %d", i + 1),
+					cv8::Calibration c = m->getCalibration(direction, i);
+					menu->addChild(createMenuItem(string::f(direction == Cv8Module::TO ? "TO %d" : "FROM %d", i + 1),
 						string::f("%.4f, %+.1f mV", c.gain, c.offset * 1000),
-						[=]() { m->setCalibration(direction, i, adat::Calibration()); }, c.isDefault()));
+						[=]() { m->setCalibration(direction, i, cv8::Calibration()); }, c.isDefault()));
 				}
 			}
 		});
@@ -389,4 +389,4 @@ struct AdatCv8Widget : app::ModuleWidget {
 
 } // namespace
 
-Model* modelAdatCv8 = createModel<AdatModule, AdatCv8Widget>("AdatCv8");
+Model* modelCv8 = createModel<Cv8Module, Cv8Widget>("CV8");

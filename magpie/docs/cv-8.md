@@ -1,19 +1,21 @@
-# ADAT CV 8
+# CV 8
 
-Eight channels of CV each way between VCV Rack and a DC-coupled audio device,
-from any first channel. Made for an Expert Sleepers ES-10 on the ADAT channels of
-an RME Fireface UCX II, which are 13-20 there.
+Eight channels of CV each way between VCV Rack and an audio device. Unlike VCV's
+Audio 8, it can start at any channel, and separately for sending and receiving.
+Each channel can be calibrated, for accurate V/Oct.
 
-    module jacks <-> Core Audio <-> Fireface 13-20 <-> ADAT <-> ES-10
+It works with any audio device Rack can open. To carry steady voltages, the
+device must be DC-coupled.
 
-![The panel](adat-cv-8.png)
+![The panel](cv-8.png)
 
-- **TO ES-10** sends. Polyphonic cables are added up to mono.
-- **FROM ES-10** receives.
-- The round lights are red for positive and blue for negative, like the ES-10's
-  jacks. The bar lights when a signal is more than the converter can take.
+- **TO DEVICE** sends. Polyphonic cables are added up to mono.
+- **FROM DEVICE** receives.
+- The round lights are red for positive and blue for negative. The bar lights when a signal is more than the converter can take.
 - Click the top three rows to pick the driver, device, sample rate and block
   size. Click **OUT** or **IN** to pick the first channel.
+- The first channels start at 13, not 1, so that a new module doesn't send CV to
+  the speakers. On a device with fewer channels, pick them yourself.
 - 10 V in Rack is digital full scale before calibration. Nothing is filtered.
 - Unpatched, bypassed, or when Rack can't keep up, a channel sends 0 V.
 
@@ -24,10 +26,15 @@ this the master audio module to avoid resampling.
 
 All modules on one device share its sample rate and block size.
 
-## Setup
+## Example: an ES-10 on a Fireface
 
-1. **ES-10 jumper.** Its inputs ship AC-coupled, which can't hold a steady
-   voltage. Move the jumper at the top of the board to DC coupling, as page 6 of
+An Expert Sleepers ES-10 on the ADAT channels of an RME Fireface UCX II, which
+are 13-20 there:
+
+    module jacks <-> Core Audio <-> Fireface 13-20 <-> ADAT <-> ES-10
+
+1. **ES-10 jumper.** Only needed to receive CV. The inputs ship AC-coupled,
+   which is fine for audio but can't hold a steady voltage. To change that, move the jumper at the top of the board to DC coupling, as page 6 of
    its manual shows. Leave the inputs at modular level, not line level.
 2. **Cables.** Fireface ADAT out to ES-10 in, and ES-10 out to Fireface ADAT in.
 3. **Clock.** The ES-10 follows the Fireface, so set the Fireface's clock to
@@ -43,35 +50,37 @@ All modules on one device share its sample rate and block size.
 
 ## Calibration
 
-The ES-10 gives up to 11 V and takes up to 12 V, so before calibration 5 V comes
+Every device has its own full scale. The ES-10 gives up to 11 V and takes up to 12 V, so before calibration 5 V comes
 out near 5.5 V and 5 V in reads near 4.2 V. Let it warm up first. The result is
 only as good as the meter: one rated at 0.5% may be 25 mV off at 5 V.
 
 **Each output**, from the right-click menu:
 
-1. **Calibrate TO ES-10 > TO n**, with the meter on the ES-10's output jack n.
+1. **Calibrate TO DEVICE > TO n**, with the meter on the device's output jack n.
 2. Click **Send raw 0 V** and type the reading.
 3. Click **Send raw 5 V** and type the reading.
 4. Click **Save calibration**. Closing the menu stops the test voltage.
 
 **Each input**, after its output:
 
-1. Patch output n to input n on the ES-10.
-2. **Calibrate FROM ES-10 > FROM n**. It takes about two seconds.
+1. Patch the device's output n to its input n. Its inputs must be DC-coupled.
+2. **Calibrate FROM DEVICE > FROM n**. It takes about two seconds.
 
 Readings that can't be right are refused and change nothing. **Reset
 calibration** clears one channel or all of them. Calibration is saved with the
 patch, and Rack's Initialize keeps it. **Use this calibration for new modules**
-saves it in Rack's user folder, in `Magpie/adat-cv-8.json`.
+saves it in Rack's user folder, in `Magpie/cv-8.json`.
 
 ## In a DAW
 
 In the Rack Pro plugin, choose the **DAW** driver. It starts at channel 1,
-because the DAW does the routing to ADAT, and remembers its own first channels.
-Give the track enough channels, send them to the ADAT outputs, and keep every
+because the DAW does the routing, and remembers its own first channels.
+Give the track enough channels, send them to the device's outputs, and keep every
 fader, pan and effect on the way neutral.
 
 ## Test plan
+
+With the ES-10. Test 4 needs its inputs DC-coupled.
 
 1. Patch a slow LFO to each TO jack in turn. The matching ES-10 jack lights, in
    order from 1 to 8.

@@ -14,7 +14,7 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <stb_truetype.h>
 #include "Layout.hpp"
-#include "AdatLayout.hpp"
+#include "Cv8Layout.hpp"
 
 using namespace standard;
 
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
 	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
 	Font wordmark(fonts + "/SpaceGrotesk-Medium.ttf"); // as in the Magpie logo
 	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6", *lavender = "#b69cf0";
-	const char* sending = "#f08a3c"; // ADAT CV 8's way out: the palette orange looks red in thin letters
+	const char* sending = "#f08a3c"; // CV 8's way out: the palette orange looks red in thin letters
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
 	p += logo(ink);
@@ -190,8 +190,8 @@ int main(int argc, char** argv) {
 		write(res + "/Jack" + jack.first + ".svg", JACK_SIZE, JACK_SIZE,
 			circle(11.9f, jack.second) + circle(10.5f, "#aab2ba") + circle(6.3f, "#0c0e10"));
 
-	// ADAT CV 8
-	namespace ad = adatlayout;
+	// CV 8
+	namespace ad = cv8layout;
 	const char *line = "#35312d", *soft = "#bbb8b6";
 	auto dot = [](float x, float y, float r, const char* color) {
 		return "<circle cx=\"" + num(x) + "\" cy=\"" + num(y) + "\" r=\"" + num(r) + "\" fill=\"" + color + "\"/>\n";
@@ -201,13 +201,13 @@ int main(int argc, char** argv) {
 		p += rect({8, y - 0.5f, 44, 1}, 0, color) + rect({128, y - 0.5f, 44, 1}, 0, color);
 	};
 	p = rect({0, 0, ad::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
-	p += wordmark.centered("ADAT CV 8", 90, LOGO.y + LOGO.h / 2, 9, soft);
+	p += wordmark.centered("CV 8", 90, LOGO.y + LOGO.h / 2, 9, soft);
 	p += rect(ad::AUDIO, 3, field) + rect(ad::RANGES, 3, field);
 	p += rect({8, ad::DEVICE.y - 0.25f, 164, 0.5f}, 0, line) + rect({8, ad::RATE.y - 0.25f, 164, 0.5f}, 0, line);
 	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW}, 0, line);
 	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, sending) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
-	wideHeading("TO ES-10", ad::TO_HEADING, sending);
-	wideHeading("FROM ES-10", ad::FROM_HEADING, blue);
+	wideHeading("TO DEVICE", ad::TO_HEADING, sending);
+	wideHeading("FROM DEVICE", ad::FROM_HEADING, blue);
 	p += rect(ad::FROM_PLATE, 3, plate);
 	for (int i = 0; i < 8; i++) {
 		std::string number = std::to_string(i + 1);
@@ -218,5 +218,5 @@ int main(int argc, char** argv) {
 	p += dot(16, ad::LEGEND, 3, "#ff4038") + semi.centered("POSITIVE", 39, ad::LEGEND, 6.5f, soft);
 	p += dot(69, ad::LEGEND, 3, "#4a7dff") + semi.centered("NEGATIVE", 93, ad::LEGEND, 6.5f, soft);
 	p += rect({126, ad::LEGEND - 1.75f, 9, 3.5f}, 1.2f, "#ffc531") + semi.centered("CLIP", 147, ad::LEGEND, 6.5f, soft);
-	write(res + "/AdatCv8.svg", ad::WIDTH, HEIGHT, p);
+	write(res + "/Cv8.svg", ad::WIDTH, HEIGHT, p);
 }

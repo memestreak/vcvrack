@@ -12,8 +12,8 @@
 #define STB_IMAGE_WRITE_STATIC
 #pragma clang diagnostic ignored "-Wunused-function"
 #include <stb_image_write.h>
-#include "AdatLayout.hpp"
-#include "AdatScreen.hpp"
+#include "Cv8Layout.hpp"
+#include "Cv8Screen.hpp"
 #include "Layout.hpp"
 #include "TextBox.hpp"
 #include "check.hpp"
@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
 	CHECK(glfwInit());
 	glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 	glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_FALSE);
-	const int SCALE = 3, GAP = 20, ADAT_X = 6 * WIDTH + 5 * GAP, W = (ADAT_X + 2 * adatlayout::WIDTH + GAP) * SCALE, H = HEIGHT * SCALE;
+	const int SCALE = 3, GAP = 20, CV8_X = 6 * WIDTH + 5 * GAP, W = (CV8_X + 2 * cv8layout::WIDTH + GAP) * SCALE, H = HEIGHT * SCALE;
 	GLFWwindow* window = glfwCreateWindow(W, H, "", NULL, NULL);
 	CHECK(window);
 	glfwMakeContextCurrent(window);
@@ -149,20 +149,20 @@ int main(int argc, char** argv) {
 		nvgRestore(vg);
 	}
 
-	// ADAT CV 8: working, and with a problem to show.
-	namespace ad = adatlayout;
-	window::Svg* adatPanel = load("res/AdatCv8.svg");
-	CHECK(adatPanel->getSize().x == ad::WIDTH && adatPanel->getSize().y == HEIGHT);
-	std::vector<Point> adatJacks;
+	// CV 8: working, and with a problem to show.
+	namespace ad = cv8layout;
+	window::Svg* cv8Panel = load("res/Cv8.svg");
+	CHECK(cv8Panel->getSize().x == ad::WIDTH && cv8Panel->getSize().y == HEIGHT);
+	std::vector<Point> cv8Jacks;
 	for (int i = 0; i < 8; i++) {
-		adatJacks.push_back(ad::toJack(i));
-		adatJacks.push_back(ad::fromJack(i));
+		cv8Jacks.push_back(ad::toJack(i));
+		cv8Jacks.push_back(ad::fromJack(i));
 	}
-	for (size_t i = 0; i < adatJacks.size(); i++)
+	for (size_t i = 0; i < cv8Jacks.size(); i++)
 		for (size_t k = 0; k < i; k++)
-			CHECK(std::hypot(adatJacks[i].x - adatJacks[k].x, adatJacks[i].y - adatJacks[k].y) >= JACK_SIZE);
+			CHECK(std::hypot(cv8Jacks[i].x - cv8Jacks[k].x, cv8Jacks[i].y - cv8Jacks[k].y) >= JACK_SIZE);
 	for (int side = 0; side < 2; side++) {
-		AdatScreen screen;
+		Cv8Screen screen;
 		screen.driver = "Core Audio";
 		screen.device = side ? "An Audio Device With A Very Long Name (12345678)" : "Fireface UCX II (12345678)";
 		screen.rate = side ? "96 kHz" : "48 kHz";
@@ -172,10 +172,10 @@ int main(int argc, char** argv) {
 		screen.status = side ? "Resampling: Rack 48, device 96" : "Rates match, no resampling";
 		screen.warning = side;
 		nvgSave(vg);
-		nvgTranslate(vg, ADAT_X + side * (ad::WIDTH + GAP), 0);
-		window::svgDraw(vg, adatPanel->handle);
+		nvgTranslate(vg, CV8_X + side * (ad::WIDTH + GAP), 0);
+		window::svgDraw(vg, cv8Panel->handle);
 		for (int i = 0; i < 16; i++) {
-			Point p = adatJacks[i];
+			Point p = cv8Jacks[i];
 			nvgSave(vg);
 			nvgTranslate(vg, p.x - JACK_SIZE / 2, p.y - JACK_SIZE / 2);
 			window::svgDraw(vg, (i % 2 ? audio : sending)->handle);

@@ -4,7 +4,7 @@
 #pragma once
 #include <atomic>
 #include <rack.hpp>
-#include "AdatCore.hpp"
+#include "Cv8Core.hpp"
 
 /** Eight channels each way on an audio device, from any first channel.
 
@@ -12,13 +12,13 @@ It works with the engine the way Rack's own Audio modules do. The device thread
 calls processInput(), processBuffer() and processOutput() on every module that
 uses the device. One of them is the engine's master and runs the engine for as
 many samples as came in, so everything on one device shares one clock. */
-struct AdatPort : rack::audio::Port {
+struct Cv8Port : rack::audio::Port {
 	/** First channels, counted from 0. */
 	struct Start {
 		int out, in;
 		Start(int out, int in) : out(out), in(in) {}
 	};
-	typedef rack::dsp::Frame<adat::CHANNELS> Frame;
+	typedef rack::dsp::Frame<cv8::CHANNELS> Frame;
 	typedef rack::dsp::DoubleRingBuffer<Frame, 32768> Buffer;
 
 	/** Samples at the engine's rate. */
@@ -26,9 +26,9 @@ struct AdatPort : rack::audio::Port {
 	/** How many channels the device has for us now. 0 without a device. */
 	std::atomic<int> activeOut{0}, activeIn{0};
 	/** What to send when the engine has nothing: 0 V at each jack. */
-	std::atomic<float> idle[adat::CHANNELS];
+	std::atomic<float> idle[cv8::CHANNELS];
 
-	AdatPort(rack::engine::Module* module);
+	Cv8Port(rack::engine::Module* module);
 
 	void setMaster(bool master);
 	bool isMaster();
@@ -54,7 +54,7 @@ struct AdatPort : rack::audio::Port {
 
 private:
 	rack::engine::Module* module;
-	rack::dsp::SampleRateConverter<adat::CHANNELS> toConverter, fromConverter;
+	rack::dsp::SampleRateConverter<cv8::CHANNELS> toConverter, fromConverter;
 	Start hardwareStart, dawStart;
 	float deviceRate = 0.f;
 	int framesWanted = 0;

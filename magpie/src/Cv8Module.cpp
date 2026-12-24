@@ -1,22 +1,22 @@
 // Copyright (c) 2026 Jeremy Ellington
 // SPDX-License-Identifier: MIT
 
-#include "AdatModule.hpp"
+#include "Cv8Module.hpp"
 
 using namespace rack;
-using namespace adat;
+using namespace cv8;
 
 static const char* const CALIBRATION_KEYS[2] = {"toCalibration", "fromCalibration"};
 static constexpr float CLIP_SECONDS = 0.25f;
 
-AdatModule::AdatModule() : port(this) {
+Cv8Module::Cv8Module() : port(this) {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	for (int i = 0; i < CHANNELS; i++) {
-		configInput(TO_INPUT + i, string::f("To ES-10 %d", i + 1));
-		configOutput(FROM_OUTPUT + i, string::f("From ES-10 %d", i + 1));
-		configLight(TO_LIGHT + 2 * i, string::f("To ES-10 %d: red positive, blue negative", i + 1));
-		configLight(FROM_LIGHT + 2 * i, string::f("From ES-10 %d: red positive, blue negative", i + 1));
-		configLight(CLIP_LIGHT + i, string::f("To ES-10 %d clipped", i + 1));
+		configInput(TO_INPUT + i, string::f("To device %d", i + 1));
+		configOutput(FROM_OUTPUT + i, string::f("From device %d", i + 1));
+		configLight(TO_LIGHT + 2 * i, string::f("To device %d: red positive, blue negative", i + 1));
+		configLight(FROM_LIGHT + 2 * i, string::f("From device %d: red positive, blue negative", i + 1));
+		configLight(CLIP_LIGHT + i, string::f("To device %d clipped", i + 1));
 	}
 	lightDivider.setDivision(32);
 	resetCalibration();
@@ -24,7 +24,7 @@ AdatModule::AdatModule() : port(this) {
 	port.selectDriver(-1);
 }
 
-AdatModule::~AdatModule() {
+Cv8Module::~Cv8Module() {
 	// Before the port goes away, so that the device thread can't still be in it.
 	port.setDeviceId(-1);
 }
@@ -33,20 +33,20 @@ AdatModule::~AdatModule() {
 // The engine
 ////////////////////
 
-void AdatModule::setLights(int first, float volts, float dt) {
+void Cv8Module::setLights(int first, float volts, float dt) {
 	// The square root makes small voltages visible. Under 10 mV is just offset.
 	float level = std::fabs(volts) < 0.01f ? 0.f : std::sqrt(std::min(std::fabs(volts) / FULL_SCALE_VOLTS, 1.f));
 	lights[first].setBrightnessSmooth(volts > 0 ? level : 0.f, dt);
 	lights[first + 1].setBrightnessSmooth(volts < 0 ? level : 0.f, dt);
 }
 
-void AdatModule::finishTest() {
+void Cv8Module::finishTest() {
 	calibrator.running = latency.running = false;
 	testing = false;
 	testDone = true;
 }
 
-void AdatModule::runTest(bool received, const float* raw, float dt) {
+void Cv8Module::runTest(bool received, const float* raw, float dt) {
 	if (testRequested.exchange(false)) {
 		if (test.test == Test::CALIBRATE) calibrator.start();
 		else latency.start();
@@ -68,11 +68,11 @@ void AdatModule::runTest(bool received, const float* raw, float dt) {
 	}
 }
 
-void AdatModule::send(const ProcessArgs& args, bool bypassed) {
+void Cv8Module::send(const ProcessArgs& args, bool bypassed) {
 	int active = port.activeOut;
 	int rawTo = bypassed ? -1 : rawChannel.load();
 	bool testRunning = !bypassed && testing;
-	AdatPort::Frame frame = {};
+	Cv8Port::Frame frame = {};
 	for (int i = 0; i < CHANNELS; i++) {
 		float volts = bypassed ? 0.f : inputs[TO_INPUT + i].getVoltageSum();
 		if (testRunning && i == test.channel)
@@ -101,12 +101,12 @@ void AdatModule::send(const ProcessArgs& args, bool bypassed) {
 	}
 }
 
-void AdatModule::process(const ProcessArgs& args) {
+void Cv8Module::process(const ProcessArgs& args) {
 	bool received = !port.fromDevice.empty();
 	int active = received ? port.activeIn.load() : 0;
 	float raw[CHANNELS] = {};
 	if (received) {
-		AdatPort::Frame frame = port.fromDevice.shift();
+		Cv8Port::Frame frame = port.fromDevice.shift();
 		for (int i = 0; i < active; i++) raw[i] = sampleToRaw(frame.samples[i]);
 	}
 	for (int i = 0; i < CHANNELS; i++) {
@@ -117,7 +117,7 @@ void AdatModule::process(const ProcessArgs& args) {
 	send(args, false);
 }
 
-void AdatModule::processBypass(const ProcessArgs& args) {
+void Cv8Module::processBypass(const ProcessArgs& args) {
 	if (!port.fromDevice.empty()) port.fromDevice.shift();
 	for (int i = 0; i < CHANNELS; i++) {
 		lastFrom[i] = 0.f;
@@ -128,7 +128,7 @@ void AdatModule::processBypass(const ProcessArgs& args) {
 	send(args, true);
 }
 
-void AdatModule::onSampleRateChange(const SampleRateChangeEvent& e) {
+void Cv8Module::onSampleRateChange(const SampleRateChangeEvent& e) {
 	port.toDevice.clear();
 	port.fromDevice.clear();
 }
@@ -137,7 +137,7 @@ void AdatModule::onSampleRateChange(const SampleRateChangeEvent& e) {
 // Calibration
 ////////////////////
 
-void AdatModule::setCalibration(Direction direction, int channel, Calibration c) {
+void Cv8Module::setCalibration(Direction direction, int channel, Calibration c) {
 	calibration[direction][channel] = c;
 	if (direction == TO) {
 		bool clipped;
@@ -145,19 +145,19 @@ void AdatModule::setCalibration(Direction direction, int channel, Calibration c)
 	}
 }
 
-void AdatModule::resetCalibration() {
+void Cv8Module::resetCalibration() {
 	for (int i = 0; i < CHANNELS; i++) {
 		setCalibration(TO, i, Calibration());
 		setCalibration(FROM, i, Calibration());
 	}
 }
 
-void AdatModule::sendRaw(int channel, float volts) {
+void Cv8Module::sendRaw(int channel, float volts) {
 	rawVolts = volts;
 	rawChannel = channel;
 }
 
-bool AdatModule::startTest(Test kind, int channel) {
+bool Cv8Module::startTest(Test kind, int channel) {
 	if (testing || testDone || isBypassed()) return false;
 	if (std::min(port.activeIn.load(), port.activeOut.load()) <= channel) return false;
 	stopRaw();
@@ -169,7 +169,7 @@ bool AdatModule::startTest(Test kind, int channel) {
 	return true;
 }
 
-bool AdatModule::takeResult(Result& result) {
+bool Cv8Module::takeResult(Result& result) {
 	if (!testDone) return false;
 	result = test;
 	testDone = false;
@@ -182,7 +182,7 @@ bool AdatModule::takeResult(Result& result) {
 // Saving
 ////////////////////
 
-static json_t* calibrationToJson(const AdatModule& module, AdatModule::Direction direction) {
+static json_t* calibrationToJson(const Cv8Module& module, Cv8Module::Direction direction) {
 	json_t* list = json_array();
 	for (int i = 0; i < CHANNELS; i++) {
 		Calibration c = module.getCalibration(direction, i);
@@ -191,8 +191,8 @@ static json_t* calibrationToJson(const AdatModule& module, AdatModule::Direction
 	return list;
 }
 
-static void calibrationFromJson(AdatModule& module, json_t* root) {
-	for (AdatModule::Direction direction : {AdatModule::TO, AdatModule::FROM}) {
+static void calibrationFromJson(Cv8Module& module, json_t* root) {
+	for (Cv8Module::Direction direction : {Cv8Module::TO, Cv8Module::FROM}) {
 		json_t* list = json_object_get(root, CALIBRATION_KEYS[direction]);
 		for (int i = 0; i < CHANNELS && i < (int) json_array_size(list); i++) {
 			json_t* item = json_array_get(list, i);
@@ -204,31 +204,31 @@ static void calibrationFromJson(AdatModule& module, json_t* root) {
 	}
 }
 
-void AdatModule::onReset(const ResetEvent& e) {
+void Cv8Module::onReset(const ResetEvent& e) {
 	Module::onReset(e);
 	stopRaw();
 	port.resetStarts();
 	port.selectDriver(-1);
 }
 
-json_t* AdatModule::dataToJson() {
+json_t* Cv8Module::dataToJson() {
 	json_t* root = port.saveJson();
 	for (Direction direction : {TO, FROM})
 		json_object_set_new(root, CALIBRATION_KEYS[direction], calibrationToJson(*this, direction));
 	return root;
 }
 
-void AdatModule::dataFromJson(json_t* root) {
+void Cv8Module::dataFromJson(json_t* root) {
 	calibrationFromJson(*this, root);
 	port.loadJson(root);
 }
 
-std::string AdatModule::defaultsPath() {
+std::string Cv8Module::defaultsPath() {
 	// Not in the plugin's own folder, which Rack replaces with every update.
-	return asset::user("Magpie/adat-cv-8.json");
+	return asset::user("Magpie/cv-8.json");
 }
 
-bool AdatModule::saveDefaults() {
+bool Cv8Module::saveDefaults() {
 	std::string path = defaultsPath();
 	system::createDirectories(system::getDirectory(path));
 	json_t* root = json_object();
@@ -239,7 +239,7 @@ bool AdatModule::saveDefaults() {
 	return saved;
 }
 
-void AdatModule::loadDefaults() {
+void Cv8Module::loadDefaults() {
 	json_error_t error;
 	json_t* root = json_load_file(defaultsPath().c_str(), 0, &error);
 	if (!root) return;

@@ -14,9 +14,9 @@
       "tags": ["Multiple", "Utility"]
     },
     {
-      "slug": "AdatCv8",
-      "name": "ADAT CV 8",
-      "description": "Sends and receives eight channels of CV through any channels of a DC-coupled audio device, such as an Expert Sleepers ES-10 on ADAT, with calibration for accurate V/Oct.",
+      "slug": "CV8",
+      "name": "CV 8",
+      "description": "Sends and receives eight channels of CV through any channels of an audio device, with calibration for accurate V/Oct.",
       "tags": ["External"]
     }
   ]
