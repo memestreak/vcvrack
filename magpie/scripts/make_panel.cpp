@@ -160,17 +160,17 @@ int main(int argc, char** argv) {
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
 	p += logo(ink);
-	p += wordmark.centered("PAD STRIP", 60, LOGO.y + LOGO.h / 2, TITLE_TEXT, "#bbb8b6");
+	p += wordmark.centered("PAD STRIP", 60, LOGO.y + LOGO.h / 2, 9, "#bbb8b6");
 	p += rect(NAME, 3, field) + rect(NOTES, 3, field);
 	auto heading = [&](const char* text, float y, const char* color) {
-		p += bold.centered(text, 60, y, HEADING_TEXT, color);
+		p += bold.centered(text, 60, y, 8, color);
 		p += rect({8, y - 0.5f, 26, 1}, 0, color) + rect({86, y - 0.5f, 26, 1}, 0, color);
 	};
-	auto label = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, JACK_TEXT, ink); };
+	auto label = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, 7.5f, ink); };
 	heading("TRIGGER", TRIG_HEADING, orange);
 	p += rect(TRIG_PLATE, 3, plate);
 	label("IN", TRIG_IN.x, 122);
-	p += semi.centered("TRIG", BUTTON.x, 160, HEADING_TEXT, ink); // a control, not a jack
+	label("TRIG", BUTTON.x, 160);
 	label("OUT", 84, 122);
 	heading("VELOCITY", VELOCITY_HEADING, lavender);
 	p += rect(VELOCITY_PLATE, 3, plate);
@@ -196,15 +196,15 @@ int main(int argc, char** argv) {
 		return "<circle cx=\"" + num(x) + "\" cy=\"" + num(y) + "\" r=\"" + num(r) + "\" fill=\"" + color + "\"/>\n";
 	};
 	auto wideHeading = [&](const char* text, float y, const char* color) {
-		p += bold.centered(text, 90, y, HEADING_TEXT, color);
+		p += bold.centered(text, 90, y, 8, color);
 		p += rect({8, y - 0.5f, 44, 1}, 0, color) + rect({128, y - 0.5f, 44, 1}, 0, color);
 	};
 	p = rect({0, 0, ad::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
-	p += wordmark.centered("ADAT CV 8", 90, LOGO.y + LOGO.h / 2, TITLE_TEXT, soft);
+	p += wordmark.centered("ADAT CV 8", 90, LOGO.y + LOGO.h / 2, 9, soft);
 	p += rect(ad::AUDIO, 3, field) + rect(ad::RANGES, 3, field);
 	p += rect({8, ad::DEVICE.y - 0.25f, 164, 0.5f}, 0, line) + rect({8, ad::RATE.y - 0.25f, 164, 0.5f}, 0, line);
 	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW}, 0, line);
-	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, HEADING_TEXT, orange) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, HEADING_TEXT, blue);
+	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, orange) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
 	wideHeading("TO ES-10", ad::TO_HEADING, orange);
 	wideHeading("FROM ES-10", ad::FROM_HEADING, blue);
 	p += rect(ad::FROM_PLATE, 3, plate);
@@ -213,8 +213,9 @@ int main(int argc, char** argv) {
 		label(number.c_str(), ad::toJack(i).x + ad::TO_NUMBER, ad::toJack(i).y - ad::LABEL_UP);
 		label(number.c_str(), ad::fromJack(i).x + ad::FROM_NUMBER, ad::fromJack(i).y - ad::LABEL_UP);
 	}
-	p += dot(20, ad::LEGEND, 3, "#ff4038") + semi.centered("PLUS", 40, ad::LEGEND, HEADING_TEXT, soft);
-	p += dot(72, ad::LEGEND, 3, "#4a7dff") + semi.centered("MINUS", 95, ad::LEGEND, HEADING_TEXT, soft);
-	p += rect({127, ad::LEGEND - 1.75f, 9, 3.5f}, 1.2f, "#ffc531") + semi.centered("CLIP", 151, ad::LEGEND, HEADING_TEXT, soft);
+	// In capitals, because Rack fills in the small g of this font.
+	p += dot(16, ad::LEGEND, 3, "#ff4038") + semi.centered("POSITIVE", 39, ad::LEGEND, 6.5f, soft);
+	p += dot(69, ad::LEGEND, 3, "#4a7dff") + semi.centered("NEGATIVE", 93, ad::LEGEND, 6.5f, soft);
+	p += rect({126, ad::LEGEND - 1.75f, 9, 3.5f}, 1.2f, "#ffc531") + semi.centered("CLIP", 147, ad::LEGEND, 6.5f, soft);
 	write(res + "/AdatCv8.svg", ad::WIDTH, HEIGHT, p);
 }

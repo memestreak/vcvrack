@@ -11,10 +11,12 @@ using standard::Point;
 using standard::Rect;
 using standard::HEIGHT;
 using standard::LOGO;
-using standard::HEADING_TEXT;
-using standard::DISPLAY_TEXT;
 
 constexpr float WIDTH = 180;
+
+// In em. Capitals are as tall as on VCV Audio 8: 7.45 on its display, and 6.0 in
+// "TO DEVICE" for the line under ours.
+constexpr float DISPLAY_TEXT = 7.45f / 0.72f, STATUS_TEXT = 6.0f / 0.72f;
 
 constexpr float ROW = 16; // of the audio settings
 constexpr Rect AUDIO{8, 23, 164, 3 * ROW};

@@ -13,12 +13,6 @@ struct Rect { float x, y, w, h; };
 
 constexpr float WIDTH = 120, HEIGHT = 380;
 
-// Text sizes in em, for every module. Each gives capitals as tall as VCV's own
-// modules have: 9.0 for the title, 6.0 for headings and controls ("TO DEVICE" on
-// Audio 8), 4.8 for jacks, and 7.45 on displays.
-constexpr float TITLE_TEXT = 9.0f / 0.70f; // Space Grotesk, the rest are Manrope
-constexpr float HEADING_TEXT = 6.0f / 0.72f, JACK_TEXT = 4.8f / 0.72f, DISPLAY_TEXT = 7.45f / 0.72f;
-
 constexpr Rect LOGO{8, 5, 13, 13};
 constexpr Rect NAME{8, 23, 104, 28};
 constexpr Rect NOTES{8, 53.5f, 104, 44}; // three lines

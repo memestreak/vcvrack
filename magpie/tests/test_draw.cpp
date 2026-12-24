@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
 	}
 	// Every status line that the module can show fits.
 	nvgFontFaceId(vg, font);
-	nvgFontSize(vg, ad::HEADING_TEXT * 1.366f);
+	nvgFontSize(vg, ad::STATUS_TEXT * 1.366f);
 	for (const char* text : {"Resampling: Rack 176.4, device 176.4", "Another module sends on these channels", "Calibrate TO 8 with a meter first",
 			"FROM 8: Not steady, check DC jumper", "FROM 8: 5 V reading is too far off", "FROM 8: No change, check the cable", "Round trip 100.00 ms (19200 samples)"})
 		CHECK(nvgTextBounds(vg, 0, 0, text, NULL, NULL) <= ad::WIDTH - 12);

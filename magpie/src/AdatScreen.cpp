@@ -41,6 +41,6 @@ void AdatScreen::draw(NVGcontext* vg, int font) const {
 	row(block, BLOCK);
 	line(vg, out, OUT_TEXT, OUT_LABEL.y, OUT_RANGE.x + OUT_RANGE.w - OUT_TEXT, DISPLAY_TEXT, NVG_ALIGN_LEFT, ink);
 	line(vg, in, IN_TEXT, IN_LABEL.y, IN_RANGE.x + IN_RANGE.w - IN_TEXT, DISPLAY_TEXT, NVG_ALIGN_LEFT, ink);
-	line(vg, status, STATUS.x, STATUS.y, WIDTH - 12, HEADING_TEXT, NVG_ALIGN_CENTER, warning ? amber : quiet);
+	line(vg, status, STATUS.x, STATUS.y, WIDTH - 12, STATUS_TEXT, NVG_ALIGN_CENTER, warning ? amber : quiet);
 	nvgRestore(vg);
 }
