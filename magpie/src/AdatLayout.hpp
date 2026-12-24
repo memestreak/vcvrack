@@ -11,11 +11,11 @@ using standard::Point;
 using standard::Rect;
 using standard::HEIGHT;
 using standard::LOGO;
-using standard::SMALLEST_TEXT;
+using standard::HEADING_TEXT;
+using standard::DISPLAY_TEXT;
 
 constexpr float WIDTH = 180;
 
-constexpr float SETTING_TEXT = 9, RANGE_TEXT = 13; // in em
 constexpr float ROW = 16; // of the audio settings
 constexpr Rect AUDIO{8, 23, 164, 3 * ROW};
 constexpr Rect DRIVER{8, 23, 164, ROW}, DEVICE{8, 23 + ROW, 164, ROW};

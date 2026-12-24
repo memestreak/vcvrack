@@ -33,14 +33,14 @@ void AdatScreen::draw(NVGcontext* vg, int font) const {
 	nvgFontFaceId(vg, font);
 	nvgTextLetterSpacing(vg, 0);
 	auto row = [&](const std::string& text, Rect r) {
-		line(vg, text, r.x + PAD, r.y + r.h / 2, r.w - 2 * PAD, SETTING_TEXT, NVG_ALIGN_LEFT, ink);
+		line(vg, text, r.x + PAD, r.y + r.h / 2, r.w - 2 * PAD, DISPLAY_TEXT, NVG_ALIGN_LEFT, ink);
 	};
 	row(driver, DRIVER);
 	row(device, DEVICE);
 	row(rate, RATE);
 	row(block, BLOCK);
-	line(vg, out, OUT_TEXT, OUT_LABEL.y, OUT_RANGE.x + OUT_RANGE.w - OUT_TEXT, RANGE_TEXT, NVG_ALIGN_LEFT, ink);
-	line(vg, in, IN_TEXT, IN_LABEL.y, IN_RANGE.x + IN_RANGE.w - IN_TEXT, RANGE_TEXT, NVG_ALIGN_LEFT, ink);
-	line(vg, status, STATUS.x, STATUS.y, WIDTH - 12, SMALLEST_TEXT, NVG_ALIGN_CENTER, warning ? amber : quiet);
+	line(vg, out, OUT_TEXT, OUT_LABEL.y, OUT_RANGE.x + OUT_RANGE.w - OUT_TEXT, DISPLAY_TEXT, NVG_ALIGN_LEFT, ink);
+	line(vg, in, IN_TEXT, IN_LABEL.y, IN_RANGE.x + IN_RANGE.w - IN_TEXT, DISPLAY_TEXT, NVG_ALIGN_LEFT, ink);
+	line(vg, status, STATUS.x, STATUS.y, WIDTH - 12, HEADING_TEXT, NVG_ALIGN_CENTER, warning ? amber : quiet);
 	nvgRestore(vg);
 }
