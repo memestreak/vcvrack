@@ -17,14 +17,13 @@ struct DrumCvModule : TextModule {
 		VARIATION_PARAM = VELOCITY_PARAM + drumcv::COLUMNS,
 		TRIGGER_PARAM = VARIATION_PARAM + drumcv::COLUMNS,
 		TRIGGER_VELOCITY_PARAM,
-		STRENGTH_PARAM,
 		MODE_PARAM,
 		PLAY_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId { TRIG_INPUT, VELOCITY_INPUT, INPUTS_LEN };
 	enum OutputId { TRIG_OUTPUT, CV_OUTPUT, OUTPUTS_LEN = CV_OUTPUT + drumcv::COLUMNS };
-	enum LightId { HIT_LIGHT, LIGHTS_LEN };
+	enum LightId { HIT_LIGHT, STRENGTH_LIGHT, LIGHTS_LEN = STRENGTH_LIGHT + drumcv::STRENGTHS };
 	enum TextId { LABEL_TEXT, NOTE_TEXT = LABEL_TEXT + drumcv::COLUMNS, TEXTS_LEN };
 	static constexpr int SETTLE_MS[3] = {5, 20, 50};
 
@@ -43,12 +42,9 @@ struct DrumCvModule : TextModule {
 	Mode getMode();
 	/** This is one undo step. */
 	void setMode(Mode mode);
-	/** The strength of hits from the trigger button, and from TRIG IN without
-	VELOCITY IN. 0 is the hardest. */
-	int getStrength();
-	/** Plays a hit. In VELOCITY, also selects its strength. */
-	void playStrength(int strength);
-	void play() { playRequested = true; }
+	/** Plays a hit with one of the strengths, from 0 for the hardest. Does nothing in
+	VARIATION. */
+	void playStrength(int strength) { strengthRequested = strength; }
 	/** Makes the variation repeatable. */
 	void seed(uint32_t seed) { random.state = seed; }
 
@@ -89,6 +85,8 @@ private:
 	void setColumns(const drumcv::Columns& to);
 	void updateQuantities(int column);
 	drumcv::Hit hitNow(float hardness, const drumcv::Numbers& offsets);
+	/** Whether VELOCITY IN sets the strength. */
+	bool followsInput();
 	void processHits(float dt);
 
 	drumcv::Columns columns;
@@ -96,7 +94,7 @@ private:
 	/** The columns' limits, for the engine. */
 	std::atomic<drumcv::Range> limits[drumcv::COLUMNS];
 	std::atomic<int> settleMs{SETTLE_MS[0]};
-	std::atomic<bool> playRequested{false};
+	std::atomic<int> strengthRequested{-1};
 
 	drumcv::Edge input, button;
 	drumcv::Player player;

@@ -348,7 +348,8 @@ struct DrumCvWidget : app::ModuleWidget {
 		if (module) {
 			addClick(MODULE, [=]() { addModuleItems(createMenu(), module); });
 			addClick(SOUND, [=]() { addSoundItems(createMenu(), module); });
-			for (int i = 0; i < STRENGTHS; i++) addClick(playButton(i), [=]() { module->playStrength(i); });
+			for (int i = 0; i < STRENGTHS; i++)
+				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
 			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
 			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
 			// Under the rest of the column, for its menu.
@@ -408,7 +409,7 @@ struct DrumCvWidget : app::ModuleWidget {
 			s.module = m->moduleName();
 			s.sound = m->soundName();
 			s.velocityMode = m->getMode() == M::VELOCITY;
-			s.strength = m->getStrength();
+			for (int i = 0; i < STRENGTHS; i++) s.pressed[i] = math::clamp(m->lights[M::STRENGTH_LIGHT + i].getBrightness(), 0.f, 1.f);
 			s.settings = m->getSettings();
 			for (int c = 0; c < COLUMNS; c++) s.columns[c] = m->getColumn(c);
 		}

@@ -14,8 +14,8 @@ struct DrumCvScreen {
 	drumcv::Settings settings;
 	/** Whether hits change by velocity as well. If not, only by variation. */
 	bool velocityMode = false;
-	/** The selected strength, from 0 for the hardest. */
-	int strength = 0;
+	/** How bright each strength button still is from being pressed, from 0 to 1. */
+	std::array<float, drumcv::STRENGTHS> pressed = {};
 	/** The column whose ring is in use, so that its amount shows, or -1. Column 0 is
 	the trigger, and the CVs are 1 to 10. */
 	int ringInUse = -1;

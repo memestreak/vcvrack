@@ -21,8 +21,9 @@ constexpr float DISPLAY_CAPTIONS = 27;
 constexpr Rect MODULE{8, 34, 282, 24}, SOUND{298, 34, 144, 24};
 
 constexpr float PLAY_HEADING = 76;
-/** The four strengths, from the hardest. */
-constexpr Rect playButton(int strength) { return {8 + 50.f * strength, 88, 45, 28}; }
+/** The strengths, from the hardest. */
+constexpr Point strengthButton(int strength) { return {20 + 25.f * strength, 102}; }
+constexpr float STRENGTH_RADIUS = 8;
 constexpr Point VELOCITY_LABEL{240, 102}, VELOCITY_IN{283, 102};
 constexpr Rect VARIATION_MODE{318, 88, 60, 28}, VELOCITY_MODE{382, 88, 60, 28};
 constexpr float PLAY_CAPTIONS = 123;
