@@ -13,7 +13,8 @@ sampling it. It is meant for hardware: patch its outputs to
   estimates, to be tuned by ear.
 - **SET BY HAND** says how the drum's own knobs and switches should be. You can
   type in it.
-- Each **knob** is a voltage. Drag it, or right-click it to type one.
+- Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
+  at once.
 - Click a **label** to rename it, up to 8 characters. Right-click it for the
   voltage range.
 - The number under **TRIG** is the trigger's height, for drums that play harder
@@ -31,7 +32,20 @@ The Alter and the Alia have eight sounds each:
   our own too.
 
 The knob positions were read off the drawings, and the velocity amounts are ours.
-None of it has been tried on the hardware yet, so tune by ear.
+
+On the Alter, turn all of the module's own knobs fully down and set its
+switches to Skin and Bass. The **MODE** and **RANGE** CVs choose the settings from
+there, so patch those two as well. Without them, set the switches by hand:
+
+| Sound | Mode | Range |
+| --- | --- | --- |
+| Snare, Simple Snare | Skin | Alto |
+| Kick, Tom | Liquid | Bass |
+| Clap | Metal | Alto |
+| Closed Hat, Open Hat, Cymbal | Metal | Treble |
+
+The Alter's pitches are worked out from one measured kick and the patchbook, and the
+Alia's sounds have not been tried on the hardware, so tune by ear.
 
 [patchbook]: https://cdn.shopify.com/s/files/1/0552/0923/0485/files/BIA_patchbook_1c7dc766-c0a7-4fad-b9f8-41990cbf7cd3.pdf
 
@@ -72,8 +86,11 @@ Nothing ever leaves the CV's range. Switching between the two loses nothing.
 
 A hit sets the voltages first, waits 5 ms so that the drum has them, and then
 sends a 10 ms trigger. The right-click menu can make the wait 20 or 50 ms. The
-voltages then stay until the next hit, so a knob you turn is heard on the next
-hit.
+voltages are steady until the trigger ends.
+
+At any other time a knob you turn changes its voltage at once, without waiting for a
+hit, so you hear it while a sound still rings. What the last hit added for velocity
+or variation stays added. Rings and the trigger's height count from the next hit.
 
 - A hit during the trigger ends it and starts over.
 - A hit during the wait replaces the one that was waiting, and the wait starts

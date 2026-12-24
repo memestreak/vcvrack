@@ -55,9 +55,13 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 ////////////////////
 
 Hit DrumCvModule::hitNow(float hardness, const Numbers& offsets) {
+	return makeHit(getSettings(), getLimits(), hardness, offsets);
+}
+
+std::array<Range, COLUMNS> DrumCvModule::getLimits() {
 	std::array<Range, COLUMNS> now;
 	for (int c = 0; c < COLUMNS; c++) now[c] = limits[c];
-	return makeHit(getSettings(), now, hardness, offsets);
+	return now;
 }
 
 bool DrumCvModule::followsInput() {
@@ -89,13 +93,9 @@ void DrumCvModule::processHits(float dt) {
 }
 
 void DrumCvModule::process(const ProcessArgs& args) {
-	if (!started) {
-		// An opened patch holds its voltages from the start, without a trigger.
-		player.held = hitNow(1.f, {});
-		started = true;
-	}
 	processHits(args.sampleTime);
 	outputs[TRIG_OUTPUT].setVoltage(player.process(settleMs / 1000.f, args.sampleTime));
+	player.follow(getSettings().volts, getLimits());
 	for (int c = 0; c < COLUMNS; c++) outputs[CV_OUTPUT + c].setVoltage(player.held.volts[c]);
 	lights[HIT_LIGHT].setBrightnessSmooth(player.isPulsing() ? 1.f : 0.f, args.sampleTime);
 	for (int i = 0; i < STRENGTHS; i++) lights[STRENGTH_LIGHT + i].setBrightnessSmooth(0.f, args.sampleTime, 10.f);

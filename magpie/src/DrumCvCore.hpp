@@ -116,8 +116,11 @@ struct Program {
 /** What the jacks send for one hit. */
 struct Hit {
 	Numbers volts = {};
+	/** What velocity and variation added to each knob, before the limits. */
+	Numbers shifts = {};
 	float trigger = 0.f;
 
+	/** Whether they send the same. */
 	bool operator==(const Hit& other) const { return volts == other.volts && trigger == other.trigger; }
 };
 
@@ -126,8 +129,10 @@ from -1 to 1, or all 0 for no variation. */
 inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, float hardness, const Numbers& offsets) {
 	Hit hit;
 	float softness = 1 - hardness;
-	for (int c = 0; c < COLUMNS; c++)
-		hit.volts[c] = limits[c].clamp(s.volts[c] + s.velocity[c] * softness + s.variation[c] * offsets[c]);
+	for (int c = 0; c < COLUMNS; c++) {
+		hit.shifts[c] = s.velocity[c] * softness + s.variation[c] * offsets[c];
+		hit.volts[c] = limits[c].clamp(s.volts[c] + hit.shifts[c]);
+	}
 	hit.trigger = TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity * softness);
 	return hit;
 }
@@ -172,7 +177,8 @@ struct Edge {
 };
 
 /** Plays a hit: first the voltages, then, once the drum module has had time to
-take them in, the trigger. The voltages stay until the next hit.
+take them in, the trigger. From the hit to the end of its trigger the
+voltages are steady. After that they follow the knobs, see follow().
 
 A hit always gets the full wait before its trigger, so a hit that arrives:
 - during the trigger pulse ends it and starts over. The wait is the gap that lets
@@ -193,6 +199,12 @@ struct Player {
 		held = varied;
 		state = WAITING;
 		time = 0.f;
+	}
+	/** Between hits, moves the voltages with the knobs. The last hit's velocity and
+	variation stay added. */
+	void follow(const Numbers& knobs, const std::array<Range, COLUMNS>& limits) {
+		if (state != IDLE) return;
+		for (int c = 0; c < COLUMNS; c++) held.volts[c] = limits[c].clamp(knobs[c] + held.shifts[c]);
 	}
 	/** Drops the hit in progress, but keeps its voltages. */
 	void cancel() { state = IDLE; }

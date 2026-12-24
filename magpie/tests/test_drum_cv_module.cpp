@@ -159,10 +159,9 @@ static void testPlaying() {
 	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->playStrength(0); }), softest));
 	m->setMode(M::VARIATION);
 
-	// Turned knobs wait for the next hit.
+	// A turned knob is heard at once, at the last hit's strength, without a trigger.
 	set(m, M::VOLTS_PARAM, 4.5f);
-	run(m, 0.05f);
-	CHECK(near(cv(m, 0), 0.5f));
+	CHECK(secondsToTrigger(m) == -1 && near(cv(m, 0), 3) && near(cv(m, 1), 0.6f));
 	CHECK(near(play(m, 8, [&]() { pressButton(m); })[0], 4.5f));
 
 	for (int ms : M::SETTLE_MS) {
@@ -182,10 +181,41 @@ static void testPlaying() {
 	APP->engine->bypassModule(m, false);
 	CHECK(secondsToTrigger(m) == -1 && near(cv(m, 0), 4.5f));
 
-	// An unused CV sends 0 V from the next hit on.
+	// From the hit to the end of its trigger, a turned knob waits.
+	pressButton(m);
+	run(m, 0.003f);
+	set(m, M::VOLTS_PARAM, 4);
+	CHECK(near(secondsToTrigger(m), 0.002f) && near(cv(m, 0), 4.5f));
+	run(m, 0.009f);
+	CHECK(near(cv(m, 0), 4.5f) && trigger(m) == 8);
+	run(m, 0.002f);
+	CHECK(near(cv(m, 0), 4) && trigger(m) == 0);
+
+	// Bypassed and back, it has the knob as it is now.
+	m->processBypass(args);
+	set(m, M::VOLTS_PARAM, 3.5f);
+	m->processBypass(args);
+	CHECK(cv(m, 0) == 0);
+	run(m, 0.001f);
+	CHECK(near(cv(m, 0), 3.5f));
+
+	// A ring waits for the next hit, also when a knob is turned.
+	m->setMode(M::VELOCITY);
+	set(m, M::VELOCITY_PARAM, -1);
+	run(m, 0.001f);
+	CHECK(near(cv(m, 0), 3.5f));
+	CHECK(near(play(m, 5, [&]() { m->playStrength(0); })[0], 2.5f));
+	set(m, M::VELOCITY_PARAM, -2);
+	set(m, M::VOLTS_PARAM, 4);
+	run(m, 0.001f);
+	CHECK(near(cv(m, 0), 3));
+	m->setMode(M::VARIATION);
+	play(m, 8, [&]() { pressButton(m); });
+
+	// An unused CV sends 0 V at once.
 	m->setUsed(0, false);
-	Numbers volts = play(m, 8, [&]() { pressButton(m); });
-	CHECK(volts[0] == 0 && near(volts[1], 2.1f));
+	run(m, 0.001f);
+	CHECK(cv(m, 0) == 0 && near(cv(m, 1), 2.1f));
 }
 
 static void testVariation() {
@@ -211,6 +241,13 @@ static void testVariation() {
 			CHECK(std::fabs(volts[0] - center) <= 0.5001f && volts[0] != last && volts[1] == 3);
 			CHECK(volts == play(twin, 5, [&]() { start(twin); })); // the same seed
 			last = volts[0];
+		}
+		// A turned knob keeps the last hit's variation.
+		for (M* each : {m, twin}) {
+			set(each, M::VOLTS_PARAM, 2.5f);
+			run(each, 0.001f);
+			CHECK(near(cv(each, 0), last + 0.5f));
+			set(each, M::VOLTS_PARAM, 2);
 		}
 	}
 }
