@@ -310,7 +310,7 @@ struct AdatCv8Widget : app::ModuleWidget {
 		else if (system::getTime() - messageTime < MESSAGE_SECONDS) status(message, messageWarns);
 		else if (!device) status("Click above to choose a device", false);
 		else if (port->hasOverlap()) status("Another module sends on these channels", true);
-		else if (rate != engineRate) status(string::f("Resampling: Rack %g, device %g kHz", engineRate / 1000, rate / 1000), true);
+		else if (rate != engineRate) status(string::f("Resampling: Rack %g, device %g", engineRate / 1000, rate / 1000), true);
 		else if (out < CHANNELS || in < CHANNELS) status("Device has fewer channels here", true);
 		else status("Rates match, no resampling", false);
 	}

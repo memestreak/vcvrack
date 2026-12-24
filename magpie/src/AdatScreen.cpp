@@ -7,10 +7,12 @@
 using namespace adatlayout;
 
 static constexpr float PAD = 6;
+// NanoVG sizes a font by its full height, which in Manrope is 1.366 em.
+static constexpr float EM = 1.366f;
 
-/** Draws one line, cut short with dots if it's wider than `width`. */
+/** Draws one line, `size` em tall, cut short with dots if it's wider than `width`. */
 static void line(NVGcontext* vg, std::string text, float x, float y, float width, float size, int align, NVGcolor color) {
-	nvgFontSize(vg, size);
+	nvgFontSize(vg, size * EM);
 	nvgTextAlign(vg, align | NVG_ALIGN_MIDDLE);
 	nvgFillColor(vg, color);
 	auto tooWide = [&](const std::string& s) { return nvgTextBounds(vg, 0, 0, s.c_str(), NULL, NULL) > width; };
@@ -31,14 +33,14 @@ void AdatScreen::draw(NVGcontext* vg, int font) const {
 	nvgFontFaceId(vg, font);
 	nvgTextLetterSpacing(vg, 0);
 	auto row = [&](const std::string& text, Rect r) {
-		line(vg, text, r.x + PAD, r.y + r.h / 2, r.w - 2 * PAD, 9, NVG_ALIGN_LEFT, ink);
+		line(vg, text, r.x + PAD, r.y + r.h / 2, r.w - 2 * PAD, SETTING_TEXT, NVG_ALIGN_LEFT, ink);
 	};
 	row(driver, DRIVER);
 	row(device, DEVICE);
 	row(rate, RATE);
 	row(block, BLOCK);
-	line(vg, out, OUT_TEXT, OUT_LABEL.y, OUT_RANGE.x + OUT_RANGE.w - OUT_TEXT, 13, NVG_ALIGN_LEFT, ink);
-	line(vg, in, IN_TEXT, IN_LABEL.y, IN_RANGE.x + IN_RANGE.w - IN_TEXT, 13, NVG_ALIGN_LEFT, ink);
-	line(vg, status, STATUS.x, STATUS.y, WIDTH - 12, 8, NVG_ALIGN_CENTER, warning ? amber : quiet);
+	line(vg, out, OUT_TEXT, OUT_LABEL.y, OUT_RANGE.x + OUT_RANGE.w - OUT_TEXT, RANGE_TEXT, NVG_ALIGN_LEFT, ink);
+	line(vg, in, IN_TEXT, IN_LABEL.y, IN_RANGE.x + IN_RANGE.w - IN_TEXT, RANGE_TEXT, NVG_ALIGN_LEFT, ink);
+	line(vg, status, STATUS.x, STATUS.y, WIDTH - 12, SMALLEST_TEXT, NVG_ALIGN_CENTER, warning ? amber : quiet);
 	nvgRestore(vg);
 }

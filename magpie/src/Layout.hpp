@@ -13,6 +13,10 @@ struct Rect { float x, y, w, h; };
 
 constexpr float WIDTH = 120, HEIGHT = 380;
 
+// The smallest text on any of our panels, in em. Its capitals are 6.1 tall, just
+// over the 6.0 of "TO DEVICE" on VCV Audio 8. Every module keeps to it.
+constexpr float SMALLEST_TEXT = 8.5f;
+
 constexpr Rect LOGO{8, 5, 13, 13};
 constexpr Rect NAME{8, 23, 104, 28};
 constexpr Rect NOTES{8, 53.5f, 104, 44}; // three lines

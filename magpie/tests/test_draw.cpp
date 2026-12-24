@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
 		screen.block = "Block 64";
 		screen.out = side ? "101–108" : "13–20";
 		screen.in = side ? "none" : "13–20";
-		screen.status = side ? "Resampling: Rack 44.1, device 48 kHz" : "Rates match, no resampling";
+		screen.status = side ? "Resampling: Rack 48, device 96" : "Rates match, no resampling";
 		screen.warning = side;
 		nvgSave(vg);
 		nvgTranslate(vg, ADAT_X + side * (ad::WIDTH + GAP), 0);
@@ -196,8 +196,8 @@ int main(int argc, char** argv) {
 	}
 	// Every status line that the module can show fits.
 	nvgFontFaceId(vg, font);
-	nvgFontSize(vg, 8);
-	for (const char* text : {"Resampling: Rack 176.4, device 176.4 kHz", "Another module sends on these channels", "Calibrate TO 8 with a meter first",
+	nvgFontSize(vg, ad::SMALLEST_TEXT * 1.366f);
+	for (const char* text : {"Resampling: Rack 176.4, device 176.4", "Another module sends on these channels", "Calibrate TO 8 with a meter first",
 			"FROM 8: Not steady, check DC jumper", "FROM 8: 5 V reading is too far off", "FROM 8: No change, check the cable", "Round trip 100.00 ms (19200 samples)"})
 		CHECK(nvgTextBounds(vg, 0, 0, text, NULL, NULL) <= ad::WIDTH - 12);
 
