@@ -15,10 +15,10 @@
       "name": "Closed Hat",
       "note": "Decays short, both filters highpass, Choke off",
       "knobs": [0, 0, 0, 2, 0, 0, 2, 0],
-      "velocity": [0, -0.3, -0.5, -1.5, 0, -0.5, -1.5, 0],
+      "velocity": [0, 0.3, 0.5, 1.5, 0, 0.5, 1.5, 0],
       "variation": [0, 0, 0.1, 0.1, 0, 0.1, 0.1, 0],
       "trigger": 8,
-      "triggerVelocity": -3.5
+      "triggerVelocity": 2
     }
   ]
 }

@@ -5,8 +5,8 @@
 // The voltages and trigger timing of Drum CV, free of Rack so they can be
 // tested alone.
 //
-// Every CV has a knob, for its voltage at the hardest hit, and two amounts: how
-// far it moves from the hardest to the softest hit, and how much it varies by
+// Every CV has a knob, for its voltage at the softest hit, and two amounts: how
+// far it moves from the softest to the hardest hit, and how much it varies by
 // chance from one hit to the next.
 
 #include <algorithm>
@@ -75,7 +75,7 @@ inline Columns defaultColumns() {
 /** All the knobs and rings. */
 struct Settings {
 	Numbers volts = {};
-	/** What is added for the softest hit, with a sign. In between it's in proportion. */
+	/** What is added for the hardest hit, with a sign. In between it's in proportion. */
 	Numbers velocity = {};
 	/** Each hit is off by a random part of this, up or down. */
 	Numbers variation = {};
@@ -124,16 +124,15 @@ struct Hit {
 	bool operator==(const Hit& other) const { return volts == other.volts && trigger == other.trigger; }
 };
 
-/** `hardness` is 1 for the hardest hit and 0 for the softest. `offsets` are random,
-from -1 to 1, or all 0 for no variation. */
+/** `hardness` is 1 for the hardest hit and 0 for the softest, which is the knobs
+alone. `offsets` are random, from -1 to 1, or all 0 for no variation. */
 inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, float hardness, const Numbers& offsets) {
 	Hit hit;
-	float softness = 1 - hardness;
 	for (int c = 0; c < COLUMNS; c++) {
-		hit.shifts[c] = s.velocity[c] * softness + s.variation[c] * offsets[c];
+		hit.shifts[c] = s.velocity[c] * hardness + s.variation[c] * offsets[c];
 		hit.volts[c] = limits[c].clamp(s.volts[c] + hit.shifts[c]);
 	}
-	hit.trigger = TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity * softness);
+	hit.trigger = TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity * hardness);
 	return hit;
 }
 

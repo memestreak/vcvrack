@@ -14,7 +14,7 @@
       "name": "Kick",
       "note": "Knobs noon, Decay and Character CV attenuators full up",
       "knobs": [0, 2, 1, 0, 1.5, 0, 2],
-      "velocity": [0, -1, -2, 0, -2.5, -0.5, -2.5],
+      "velocity": [0, 1, 2, 0, 2.5, 0.5, 2.5],
       "variation": [0, 0.1, 0.1, 0.1, 0, 0.1, 0.1]
     }
   ]

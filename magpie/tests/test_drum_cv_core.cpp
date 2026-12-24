@@ -61,9 +61,10 @@ static void testVelocity() {
 	s.trigger = 8;
 	s.triggerVelocity = -3;
 	auto at = [&](float hardness) { return makeHit(s, rangesOf(Range(0, 5)), hardness, {}); };
-	CHECK(at(1).volts[0] == 3 && at(1).trigger == 8);
-	CHECK(at(0).volts[0] == 1.5f && at(0).volts[1] == 4.5f && at(0).trigger == 5);
-	CHECK(near(at(1 / 3.f).volts[0], 2) && near(at(1 / 3.f).trigger, 6));
+	// The softest hit is the knob, and the hardest has all of the amount.
+	CHECK(at(0).volts[0] == 3 && at(0).volts[1] == 3 && at(0).trigger == 8);
+	CHECK(at(1).volts[0] == 1.5f && at(1).volts[1] == 4.5f && at(1).trigger == 5);
+	CHECK(near(at(1 / 3.f).volts[0], 2.5f) && near(at(1 / 3.f).volts[1], 3.5f) && near(at(1 / 3.f).trigger, 7));
 	CHECK(hardnessOf(0) == 0 && hardnessOf(7) == 1);
 	for (int i = 1; i < STRENGTHS; i++) CHECK(near(hardnessOf(i) - hardnessOf(i - 1), 1 / 7.f));
 	CHECK(hardnessFromVelocity(10) == 1 && hardnessFromVelocity(0) == 0 && hardnessFromVelocity(5) == 0.5f);
@@ -72,7 +73,8 @@ static void testVelocity() {
 	s.velocity.fill(-4);
 	s.velocity[1] = 4;
 	s.triggerVelocity = -9;
-	CHECK(at(0).volts[0] == 0 && at(0).volts[1] == 5 && at(0).trigger == 0);
+	CHECK(at(1).volts[0] == 0 && at(1).volts[1] == 5 && at(1).trigger == 0);
+	CHECK(at(0).volts[0] == 3 && at(0).volts[1] == 3 && at(0).trigger == 8);
 	CHECK(makeHit(s, rangesOf(Range(0, 0)), 0.5f, {}).volts[0] == 0); // unused
 }
 
@@ -201,9 +203,9 @@ static void testFollowing() {
 	CHECK(knob(player, 3) == 3 && knob(player, 2) == 2);
 
 	// During the wait and the trigger the voltages are steady, then they catch up. The
-	// softest hit added -1 V, and its variation 0.25 V.
+	// hardest hit added -1 V, and its variation 0.25 V.
 	knob(player, 3);
-	player.hit(makeHit(s, limits, 0, {}), makeHit(s, limits, 0, offsets));
+	player.hit(makeHit(s, limits, 1, {}), makeHit(s, limits, 1, offsets));
 	CHECK(knob(player, 4) == 2.25f);
 	CHECK(samplesUntil(player, true) > 0 && knob(player, 4) == 2.25f);
 	CHECK(samplesUntil(player, false) > 0 && knob(player, 4) == 3.25f);
@@ -212,10 +214,16 @@ static void testFollowing() {
 	CHECK(knob(player, 0.5f) == 0 && knob(player, 3) == 2.25f);
 	s.velocity.fill(2.5f);
 	CHECK(knob(player, 3) == 2.25f); // a ring waits for the next hit
-	player.hit(makeHit(s, limits, 0, {}), makeHit(s, limits, 0, {}));
+	player.hit(makeHit(s, limits, 1, {}), makeHit(s, limits, 1, {}));
 	samplesUntil(player, true);
 	samplesUntil(player, false);
 	CHECK(knob(player, 3) == 5 && knob(player, 4) == 5 && knob(player, 1) == 3.5f);
+
+	// The softest hit added nothing, so then it's the knob alone.
+	player.hit(makeHit(s, limits, 0, {}), makeHit(s, limits, 0, {}));
+	samplesUntil(player, true);
+	samplesUntil(player, false);
+	CHECK(knob(player, 1) == 1 && knob(player, 4) == 4);
 }
 
 int main() {

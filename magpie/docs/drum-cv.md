@@ -28,13 +28,13 @@ The Alter and the Alia have eight sounds each:
 
 - The Alter's **Kick** was set by ear on the hardware.
 - The Alia's **Kick**, and **Simple Snare, Clap** and **Closed Hat** start from the drawings in
-  Noise Engineering's [patchbook for the Alter][patchbook] (a PDF). The snare
-  and the clap ring a little longer here, so that softer hits can be shorter.
+  Noise Engineering's [patchbook for the Alter][patchbook] (a PDF).
 - **Tom** is the patchbook's kick at a higher pitch, a tip from the same patchbook.
 - **Open Hat** and **Cymbal** are our own variations on its hat, and **Snare** is
   our own too.
 
 The knob positions were read off the drawings, and the velocity amounts are ours.
+A CV whose knob is at the end of its range has no room for harder hits there.
 
 On the Alter, turn all of the module's own knobs fully down and set its
 switches to Skin and Bass. The **MODE** and **RANGE** CVs choose the settings from
@@ -65,9 +65,9 @@ trigger button this resets the trigger's velocity amount, without playing a hit.
 Cmd-drag is still Rack's fine adjustment.
 
 - **VARIATION**, the default. Every hit is off by a random part of this amount, up
-  or down. Every hit is at full strength.
-- **VELOCITY**. The knob is the hardest hit, and the dot on the ring is where the
-  softest one lands. Strengths in between are in proportion, and the trigger has a
+  or down. The velocity amounts wait unused.
+- **VELOCITY**. The knob is the softest hit, and the dot on the ring is where the
+  hardest one lands. Strengths in between are in proportion, and the trigger has a
   ring of its own. The same strength always gives the same voltages. To add the
   random variation here as well, right-click **VELOCITY** or the panel and turn on
   **Add variation in velocity mode**.

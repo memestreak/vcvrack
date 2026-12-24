@@ -10,8 +10,8 @@
 //     "columns": [{"label": "HARM", "low": 0, "high": 10}, ...],
 //     "sounds": [{
 //       "name": "Snare", "note": "...",
-//       "knobs": [3, ...], "velocity": [-2, ...], "variation": [0.1, ...],
-//       "trigger": 8, "triggerVelocity": -3.5
+//       "knobs": [3, ...], "velocity": [2, ...], "variation": [0.1, ...],
+//       "trigger": 8, "triggerVelocity": 2
 //     }]
 //   }
 //

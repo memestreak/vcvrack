@@ -17,7 +17,7 @@
       "name": "Noise Hit",
       "note": "Needs an envelope and VCA after it; it has no trigger",
       "knobs": [0, 0, 0, 2, 0, 0, 0, 0, 0, 0],
-      "velocity": [0, 0, 0, -2, 0, 0, 0, 0, 0, 0],
+      "velocity": [0, 0, 0, 2, 0, 0, 0, 0, 0, 0],
       "variation": [0, 0.1, 0.1, 0.1, 0, 0.1, 0.1, 0.1, 0.1, 0.1]
     }
   ]
