@@ -17,7 +17,7 @@
       "name": "Snare",
       "note": "Detune MID, noise HP, FM Depth 2 o'clock, other knobs noon",
       "knobs": [0, 0.5, 3, 0, 0, -1, 1.5, 0.5, 0, 0],
-      "velocity": [-0.08, -0.2, -2, -0.5, 0, -0.5, -1.5, -1, 0, 0],
+      "velocity": [0.08, 0.2, 2, 0.5, 0, 0.5, 1.5, 1, 0, 0],
       "variation": [0, 0.1, 0.1, 0.1, 0, 0.1, 0.1, 0.1, 0, 0]
     }
   ]

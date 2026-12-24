@@ -85,7 +85,8 @@ void DrumCvModule::processHits(float dt) {
 		lights[STRENGTH_LIGHT + strength].setBrightness(1.f);
 	}
 	else if (trigger && followsInput()) start(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()), FOLLOW_SECONDS);
-	else if (trigger) start(1.f, 0.f);
+	// Without a velocity it's the hardest hit, or in VARIATION the knobs alone.
+	else if (trigger) start(getMode() == VELOCITY ? 1.f : 0.f, 0.f);
 	else if (follow > 0.f) {
 		// This starts the wait again only if the velocity changes.
 		if (followsInput()) play(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()));

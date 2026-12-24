@@ -55,7 +55,7 @@ void dot(NVGcontext* vg, float x, float y, float radius, NVGcolor color) {
 	nvgFill(vg);
 }
 
-/** From the knob's voltage to where the softest hit lands, with a dot there. */
+/** From the knob's voltage to where the hardest hit lands, with a dot there. */
 void drawVelocityRing(NVGcontext* vg, Point c, const Range& range, float volts, float amount) {
 	float end = range.position(volts + amount);
 	if (amount != 0) arc(vg, c, range.position(volts), end, LAVENDER);

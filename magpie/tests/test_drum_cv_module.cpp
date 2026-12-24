@@ -94,14 +94,14 @@ static void testPlaying() {
 	set(m, M::TRIGGER_PARAM, 8);
 	set(m, M::TRIGGER_VELOCITY_PARAM, -3);
 	auto knob = [](int c) { return 2 + c * 0.1f; };
-	auto softest = [](int c) { return 0.5f + c * 0.1f; };
+	auto hardest = [](int c) { return 0.5f + c * 0.1f; };
 
 	// Opened, it holds the knobs' voltages without a trigger.
 	CHECK(m->getMode() == M::VARIATION);
 	run(m, 0.1f);
 	CHECK(near(cv(m, 0), 2) && near(cv(m, 9), 2.9f) && trigger(m) == 0 && m->lights[M::HIT_LIGHT].getBrightness() == 0);
 
-	// VARIATION: always the full strength, whatever the VELOCITY jack says. The strength
+	// VARIATION: always the knobs alone, whatever the VELOCITY jack says. The strength
 	// buttons do nothing, not even later.
 	CHECK(nearAll(playJack(m, 8, 0), knob) && nearAll(playJack(m, 8, 5), knob));
 	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
@@ -112,10 +112,10 @@ static void testPlaying() {
 	m->setMode(M::VELOCITY);
 	CHECK(secondsToTrigger(m) == -1);
 
-	// VELOCITY: the hardest is the knob, the softest has all of the amount added,
+	// VELOCITY: the softest is the knob, the hardest has all of the amount added,
 	// and the buttons and the VELOCITY jack agree, both with TRIG IN and the trigger button.
 	for (int strength = 0; strength < STRENGTHS; strength++) {
-		float softness = 1 - strength / 7.f, level = 8 - 3 * softness;
+		float hardness = strength / 7.f, level = 8 - 3 * hardness;
 		Numbers fromKey = play(m, level, [&]() {
 			m->playStrength(strength);
 			run(m, 0.5f / 48000);
@@ -124,16 +124,17 @@ static void testPlaying() {
 		Numbers fromJack = playJack(m, level, 10 * hardnessOf(strength));
 		Numbers fromButton = play(m, level, [&]() { pressButton(m); });
 		for (int c = 0; c < COLUMNS; c++)
-			CHECK(near(fromKey[c], 2 + c * 0.1f - 1.5f * softness) && near(fromJack[c], fromKey[c]) && near(fromButton[c], fromKey[c]));
+			CHECK(near(fromKey[c], 2 + c * 0.1f - 1.5f * hardness) && near(fromJack[c], fromKey[c]) && near(fromButton[c], fromKey[c]));
 	}
 	run(m, 1);
 	CHECK(m->lights[M::STRENGTH_LIGHT + 7].getBrightness() < 0.01f);
 	// Without the VELOCITY jack, TRIG IN and the trigger button play the hardest hit. The
 	// button pressed last isn't remembered.
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(0); }), softest));
-	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
-	CHECK(nearAll(play(m, 8, [&]() { setJack(m, M::TRIG_INPUT, 10); }), knob));
+	CHECK(nearAll(play(m, 8, [&]() { m->playStrength(0); }), knob));
+	CHECK(nearAll(play(m, 5, [&]() { pressButton(m); }), hardest));
+	CHECK(nearAll(play(m, 5, [&]() { m->playHit(); }), hardest));
+	CHECK(nearAll(play(m, 5, [&]() { setJack(m, M::TRIG_INPUT, 10); }), hardest));
 	CHECK(secondsToTrigger(m) == -1); // once for each rise
 	setJack(m, M::TRIG_INPUT, 0);
 
@@ -144,10 +145,10 @@ static void testPlaying() {
 	setJack(m, M::TRIG_INPUT, 10);
 	run(m, 0.0005f);
 	setJack(m, M::VELOCITY_INPUT, 10);
-	CHECK(near(secondsToTrigger(m), 0.005f) && near(cv(m, 0), 2) && near(trigger(m), 8));
+	CHECK(near(secondsToTrigger(m), 0.005f) && near(cv(m, 0), 0.5f) && near(trigger(m), 5));
 	setJack(m, M::VELOCITY_INPUT, 3);
 	run(m, 0.05f);
-	CHECK(near(cv(m, 0), 2) && trigger(m) == 0);
+	CHECK(near(cv(m, 0), 0.5f) && trigger(m) == 0);
 	setJack(m, M::TRIG_INPUT, 0);
 
 	// Switching modes loses nothing, and is undone.
@@ -156,7 +157,14 @@ static void testPlaying() {
 	CHECK(m->getSettings() == before);
 	APP->history->undo();
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->playStrength(0); }), softest));
+	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 8, [&]() { m->playStrength(0); }), knob));
+
+	// After the softest hit, a turned knob is heard as it is.
+	set(m, M::VOLTS_PARAM, 3);
+	run(m, 0.001f);
+	CHECK(near(cv(m, 0), 3));
+	set(m, M::VOLTS_PARAM, 2);
+	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(7); }), hardest));
 	m->setMode(M::VARIATION);
 
 	// A turned knob is heard at once, at the last hit's strength, without a trigger.
@@ -204,7 +212,7 @@ static void testPlaying() {
 	set(m, M::VELOCITY_PARAM, -1);
 	run(m, 0.001f);
 	CHECK(near(cv(m, 0), 3.5f));
-	CHECK(near(play(m, 5, [&]() { m->playStrength(0); })[0], 2.5f));
+	CHECK(near(play(m, 5, [&]() { m->playStrength(7); })[0], 2.5f));
 	set(m, M::VELOCITY_PARAM, -2);
 	set(m, M::VOLTS_PARAM, 4);
 	run(m, 0.001f);
@@ -231,7 +239,7 @@ static void testVariation() {
 	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 		float center = mode == M::VELOCITY ? 3 : 2, last = -1;
 		auto start = [&](M* each) {
-			if (mode == M::VELOCITY) each->playStrength(0);
+			if (mode == M::VELOCITY) each->playStrength(7);
 			else pressButton(each);
 		};
 		for (M* each : {m, twin}) each->setMode(mode);
@@ -269,9 +277,9 @@ static void testVelocityWithoutVariation() {
 		m->setVariesInVelocity(varies);
 		m->setMode(M::VELOCITY);
 		m->inputs[M::VELOCITY_INPUT].channels = 0;
-		for (int i = 0; i < STRENGTHS; i++) CHECK(varies || near(strength(i), 3 - i / 7.f));
+		for (int i = 0; i < STRENGTHS; i++) CHECK(varies || near(strength(i), 2 + i / 7.f));
 		CHECK(differs([&]() { return strength(3); }) == varies && differs(button) == varies);
-		CHECK(varies || near(playJack(m, 5, 0)[0], 3));
+		CHECK(varies || near(playJack(m, 5, 0)[0], 2) && near(playJack(m, 5, 10)[0], 3));
 		CHECK(differs([&]() { return playJack(m, 5, 4)[0]; }) == varies);
 		m->setMode(M::VARIATION);
 		CHECK(differs(button));
@@ -352,10 +360,10 @@ static void testFactory() {
 			const Settings& s = sound.settings;
 			Settings held = s;
 			clampSettings(held, preset.columns);
-			CHECK(held == s);
+			CHECK(held == s && near(TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity), s.trigger + s.triggerVelocity));
 			for (int c = 0; c < COLUMNS; c++) {
 				const Column& column = preset.columns[c];
-				// The softest hit is inside the range as well.
+				// The hardest hit is inside the range as well.
 				CHECK(near(column.range.clamp(s.volts[c] + s.velocity[c]), s.volts[c] + s.velocity[c]));
 				CHECK(s.variation[c] == 0 || near(s.variation[c], column.range.size() / 100));
 				if (!column.used || std::count(steady.begin(), steady.end(), column.label)) CHECK(s.variation[c] == 0);
@@ -372,9 +380,9 @@ static void testFactory() {
 	}
 	const ModulePreset* bia = library.findModule("Basimilus Iteritas Alter");
 	CHECK(bia && bia->columns[0].label == "PITCH" && bia->columns[0].range == Range(0, 8) && !bia->columns[9].used);
-	CHECK(bia->sounds[0].settings.volts[1] == 1.8f && bia->sounds[0].settings.velocity[1] == -0.6f && bia->sounds[0].settings.variation[1] == 0.05f);
+	CHECK(bia->sounds[0].settings.volts[1] == 1.8f && bia->sounds[0].settings.velocity[1] == 0.6f && bia->sounds[0].settings.variation[1] == 0.05f);
 	const Settings& hat = library.findModule("SSF Entity Metalloid")->sounds[0].settings;
-	CHECK(hat.trigger == 8 && hat.triggerVelocity == -3.5f && bia->sounds[0].settings.trigger == 5);
+	CHECK(hat.trigger == 8 && hat.triggerVelocity == 2 && bia->sounds[0].settings.trigger == 5);
 }
 
 static void testLoading() {
@@ -434,9 +442,15 @@ static void testSaving() {
 	}
 	CHECK(copy->getSettings().volts[1] == -7.25f && copy->getSettings().velocity[1] == 16.5f && copy->getSettings().variation[1] == 0.75f);
 	CHECK(copy->getMode() == M::VELOCITY && copy->getSettleMs() == 20 && copy->variesInVelocity() && copy->getText(M::LABEL_TEXT + 3) == "MINE");
-	// It opens on the knobs' voltages, without the variation.
+	// It opens on the knobs' voltages, without the variation or velocity, in both modes.
 	run(copy, 0.1f);
 	CHECK(near(cv(copy, 1), -7.25f) && trigger(copy) == 0);
+	m->setMode(M::VARIATION);
+	M* varying = newModule(99);
+	varying->fromJson(m->toJson());
+	run(varying, 0.1f);
+	CHECK(varying->getMode() == M::VARIATION && near(cv(varying, 1), -7.25f) && trigger(varying) == 0);
+	m->setMode(M::VELOCITY);
 
 	// Nonsense is ignored.
 	json_t* bad = json_loads("{\"columns\": [{\"label\": 3}], \"module\": 5, \"note\": [], \"settleMs\": 7}", 0, NULL);
@@ -667,7 +681,7 @@ static void testSpace(M* m, app::ModuleWidget* widget) {
 
 	for (math::Vec pos : {KNOB, RING, BUTTON, EMPTY}) {
 		CHECK(key(pos, GLFW_PRESS) && m->params[M::PLAY_PARAM].getValue() == 0);
-		CHECK(near(secondsToTrigger(m), 0.005f) && near(trigger(m), before.trigger)); // the hardest hit
+		CHECK(near(secondsToTrigger(m), 0.005f) && near(trigger(m), TRIGGER_RANGE.clamp(before.trigger + before.triggerVelocity))); // the hardest hit
 		run(m, 0.05f);
 		// Held down it repeats, which plays nothing more, but goes nowhere else either.
 		CHECK(key(pos, GLFW_REPEAT) && !plays());

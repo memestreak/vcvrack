@@ -12,7 +12,7 @@
       "name": "Kick",
       "note": "Knobs noon, Gate off, Pitch Lock off",
       "knobs": [0, 0, 1.5, 1.5, 5],
-      "velocity": [0, -0.5, -2.5, -3, -2.5],
+      "velocity": [0, 0.5, 2.5, 3, 0],
       "variation": [0, 0.1, 0.1, 0.1, 0]
     }
   ]
