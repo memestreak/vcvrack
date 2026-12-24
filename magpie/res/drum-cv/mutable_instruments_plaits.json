@@ -1,0 +1,21 @@
+{
+  "module": "Mutable Instruments Plaits",
+  "columns": [
+    {"label": "V/OCT", "low": -3, "high": 5},
+    {"label": "HARMO", "low": -5, "high": 5},
+    {"label": "TIMBRE", "low": -5, "high": 5},
+    {"label": "MORPH", "low": -5, "high": 5},
+    {"label": "FM", "low": -5, "high": 5},
+    {"label": "MODEL", "low": 0, "high": 5},
+    {"label": "LEVEL", "low": 0, "high": 8}
+  ],
+  "sounds": [
+    {
+      "name": "Snare",
+      "note": "Snare model, knobs noon, Timbre & Morph CV full right",
+      "knobs": [0, 1, 0.5, 0, 0, 0, 8],
+      "velocity": [-0.08, -1, -1, -0.8, 0, 0, -5],
+      "variation": [0, 0.1, 0.1, 0.1, 0.1, 0, 0]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "slug": "Magpie",
   "name": "Magpie Utilities",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "license": "MIT",
   "brand": "Magpie",
   "author": "Jeremy",
@@ -18,6 +18,12 @@
       "name": "CV 8",
       "description": "Sends and receives eight channels of CV through any channels of an audio device, with calibration for accurate V/Oct.",
       "tags": ["External"]
+    },
+    {
+      "slug": "DrumCV",
+      "name": "Drum CV",
+      "description": "Plays a drum module with a trigger and up to ten named CVs, each with velocity and random variation, and presets for hardware drums.",
+      "tags": ["Drum", "Controller", "External"]
     }
   ]
 }

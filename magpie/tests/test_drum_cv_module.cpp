@@ -1,0 +1,490 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+// The real Drum CV module, its presets and its panel, without Rack running.
+#include <fstream>
+#include <unistd.h>
+#include "DrumCvModule.hpp"
+#include "check.hpp"
+
+using namespace rack;
+using namespace drumcv;
+Plugin* pluginInstance = nullptr;
+extern Model* modelDrumCv;
+typedef DrumCvModule M;
+
+static bool near(float a, float b) { return std::fabs(a - b) < 1e-4f; }
+
+static M* newModule(int64_t id) {
+	auto* m = new M;
+	m->id = id;
+	m->model = modelDrumCv;
+	APP->engine->addModule(m);
+	for (engine::Output& output : m->outputs) output.channels = 1;
+	return m;
+}
+static void set(M* m, int param, float value) { APP->engine->setParamValue(m, param, value); }
+static float cv(M* m, int column) { return m->outputs[M::CV_OUTPUT + column].getVoltage(); }
+static float trigger(M* m) { return m->outputs[M::TRIG_OUTPUT].getVoltage(); }
+
+static void run(M* m, float seconds) {
+	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
+	for (int i = 0; i < seconds * 48000; i++) m->process(args);
+}
+/** Runs until the trigger, and checks that the CVs were steady before it. */
+static float secondsToTrigger(M* m) {
+	run(m, 1.5f / 48000);
+	float first = cv(m, 0);
+	for (int i = 2; i < 9600; i++) {
+		run(m, 0.5f / 48000);
+		CHECK(cv(m, 0) == first);
+		if (trigger(m) > 0) return i / 48000.f;
+	}
+	return -1;
+}
+
+/** Plays a hit with whatever `start` does, checks it, and returns its CVs. */
+static Numbers play(M* m, float expectedTrigger, std::function<void()> start) {
+	run(m, 0.05f);
+	start();
+	CHECK(near(secondsToTrigger(m), 0.005f) && near(trigger(m), expectedTrigger));
+	Numbers volts;
+	for (int c = 0; c < COLUMNS; c++) volts[c] = cv(m, c);
+	run(m, 0.05f);
+	CHECK(trigger(m) == 0);
+	for (int c = 0; c < COLUMNS; c++) CHECK(cv(m, c) == volts[c]); // steady between hits
+	return volts;
+}
+static void setJack(M* m, int input, float volts) {
+	m->inputs[input].channels = 1;
+	m->inputs[input].voltages[0] = volts;
+}
+/** A hit at TRIG IN with a velocity. */
+static Numbers playJack(M* m, float expectedTrigger, float velocity) {
+	Numbers volts = play(m, expectedTrigger, [&]() {
+		setJack(m, M::VELOCITY_INPUT, velocity);
+		setJack(m, M::TRIG_INPUT, 10);
+	});
+	setJack(m, M::TRIG_INPUT, 0);
+	return volts;
+}
+static bool nearAll(const Numbers& a, float (*expected)(int)) {
+	for (int c = 0; c < COLUMNS; c++)
+		if (!near(a[c], expected(c))) return false;
+	return true;
+}
+
+static void testPlaying() {
+	M* m = newModule(1);
+	// Saved patches rely on these numbers.
+	CHECK(M::VOLTS_PARAM == 0 && M::VELOCITY_PARAM == 10 && M::VARIATION_PARAM == 20 && M::TRIGGER_PARAM == 30 && M::TRIGGER_VELOCITY_PARAM == 31);
+	CHECK(M::STRENGTH_PARAM == 32 && M::MODE_PARAM == 33 && M::PLAY_PARAM == 34 && M::TRIG_INPUT == 0 && M::VELOCITY_INPUT == 1);
+	CHECK(M::TRIG_OUTPUT == 0 && M::CV_OUTPUT == 1 && M::OUTPUTS_LEN == 11);
+
+	for (int c = 0; c < COLUMNS; c++) {
+		set(m, M::VOLTS_PARAM + c, 2 + c * 0.1f);
+		set(m, M::VELOCITY_PARAM + c, -1.5f);
+	}
+	set(m, M::TRIGGER_PARAM, 8);
+	set(m, M::TRIGGER_VELOCITY_PARAM, -3);
+	auto knob = [](int c) { return 2 + c * 0.1f; };
+	auto softest = [](int c) { return 0.5f + c * 0.1f; };
+
+	// Opened, it holds the knobs' voltages without a trigger.
+	CHECK(m->getMode() == M::VARIATION);
+	run(m, 0.1f);
+	CHECK(near(cv(m, 0), 2) && near(cv(m, 9), 2.9f) && trigger(m) == 0 && m->lights[M::HIT_LIGHT].getBrightness() == 0);
+
+	// VARIATION: always the full strength, whatever the buttons and VELOCITY IN say.
+	for (int strength = 0; strength < STRENGTHS; strength++)
+		CHECK(nearAll(play(m, 8, [&]() { m->playStrength(strength); }), knob) && m->getStrength() == 0);
+	set(m, M::STRENGTH_PARAM, 3);
+	CHECK(nearAll(playJack(m, 8, 0), knob) && nearAll(playJack(m, 8, 5), knob));
+
+	// VELOCITY: the hardest is the knob, the softest has all of the amount added,
+	// and the buttons and VELOCITY IN agree.
+	m->setMode(M::VELOCITY);
+	for (int strength = 0; strength < STRENGTHS; strength++) {
+		float level = 8 - strength;
+		Numbers fromButton = play(m, level, [&]() { m->playStrength(strength); });
+		Numbers fromJack = playJack(m, level, 10 * hardnessOf(strength));
+		for (int c = 0; c < COLUMNS; c++) CHECK(near(fromButton[c], 2 + c * 0.1f - 0.5f * strength) && near(fromJack[c], fromButton[c]));
+		CHECK(m->getStrength() == strength);
+	}
+	// The trigger button uses the selected strength, even with VELOCITY IN patched.
+	setJack(m, M::VELOCITY_INPUT, 10);
+	CHECK(nearAll(play(m, 5, [&]() { set(m, M::PLAY_PARAM, 1); }), softest));
+	set(m, M::PLAY_PARAM, 0);
+	// So does TRIG IN without VELOCITY IN.
+	m->inputs[M::VELOCITY_INPUT].channels = 0;
+	CHECK(nearAll(play(m, 5, [&]() { setJack(m, M::TRIG_INPUT, 10); }), softest));
+	CHECK(secondsToTrigger(m) == -1); // once for each rise
+	setJack(m, M::TRIG_INPUT, 0);
+
+	// A velocity that comes half a millisecond late still counts, and the trigger
+	// waits for it. Later changes don't.
+	setJack(m, M::VELOCITY_INPUT, 0);
+	run(m, 0.05f);
+	setJack(m, M::TRIG_INPUT, 10);
+	run(m, 0.0005f);
+	setJack(m, M::VELOCITY_INPUT, 10);
+	CHECK(near(secondsToTrigger(m), 0.005f) && near(cv(m, 0), 2) && near(trigger(m), 8));
+	setJack(m, M::VELOCITY_INPUT, 3);
+	run(m, 0.05f);
+	CHECK(near(cv(m, 0), 2) && trigger(m) == 0);
+	setJack(m, M::TRIG_INPUT, 0);
+
+	// Switching modes loses nothing, and is undone.
+	Settings before = m->getSettings();
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY, M::VARIATION}) m->setMode(mode);
+	CHECK(m->getSettings() == before && m->getStrength() == 3);
+	APP->history->undo();
+	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->play(); }), softest));
+	m->setMode(M::VARIATION);
+
+	// Turned knobs wait for the next hit.
+	set(m, M::VOLTS_PARAM, 4.5f);
+	run(m, 0.05f);
+	CHECK(near(cv(m, 0), 0.5f));
+	CHECK(near(play(m, 8, [&]() { m->play(); })[0], 4.5f));
+
+	for (int ms : M::SETTLE_MS) {
+		m->setSettleMs(ms);
+		m->play();
+		CHECK(near(secondsToTrigger(m), ms / 1000.f));
+		run(m, 0.05f);
+	}
+	m->setSettleMs(5);
+
+	// Bypassed: 0 V, and no hit is saved up.
+	APP->engine->bypassModule(m, true);
+	m->play();
+	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
+	m->processBypass(args);
+	CHECK(cv(m, 0) == 0 && trigger(m) == 0);
+	APP->engine->bypassModule(m, false);
+	CHECK(secondsToTrigger(m) == -1 && near(cv(m, 0), 4.5f));
+
+	// An unused CV sends 0 V from the next hit on.
+	m->setUsed(0, false);
+	Numbers volts = play(m, 8, [&]() { m->play(); });
+	CHECK(volts[0] == 0 && near(volts[1], 2.1f));
+}
+
+static void testVariation() {
+	M *m = newModule(2), *twin = newModule(3);
+	for (M* each : {m, twin}) {
+		each->seed(5);
+		set(each, M::VOLTS_PARAM, 2);
+		set(each, M::VARIATION_PARAM, 0.5f);
+		set(each, M::VELOCITY_PARAM, 1);
+		set(each, M::VOLTS_PARAM + 1, 3);
+	}
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+		float center = mode == M::VELOCITY ? 3 : 2, last = -1;
+		for (M* each : {m, twin}) {
+			each->setMode(mode);
+			set(each, M::STRENGTH_PARAM, 3);
+		}
+		for (int i = 0; i < 20; i++) {
+			// play() checks that nothing changes until the next hit.
+			Numbers volts = play(m, 5, [&]() { m->play(); });
+			CHECK(std::fabs(volts[0] - center) <= 0.5001f && volts[0] != last && volts[1] == 3);
+			CHECK(volts == play(twin, 5, [&]() { twin->play(); })); // the same seed
+			last = volts[0];
+		}
+	}
+}
+
+static void testEditing() {
+	M* m = newModule(4);
+	history::State* history = APP->history;
+
+	// Ranges: everything keeps its voltage as far as it can.
+	set(m, M::VOLTS_PARAM, 4);
+	set(m, M::VELOCITY_PARAM, -4);
+	set(m, M::VARIATION_PARAM, 2);
+	m->setRange(0, Range(1, 3.5f));
+	set(m, M::VOLTS_PARAM + 5, 2.5f); // changed by something without undo
+	engine::ParamQuantity *knob = m->paramQuantities[M::VOLTS_PARAM], *velocity = m->paramQuantities[M::VELOCITY_PARAM], *variation = m->paramQuantities[M::VARIATION_PARAM];
+	Settings s = m->getSettings();
+	CHECK(s.volts[0] == 3.5f && s.velocity[0] == -2.5f && s.variation[0] == 1.25f);
+	CHECK(knob->getMinValue() == 1 && knob->getMaxValue() == 3.5f && knob->getDefaultValue() == 1);
+	CHECK(velocity->getMinValue() == -2.5f && velocity->getMaxValue() == 2.5f && variation->getMinValue() == 0 && variation->getMaxValue() == 1.25f);
+	velocity->setValue(-9);
+	variation->setValue(-9);
+	CHECK(m->getSettings().velocity[0] == -2.5f && m->getSettings().variation[0] == 0);
+	history->undo();
+	s = m->getSettings();
+	CHECK(s.volts[0] == 4 && s.velocity[0] == -4 && s.variation[0] == 2 && s.volts[5] == 2.5f && m->getColumn(0).range == Range(0, 5) && knob->getMinValue() == 0);
+	m->setRange(0, Range(5, 0));
+	m->setRange(0, Range(-11, 0));
+	CHECK(m->getColumn(0).range == Range(0, 5));
+	m->setRange(0, Range(-5, 5));
+	knob->setValue(-9);
+	CHECK(m->getSettings().volts[0] == -5 && knob->getDefaultValue() == 0);
+
+	// Names: at most 8 characters, whole ones, and shown by Rack too.
+	m->editText(M::LABEL_TEXT, "TÖNEÜÄÖß and more");
+	CHECK(m->getText(M::LABEL_TEXT) == "TÖNEÜÄÖß" && m->getColumn(0).label == "TÖNEÜÄÖß");
+	CHECK(knob->name == "TÖNEÜÄÖß" && velocity->name == "TÖNEÜÄÖß velocity amount" && variation->name == "TÖNEÜÄÖß variation amount");
+	history->undo();
+	CHECK(m->getColumn(0).label == "CV 1" && m->outputInfos[M::CV_OUTPUT]->name == "1: CV 1");
+}
+
+static void testFactory() {
+	Library library = Library::load();
+	CHECK(library.problems.empty() && library.modules.size() == 9);
+	const std::vector<std::string> steady = {"PITCH", "V/OCT", "MODE", "RANGE", "A-PROG", "B-PROG", "MODEL", "GAIN", "N-VCA", "A-VCA", "B-VCA", "DELAY", "LEVEL", "VELOCITY"};
+	for (const ModulePreset& preset : library.modules) {
+		CHECK(preset.factory && preset.sounds.size() == 1 && !preset.sounds[0].note.empty());
+		const Settings& s = preset.sounds[0].settings;
+		Settings held = s;
+		clampSettings(held, preset.columns);
+		CHECK(held == s);
+		for (int c = 0; c < COLUMNS; c++) {
+			const Column& column = preset.columns[c];
+			CHECK(column.range.isValid() && string::UTF8Length(column.label) <= LABEL_LENGTH && column.used == !column.label.empty());
+			// The softest hit is inside the range as well.
+			CHECK(near(column.range.clamp(s.volts[c] + s.velocity[c]), s.volts[c] + s.velocity[c]));
+			CHECK(s.variation[c] == 0 || near(s.variation[c], column.range.size() / 100));
+			if (!column.used || std::count(steady.begin(), steady.end(), column.label)) CHECK(s.variation[c] == 0);
+			// A steady voltage here would hold the drum's VCA open.
+			if (column.label.find("VCA") != std::string::npos) CHECK(s.volts[c] == 0 && s.velocity[c] == 0);
+		}
+	}
+	const ModulePreset* bia = library.findModule("Basimilus Iteritas Alter");
+	CHECK(bia && bia->columns[0].label == "PITCH" && bia->columns[0].range == Range(0, 8) && !bia->columns[9].used);
+	CHECK(bia->sounds[0].settings.volts[1] == 1.8f && bia->sounds[0].settings.velocity[1] == -0.6f && bia->sounds[0].settings.variation[1] == 0.05f);
+	const Settings& hat = library.findModule("SSF Entity Metalloid")->sounds[0].settings;
+	CHECK(hat.trigger == 8 && hat.triggerVelocity == -3.5f && bia->sounds[0].settings.trigger == 5);
+}
+
+static void testLoading() {
+	M* m = newModule(5);
+	Library library = Library::load();
+	const ModulePreset& perc = *library.findModule("SSF Entity Ultra-Perc");
+	set(m, M::VOLTS_PARAM, 4);
+	m->editText(M::NOTE_TEXT, "mine");
+
+	m->loadModule(perc);
+	CHECK(m->moduleName() == perc.name && m->soundName() == "Snare" && m->getSettings() == perc.sounds[0].settings);
+	CHECK(m->getColumn(0).label == "V/OCT" && m->getColumn(0).range == Range(-5, 5) && m->getText(M::NOTE_TEXT).substr(0, 10) == "Detune MID");
+	CHECK(m->getMode() == M::VARIATION); // though the sound has velocity amounts
+	APP->history->undo();
+	CHECK(m->moduleName().empty() && m->getColumn(0).label == "CV 1" && m->getSettings().volts[0] == 4 && m->getText(M::NOTE_TEXT) == "mine");
+	APP->history->redo();
+	CHECK(m->soundName() == "Snare" && m->getSettings() == perc.sounds[0].settings);
+
+	set(m, M::VOLTS_PARAM + 2, 9);
+	m->setMode(M::VELOCITY);
+	m->loadSound(perc.sounds[0]);
+	CHECK(m->getSettings().volts[2] == 3 && m->getMode() == M::VELOCITY);
+	APP->history->undo();
+	CHECK(m->getSettings().volts[2] == 9);
+
+	// A module without sounds leaves the knobs, within its ranges.
+	set(m, M::VOLTS_PARAM, -4);
+	ModulePreset bare;
+	bare.name = "Bare";
+	bare.columns = defaultColumns();
+	m->loadModule(bare);
+	CHECK(m->soundName().empty() && m->getText(M::NOTE_TEXT).empty() && m->getSettings().volts[2] == 5 && m->getSettings().volts[0] == 0);
+}
+
+static void testSaving() {
+	M* m = newModule(6);
+	Library library = Library::load();
+	m->loadModule(*library.findModule("SSF Entity Metalloid"));
+	m->setRange(1, Range(-10, 10));
+	set(m, M::VOLTS_PARAM + 1, -7.25f);
+	set(m, M::VELOCITY_PARAM + 1, 16.5f);
+	set(m, M::VARIATION_PARAM + 1, 0.75f);
+	set(m, M::TRIGGER_PARAM, 9);
+	m->setMode(M::VELOCITY);
+	set(m, M::STRENGTH_PARAM, 3);
+	m->setSettleMs(20);
+	m->editText(M::LABEL_TEXT + 3, "MINE");
+	json_t* saved = m->toJson();
+
+	M* copy = newModule(7);
+	copy->fromJson(saved);
+	Program a = m->getProgram(), b = copy->getProgram();
+	CHECK(a.settings == b.settings && a.module == b.module && a.sound == b.sound && a.note == b.note);
+	for (int c = 0; c < COLUMNS; c++) {
+		const Column &x = a.columns[c], &y = b.columns[c];
+		CHECK(x.label == y.label && x.range == y.range && x.used == y.used);
+	}
+	CHECK(copy->getSettings().volts[1] == -7.25f && copy->getSettings().velocity[1] == 16.5f && copy->getSettings().variation[1] == 0.75f);
+	CHECK(copy->getMode() == M::VELOCITY && copy->getStrength() == 3 && copy->getSettleMs() == 20 && copy->getText(M::LABEL_TEXT + 3) == "MINE");
+	// It opens on the saved strength's voltages, without the variation.
+	run(copy, 0.1f);
+	CHECK(near(cv(copy, 1), 9.25f) && trigger(copy) == 0);
+
+	// Nonsense is ignored.
+	json_t* bad = json_loads("{\"columns\": [{\"label\": 3}], \"module\": 5, \"note\": [], \"settleMs\": 7}", 0, NULL);
+	copy->dataFromJson(bad);
+	CHECK(copy->moduleName() == a.module && copy->getColumn(1).range.high == 10 && copy->getSettleMs() == 20);
+
+	copy->onReset(engine::Module::ResetEvent());
+	CHECK(copy->moduleName().empty() && copy->getColumn(1).label == "CV 2" && copy->getColumn(9).used && copy->getSettleMs() == 5);
+	CHECK(copy->getSettings() == Settings() && copy->getMode() == M::VARIATION && copy->getText(M::NOTE_TEXT).empty());
+}
+
+static void write(const std::string& name, const std::string& text) {
+	system::createDirectories(Library::userFolder());
+	std::ofstream(Library::userFolder() + "/" + name) << text;
+}
+static std::string read(const std::string& path) {
+	std::ifstream file(path);
+	return std::string(std::istreambuf_iterator<char>(file), {});
+}
+
+static void testUserPresets() {
+	const std::string PERC = "SSF Entity Ultra-Perc";
+	Program p;
+	p.module = PERC;
+	p.note = "note \"one\"";
+	p.settings.volts[4] = -1.5f;
+	p.settings.velocity[4] = 0.92f;
+	p.settings.variation[4] = 0.05f;
+	p.settings.trigger = 7;
+	p.settings.triggerVelocity = -2;
+
+	// Never over the factory's.
+	std::string factoryFile = Library::factoryFolder() + "/ssf_entity_ultra_perc.json", before = read(factoryFile);
+	CHECK(!before.empty());
+	CHECK(saveModule(PERC, p.columns, true) == SaveResult::IS_FACTORY && saveSound("Snare", p, true) == SaveResult::IS_FACTORY);
+	CHECK(saveModule("", p.columns, true) == SaveResult::NO_NAME && saveSound("", p, true) == SaveResult::NO_NAME);
+
+	// My sound for a factory module goes in my folder, after the factory's.
+	CHECK(saveSound("Rim", p, false) == SaveResult::SAVED && read(factoryFile) == before);
+	Library library = Library::load();
+	const ModulePreset* perc = library.findModule(PERC);
+	CHECK(library.modules.size() == 9 && perc->factory && perc->sounds.size() == 2 && perc->sounds[0].factory && !perc->sounds[1].factory);
+	CHECK(perc->sounds[1].note == p.note && perc->sounds[1].settings == p.settings && perc->columns[0].label == "V/OCT");
+	// Again: only when told to replace.
+	p.settings.volts[4] = 2;
+	CHECK(saveSound("Rim", p, false) == SaveResult::EXISTS && Library::load().findModule(PERC)->findSound("Rim")->settings.volts[4] == -1.5f);
+	CHECK(saveSound("Rim", p, true) == SaveResult::SAVED);
+	library = Library::load();
+	CHECK(library.findModule(PERC)->sounds.size() == 2 && library.findModule(PERC)->findSound("Rim")->settings.volts[4] == 2);
+
+	// My own module. Replacing it keeps its sounds.
+	Columns columns = defaultColumns();
+	columns[0].label = "PITCH";
+	columns[9].used = false;
+	CHECK(saveModule("My Drum", columns, false) == SaveResult::SAVED && saveModule("My Drum", columns, false) == SaveResult::EXISTS);
+	p.module = "My Drum";
+	CHECK(saveSound("Tom", p, false) == SaveResult::SAVED);
+	columns[0].range.low = -3;
+	CHECK(saveModule("My Drum", columns, true) == SaveResult::SAVED);
+	library = Library::load();
+	const ModulePreset* mine = library.findModule("My Drum");
+	CHECK(mine && !mine->factory && mine->columns[0].range.low == -3 && !mine->columns[9].used && mine->sounds.size() == 1);
+	// Another name that would make the same file name gets its own file.
+	CHECK(saveModule("my drum", columns, false) == SaveResult::SAVED && Library::load().findModule("My Drum") && Library::load().findModule("my drum"));
+	// A sound of a module that isn't on this computer brings the module along.
+	p.module = "From Elsewhere";
+	CHECK(saveSound("Clap", p, false) == SaveResult::SAVED && Library::load().findModule("From Elsewhere")->sounds.size() == 1);
+	CHECK(Library::load().problems.empty());
+
+	// Broken files are listed, the rest still loads, and saving doesn't touch them.
+	size_t good = Library::load().modules.size();
+	write("broken.json", "{\"module\": \"Broken\", ");
+	write("empty.json", "");
+	write("list.json", "[1, 2]");
+	write("range.json", "{\"module\": \"R\", \"columns\": [{\"label\": \"A\", \"low\": 5, \"high\": 0}]}");
+	write("sound.json", "{\"module\": \"S\", \"columns\": [], \"sounds\": [{\"name\": \"x\", \"knobs\": [1, \"a\"]}]}");
+	write("eleven.json", "{\"module\": \"S\", \"columns\": [], \"sounds\": [{\"name\": \"x\", \"knobs\": [0,0,0,0,0,0,0,0,0,0,0]}]}");
+	write("orphan.json", "{\"module\": \"Nobody\", \"sounds\": []}");
+	write("notes.txt", "not a preset");
+	library = Library::load();
+	CHECK(library.modules.size() == good && library.problems.size() == 7);
+	CHECK(saveModule("Broken", columns, false) == SaveResult::SAVED);
+	CHECK(read(Library::userFolder() + "/broken.json") == "{\"module\": \"Broken\", " && Library::load().findModule("Broken"));
+
+	// No folder at all, or one that can't be made.
+	std::string folder = asset::userDir;
+	asset::userDir = folder + "/nowhere";
+	CHECK(Library::load().modules.size() == 9);
+	std::ofstream(folder + "/file") << "x";
+	asset::userDir = folder + "/file";
+	CHECK(Library::load().modules.size() == 9 && saveModule("X", columns, false) == SaveResult::FAILED);
+	asset::userDir = folder;
+}
+
+static void testPanel() {
+	delete modelDrumCv->createModuleWidget(NULL); // as the module browser does
+	M* m = newModule(8);
+	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
+	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 2 && widget->getOutputs().size() == 11);
+	CHECK(widget->getParams().size() == 33); // all but the strength and the mode, which have buttons
+	// These need Rack's window in every step.
+	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
+		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
+
+	// Only the current mode's rings can be used, and each only outside its knob.
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY, M::VARIATION}) {
+		m->setMode(mode);
+		widget->step();
+		bool velocity = mode == M::VELOCITY;
+		CHECK(widget->getParam(M::TRIGGER_VELOCITY_PARAM)->visible == velocity && widget->getParam(M::TRIGGER_PARAM)->visible);
+		for (int c = 0; c < COLUMNS; c++) {
+			app::ParamWidget *knob = widget->getParam(M::VOLTS_PARAM + c), *ring = widget->getParam((velocity ? M::VELOCITY_PARAM : M::VARIATION_PARAM) + c);
+			CHECK(widget->getParam(M::VELOCITY_PARAM + c)->visible == velocity && widget->getParam(M::VARIATION_PARAM + c)->visible == !velocity);
+			math::Vec center = knob->box.getCenter();
+			auto hovered = [&](float x, float y) {
+				widget::Widget::HoverEvent e;
+				widget::EventContext context;
+				e.context = &context;
+				e.pos = center.plus(math::Vec(x, y));
+				widget->Widget::onHover(e); // ModuleWidget's own needs a rack
+				return context.target;
+			};
+			CHECK(hovered(0, 0) == knob && hovered(-9, 5) == knob && hovered(17.4f, 0) == ring && hovered(-12.3f, -12.3f) == ring);
+		}
+	}
+
+	ui::Menu menu;
+	widget->appendContextMenu(&menu);
+	int submenus = 0;
+	for (widget::Widget* child : menu.children)
+		if (auto* item = dynamic_cast<ui::MenuItem*>(child)) // the wait, then the ranges
+			if (ui::Menu* sub = item->createChildMenu()) {
+				CHECK(sub->children.size() == (submenus++ ? COLUMNS : 3));
+				delete sub;
+			}
+	CHECK(submenus == 2);
+}
+
+int main() {
+	const char* temp = getenv("TMPDIR");
+	std::string made = std::string(temp ? temp : "/tmp") + "/drum-cv-test-XXXXXX";
+	CHECK(mkdtemp(&made[0]));
+	asset::userDir = made;
+	Context* context = new Context;
+	contextSet(context);
+	context->engine = new engine::Engine;
+	context->history = new history::State;
+	context->event = new widget::EventState;
+	pluginInstance = new Plugin;
+	pluginInstance->path = ".";
+	pluginInstance->slug = "Magpie";
+	pluginInstance->addModel(modelDrumCv);
+	rack::plugin::plugins.push_back(pluginInstance);
+
+	testPlaying();
+	testVariation();
+	testEditing();
+	testFactory();
+	testLoading();
+	testSaving();
+	testUserPresets();
+	testPanel();
+	system::removeRecursively(made);
+
+	printf("drum cv module: %d checks passed\n", checks);
+	fflush(stdout);
+	_Exit(0);
+}

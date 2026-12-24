@@ -1,0 +1,108 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+#pragma once
+#include <atomic>
+#include <rack.hpp>
+#include "DrumCvCore.hpp"
+#include "DrumCvPresets.hpp"
+#include "TextModule.hpp"
+
+/** The engine side of Drum CV. */
+struct DrumCvModule : TextModule {
+	// Patches save knobs and cables by these numbers, so new ones go at the end.
+	enum ParamId {
+		VOLTS_PARAM,
+		VELOCITY_PARAM = VOLTS_PARAM + drumcv::COLUMNS,
+		VARIATION_PARAM = VELOCITY_PARAM + drumcv::COLUMNS,
+		TRIGGER_PARAM = VARIATION_PARAM + drumcv::COLUMNS,
+		TRIGGER_VELOCITY_PARAM,
+		STRENGTH_PARAM,
+		MODE_PARAM,
+		PLAY_PARAM,
+		PARAMS_LEN
+	};
+	enum InputId { TRIG_INPUT, VELOCITY_INPUT, INPUTS_LEN };
+	enum OutputId { TRIG_OUTPUT, CV_OUTPUT, OUTPUTS_LEN = CV_OUTPUT + drumcv::COLUMNS };
+	enum LightId { HIT_LIGHT, LIGHTS_LEN };
+	enum TextId { LABEL_TEXT, NOTE_TEXT = LABEL_TEXT + drumcv::COLUMNS, TEXTS_LEN };
+	static constexpr int SETTLE_MS[3] = {5, 20, 50};
+
+	/** What makes one hit differ from another. In VARIATION, every hit is at full
+	strength, and the velocity amounts wait unused. In VELOCITY, both amounts count. */
+	enum Mode { VARIATION, VELOCITY };
+
+	DrumCvModule();
+	void process(const ProcessArgs& args) override;
+	void processBypass(const ProcessArgs& args) override;
+	void onReset(const ResetEvent& e) override;
+	json_t* dataToJson() override;
+	void fromJson(json_t* root) override;
+	void dataFromJson(json_t* root) override;
+
+	Mode getMode();
+	/** This is one undo step. */
+	void setMode(Mode mode);
+	/** The strength of hits from the trigger button, and from TRIG IN without
+	VELOCITY IN. 0 is the hardest. */
+	int getStrength();
+	/** Plays a hit. In VELOCITY, also selects its strength. */
+	void playStrength(int strength);
+	void play() { playRequested = true; }
+	/** Makes the variation repeatable. */
+	void seed(uint32_t seed) { random.state = seed; }
+
+	int getSettleMs() const { return settleMs; }
+	void setSettleMs(int ms) { settleMs = ms; }
+
+	const drumcv::Column& getColumn(int column) const { return columns[column]; }
+	drumcv::Settings getSettings();
+	drumcv::Program getProgram();
+	void setText(int id, const std::string& text) override;
+	const std::string& moduleName() const { return presetModule; }
+	const std::string& soundName() const { return presetSound; }
+
+	// Each of these is one undo step. None changes the mode.
+	void setRange(int column, drumcv::Range range);
+	void setUsed(int column, bool used);
+	/** Also loads the module's first sound, because voltages meant for another
+	module say nothing about this one. Without one, the knobs stay where they are
+	as far as the new ranges allow. */
+	void loadModule(const drumcv::ModulePreset& preset);
+	void loadSound(const drumcv::SoundPreset& sound);
+	/** Shows the names that the current settings were saved under. */
+	void setPresetNames(const std::string& module, const std::string& sound);
+
+	/** Goes from one program to another. Knobs that are the same in both are left
+	alone, so undoing a step never moves a knob that the step didn't. */
+	void changeProgram(const drumcv::Program& from, const drumcv::Program& to);
+
+protected:
+	std::string textEditName(int id) const override;
+
+private:
+	/** Velocity can arrive slightly later than its trigger, so a hit follows it for
+	this long, as Pad Strip does. */
+	static constexpr float FOLLOW_SECONDS = 0.001f;
+
+	void edit(const std::string& name, const drumcv::Program& to);
+	void setColumns(const drumcv::Columns& to);
+	void updateQuantities(int column);
+	drumcv::Hit hitNow(float hardness, const drumcv::Numbers& offsets);
+	void processHits(float dt);
+
+	drumcv::Columns columns;
+	std::string presetModule, presetSound;
+	/** The columns' limits, for the engine. */
+	std::atomic<drumcv::Range> limits[drumcv::COLUMNS];
+	std::atomic<int> settleMs{SETTLE_MS[0]};
+	std::atomic<bool> playRequested{false};
+
+	drumcv::Edge input, button;
+	drumcv::Player player;
+	drumcv::Random random;
+	/** Of the last hit. */
+	drumcv::Numbers offsets = {};
+	float follow = 0.f;
+	bool started = false;
+};

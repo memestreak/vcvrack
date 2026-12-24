@@ -1,0 +1,19 @@
+{
+  "module": "Shakmat Battering Ram",
+  "columns": [
+    {"label": "PITCH", "low": 0, "high": 5},
+    {"label": "DECAY", "low": -5, "high": 5},
+    {"label": "DRIVE", "low": -5, "high": 5},
+    {"label": "CLICK", "low": -5, "high": 5},
+    {"label": "VELOCITY", "low": 0, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Kick",
+      "note": "Knobs noon, Gate off, Pitch Lock off",
+      "knobs": [0, 0, 1.5, 1.5, 5],
+      "velocity": [0, -0.5, -2.5, -3, -2.5],
+      "variation": [0, 0.1, 0.1, 0.1, 0]
+    }
+  ]
+}

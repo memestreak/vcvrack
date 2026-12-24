@@ -1,0 +1,23 @@
+{
+  "module": "Basimilus Iteritas Alia",
+  "columns": [
+    {"label": "PITCH", "low": -2, "high": 5},
+    {"label": "DECAY", "low": 0, "high": 5},
+    {"label": "ATTACK", "low": 0, "high": 5},
+    {"label": "HARM", "low": 0, "high": 5},
+    {"label": "SPREAD", "low": 0, "high": 5},
+    {"label": "MORPH", "low": 0, "high": 5},
+    {"label": "FOLD", "low": 0, "high": 5},
+    {"label": "MODE", "low": 0, "high": 5},
+    {"label": "RANGE", "low": 0, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Snare",
+      "note": "All knobs fully down, Skin, Alto",
+      "knobs": [1, 1.8, 0.5, 3.5, 2.5, 1, 2, 0, 2.5],
+      "velocity": [-0.08, -0.6, 1, -1.5, 0, -0.5, -1.5, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "module": "SSF Entity Metalloid",
+  "columns": [
+    {"label": "VARIANT", "low": -5, "high": 5},
+    {"label": "TUNE", "low": -5, "high": 5},
+    {"label": "A-DECAY", "low": -5, "high": 5},
+    {"label": "A-CUTOFF", "low": -5, "high": 5},
+    {"label": "A-VCA", "low": -5, "high": 5},
+    {"label": "B-DECAY", "low": -5, "high": 5},
+    {"label": "B-CUTOFF", "low": -5, "high": 5},
+    {"label": "B-VCA", "low": -5, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Closed Hat",
+      "note": "Decays short, both filters highpass, Choke off",
+      "knobs": [0, 0, 0, 2, 0, 0, 2, 0],
+      "velocity": [0, -0.3, -0.5, -1.5, 0, -0.5, -1.5, 0],
+      "variation": [0, 0, 0.1, 0.1, 0, 0.1, 0.1, 0],
+      "trigger": 8,
+      "triggerVelocity": -3.5
+    }
+  ]
+}
