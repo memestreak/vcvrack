@@ -14,6 +14,7 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <stb_truetype.h>
 #include "Layout.hpp"
+#include "Cv8Layout.hpp"
 
 using namespace standard;
 
@@ -145,16 +146,21 @@ static void write(const std::string& path, float w, float h, const std::string& 
 	std::ofstream(path) << "<svg xmlns=\"http://www.w3.org/2000/svg\" " << size << ">\n" << body << "</svg>\n";
 }
 
+static std::string logo(const char* color) {
+	return "<g transform=\"translate(" + num(LOGO.x) + " " + num(LOGO.y) + ") scale(" + num(LOGO.w / 44) + ")\"><path fill=\""
+		+ color + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
+}
+
 int main(int argc, char** argv) {
 	if (argc != 3) return 2;
 	std::string fonts = argv[1], res = argv[2];
 	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
 	Font wordmark(fonts + "/SpaceGrotesk-Medium.ttf"); // as in the Magpie logo
-	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6", *lavender = "#b69cf0";
+	// The sampler's own orange, #e4632d, looks red in thin letters on these panels.
+	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#f08a3c", *blue = "#7fb0e6", *lavender = "#b69cf0";
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
-	p += "<g transform=\"translate(" + num(LOGO.x) + " " + num(LOGO.y) + ") scale(" + num(LOGO.w / 44) + ")\"><path fill=\""
-		+ ink + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
+	p += logo(ink);
 	p += wordmark.centered("PAD STRIP", 60, LOGO.y + LOGO.h / 2, 9, "#bbb8b6");
 	p += rect(NAME, 3, field) + rect(NOTES, 3, field);
 	auto heading = [&](const char* text, float y, const char* color) {
@@ -183,4 +189,34 @@ int main(int argc, char** argv) {
 	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Velocity", lavender), std::make_pair("Audio", blue)})
 		write(res + "/Jack" + jack.first + ".svg", JACK_SIZE, JACK_SIZE,
 			circle(11.9f, jack.second) + circle(10.5f, "#aab2ba") + circle(6.3f, "#0c0e10"));
+
+	// CV 8
+	namespace ad = cv8layout;
+	const char *line = "#35312d", *soft = "#bbb8b6";
+	auto dot = [](float x, float y, float r, const char* color) {
+		return "<circle cx=\"" + num(x) + "\" cy=\"" + num(y) + "\" r=\"" + num(r) + "\" fill=\"" + color + "\"/>\n";
+	};
+	auto wideHeading = [&](const char* text, float y, const char* color) {
+		p += bold.centered(text, 90, y, 8, color);
+		p += rect({8, y - 0.5f, 44, 1}, 0, color) + rect({128, y - 0.5f, 44, 1}, 0, color);
+	};
+	p = rect({0, 0, ad::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
+	p += wordmark.centered("CV 8", 90, LOGO.y + LOGO.h / 2, 9, soft);
+	p += rect(ad::AUDIO, 3, field) + rect(ad::RANGES, 3, field);
+	p += rect({8, ad::DEVICE.y - 0.25f, 164, 0.5f}, 0, line) + rect({8, ad::RATE.y - 0.25f, 164, 0.5f}, 0, line);
+	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW}, 0, line);
+	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, orange) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
+	wideHeading("TO DEVICE", ad::TO_HEADING, orange);
+	wideHeading("FROM DEVICE", ad::FROM_HEADING, blue);
+	p += rect(ad::FROM_PLATE, 3, plate);
+	for (int i = 0; i < 8; i++) {
+		std::string number = std::to_string(i + 1);
+		label(number.c_str(), ad::toJack(i).x + ad::TO_NUMBER, ad::toJack(i).y - ad::LABEL_UP);
+		label(number.c_str(), ad::fromJack(i).x + ad::FROM_NUMBER, ad::fromJack(i).y - ad::LABEL_UP);
+	}
+	// In capitals, because Rack fills in the small g of this font.
+	p += dot(16, ad::LEGEND, 3, "#ff4038") + semi.centered("POSITIVE", 39, ad::LEGEND, 6.5f, soft);
+	p += dot(69, ad::LEGEND, 3, "#4a7dff") + semi.centered("NEGATIVE", 93, ad::LEGEND, 6.5f, soft);
+	p += rect({126, ad::LEGEND - 1.75f, 9, 3.5f}, 1.2f, "#ffc531") + semi.centered("CLIP", 147, ad::LEGEND, 6.5f, soft);
+	write(res + "/Cv8.svg", ad::WIDTH, HEIGHT, p);
 }

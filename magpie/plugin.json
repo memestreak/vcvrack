@@ -1,7 +1,7 @@
 {
   "slug": "Magpie",
-  "name": "Magpie",
-  "version": "2.1.0",
+  "name": "Magpie Utilities",
+  "version": "2.2.2",
   "license": "MIT",
   "brand": "Magpie",
   "author": "Jeremy",
@@ -12,6 +12,12 @@
       "name": "Pad Strip",
       "description": "Name, notes, a four-way trigger split with a button, held velocity, and stereo or mono audio for one drum sound.",
       "tags": ["Multiple", "Utility"]
+    },
+    {
+      "slug": "CV8",
+      "name": "CV 8",
+      "description": "Sends and receives eight channels of CV through any channels of an audio device, with calibration for accurate V/Oct.",
+      "tags": ["External"]
     }
   ]
 }
