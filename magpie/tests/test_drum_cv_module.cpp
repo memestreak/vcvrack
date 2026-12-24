@@ -307,21 +307,31 @@ static void testFactory() {
 	CHECK(library.problems.empty() && library.modules.size() == 9);
 	const std::vector<std::string> steady = {"PITCH", "V/OCT", "MODE", "RANGE", "A-PROG", "B-PROG", "MODEL", "GAIN", "N-VCA", "A-VCA", "B-VCA", "DELAY", "LEVEL", "VELOCITY"};
 	for (const ModulePreset& preset : library.modules) {
-		CHECK(preset.factory && preset.sounds.size() == 1 && !preset.sounds[0].note.empty());
-		const Settings& s = preset.sounds[0].settings;
-		Settings held = s;
-		clampSettings(held, preset.columns);
-		CHECK(held == s);
-		for (int c = 0; c < COLUMNS; c++) {
-			const Column& column = preset.columns[c];
+		CHECK(preset.factory && !preset.sounds.empty());
+		for (const Column& column : preset.columns)
 			CHECK(column.range.isValid() && string::UTF8Length(column.label) <= LABEL_LENGTH && column.used == !column.label.empty());
-			// The softest hit is inside the range as well.
-			CHECK(near(column.range.clamp(s.volts[c] + s.velocity[c]), s.volts[c] + s.velocity[c]));
-			CHECK(s.variation[c] == 0 || near(s.variation[c], column.range.size() / 100));
-			if (!column.used || std::count(steady.begin(), steady.end(), column.label)) CHECK(s.variation[c] == 0);
-			// A steady voltage here would hold the drum's VCA open.
-			if (column.label.find("VCA") != std::string::npos) CHECK(s.volts[c] == 0 && s.velocity[c] == 0);
+		for (const SoundPreset& sound : preset.sounds) {
+			CHECK(sound.factory && !sound.name.empty() && !sound.note.empty() && preset.findSound(sound.name) == &sound);
+			const Settings& s = sound.settings;
+			Settings held = s;
+			clampSettings(held, preset.columns);
+			CHECK(held == s);
+			for (int c = 0; c < COLUMNS; c++) {
+				const Column& column = preset.columns[c];
+				// The softest hit is inside the range as well.
+				CHECK(near(column.range.clamp(s.volts[c] + s.velocity[c]), s.volts[c] + s.velocity[c]));
+				CHECK(s.variation[c] == 0 || near(s.variation[c], column.range.size() / 100));
+				if (!column.used || std::count(steady.begin(), steady.end(), column.label)) CHECK(s.variation[c] == 0);
+				// A steady voltage here would hold the drum's VCA open.
+				if (column.label.find("VCA") != std::string::npos) CHECK(s.volts[c] == 0 && s.velocity[c] == 0);
+			}
 		}
+	}
+	const std::vector<std::string> biaSounds = {"Snare", "Kick", "Tom", "Simple Snare", "Clap", "Closed Hat", "Open Hat", "Cymbal"};
+	for (const char* name : {"Basimilus Iteritas Alter", "Basimilus Iteritas Alia"}) {
+		std::vector<std::string> names;
+		for (const SoundPreset& sound : library.findModule(name)->sounds) names.push_back(sound.name);
+		CHECK(names == biaSounds);
 	}
 	const ModulePreset* bia = library.findModule("Basimilus Iteritas Alter");
 	CHECK(bia && bia->columns[0].label == "PITCH" && bia->columns[0].range == Range(0, 8) && !bia->columns[9].used);
@@ -565,6 +575,31 @@ static void testPanel() {
 			APP->history->undo();
 			CHECK(m->getSettings() == before);
 		}
+
+	// The SOUND menu lists every sound of the module, and each one loads.
+	const ModulePreset bia = *Library::load().findModule("Basimilus Iteritas Alter");
+	m->loadModule(bia);
+	for (const SoundPreset& sound : bia.sounds) {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = math::Vec(370, 46);
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		auto* soundMenu = APP->scene->children.back()->getFirstDescendantOfType<ui::Menu>();
+		CHECK(soundMenu);
+		ui::MenuItem* found = nullptr;
+		size_t listed = 0;
+		for (widget::Widget* child : soundMenu->children)
+			if (auto* item = dynamic_cast<ui::MenuItem*>(child)) {
+				listed += bia.findSound(item->text) != nullptr;
+				if (item->text == sound.name) found = item;
+			}
+		CHECK(found && listed == bia.sounds.size());
+		found->doAction(false);
+		CHECK(m->soundName() == sound.name && m->getSettings() == sound.settings && m->getText(M::NOTE_TEXT) == sound.note);
+	}
 
 	ui::Menu menu;
 	widget->appendContextMenu(&menu);

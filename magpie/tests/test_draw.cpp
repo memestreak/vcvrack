@@ -153,6 +153,12 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		note.fontSize = dr::DISPLAY_TEXT;
 		note.smallestSize = dr::LABEL_TEXT;
 		drawText(note, dr::NOTE_BOX, sound.note, dr::DISPLAY_TEXT);
+		for (const drumcv::SoundPreset& other : preset.sounds) {
+			note.text = other.note;
+			nvgFontFaceId(vg, medium);
+			TextLayout shown = note.layOut(vg);
+			CHECK(shown.width <= dr::NOTE_BOX.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
+		}
 
 		// Names and voltages fit, and so does the widest label a person can type.
 		auto width = [&](const std::string& text, float size) {
@@ -160,7 +166,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			return nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
 		};
 		nvgFontFaceId(vg, medium);
-		CHECK(width(preset.name, dr::DISPLAY_TEXT) <= dr::MODULE.w - 24 && width(sound.name, dr::DISPLAY_TEXT) <= dr::SOUND.w - 24);
+		CHECK(width(preset.name, dr::DISPLAY_TEXT) <= dr::MODULE.w - 24);
+		for (const drumcv::SoundPreset& any : preset.sounds) CHECK(width(any.name, dr::DISPLAY_TEXT) <= dr::SOUND.w - 24);
 		CHECK(width("-10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH && width("±10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH);
 		CHECK(width("+20.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH + 2);
 		CHECK(width("WWWWWWWW", 4.5f) <= dr::COLUMN_WIDTH - 2);
