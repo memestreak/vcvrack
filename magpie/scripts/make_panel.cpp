@@ -246,12 +246,13 @@ int main(int argc, char** argv) {
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
 	rules(dr::PLAY_HEADING, 44);
 	rules(dr::SOUND_HEADING, 52);
-	caption("HARD", dr::playButton(0).x + dr::playButton(0).w / 2, dr::PLAY_CAPTIONS);
-	caption("SOFT", dr::playButton(3).x + dr::playButton(3).w / 2, dr::PLAY_CAPTIONS);
+	caption("HARD", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
+	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
+	caption("SOFT", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
 	label("VELOCITY IN", dr::VELOCITY_LABEL.x, dr::VELOCITY_LABEL.y);
 	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
 	label("TRIG", dr::columnX(0), dr::LABELS);
-	label("IN", dr::columnX(0), dr::TRIG_IN_LABEL);
+	label("TRIG", dr::columnX(0), dr::TRIG_IN_LABEL);
 	p += rect(dr::NOTE, 3, field) + semi.from("SET BY HAND", dr::NOTE_CAPTION, dr::NOTE.y + dr::NOTE.h / 2, dr::CAPTION_TEXT, soft);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("OUT", dr::WIDTH / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {

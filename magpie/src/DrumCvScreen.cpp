@@ -106,7 +106,7 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 
 void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (int i = 0; i < STRENGTHS; i++) box(vg, playButton(i), PLATE);
+	for (int i = 0; i < STRENGTHS; i++) dot(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
 	box(vg, VARIATION_MODE, PLATE);
 	box(vg, VELOCITY_MODE, PLATE);
 	if (velocityMode) {
@@ -161,13 +161,16 @@ void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	}
 
 	nvgFontFaceId(vg, bold);
-	auto button = [&](Rect r, const std::string& name, float size, bool lit, NVGcolor light, float strength) {
+	for (int i = 0; i < STRENGTHS; i++) {
+		Point p = strengthButton(i);
+		if (velocityMode) dot(vg, p.x, p.y, STRENGTH_RADIUS, nvgLerpRGBA(LAVENDER, nvgRGB(0xff, 0xff, 0xff), pressed[i]));
+		text(vg, rack::string::f("%d", i + 1), p.x, p.y, HEADING_TEXT, NVG_ALIGN_CENTER, velocityMode ? DARK : nvgTransRGBAf(INK, FAINT));
+	}
+	auto mode = [&](Rect r, const char* name, bool lit, NVGcolor light) {
 		if (lit) box(vg, r, light);
-		text(vg, name, center(r).x, center(r).y, size, NVG_ALIGN_CENTER, nvgTransRGBAf(lit ? DARK : INK, strength));
+		text(vg, name, center(r).x, center(r).y, LABEL_TEXT, NVG_ALIGN_CENTER, lit ? DARK : INK);
 	};
-	for (int i = 0; i < STRENGTHS; i++)
-		button(playButton(i), rack::string::f("%d", i + 1), DISPLAY_TEXT, velocityMode && i == strength, ORANGE, velocityMode ? 1 : FAINT);
-	button(VARIATION_MODE, "VARIATION", LABEL_TEXT, !velocityMode, ORANGE, 1);
-	button(VELOCITY_MODE, "VELOCITY", LABEL_TEXT, velocityMode, LAVENDER, 1);
+	mode(VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
+	mode(VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
 	nvgRestore(vg);
 }

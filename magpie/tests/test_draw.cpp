@@ -90,6 +90,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.columns = preset.columns;
 		screen.settings = sound.settings;
 		screen.velocityMode = i % 2;
+		screen.pressed[2] = 0.6f; // as if just pressed
 		screen.ringInUse = 2; // as if the mouse were on its ring
 
 		nvgSave(vg);

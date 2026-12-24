@@ -43,6 +43,12 @@ static float secondsToTrigger(M* m) {
 	return -1;
 }
 
+/** Presses the trigger button for the next sample. */
+static void pressButton(M* m) {
+	set(m, M::PLAY_PARAM, 0);
+	run(m, 0.5f / 48000);
+	set(m, M::PLAY_PARAM, 1);
+}
 /** Plays a hit with whatever `start` does, checks it, and returns its CVs. */
 static Numbers play(M* m, float expectedTrigger, std::function<void()> start) {
 	run(m, 0.05f);
@@ -78,7 +84,7 @@ static void testPlaying() {
 	M* m = newModule(1);
 	// Saved patches rely on these numbers.
 	CHECK(M::VOLTS_PARAM == 0 && M::VELOCITY_PARAM == 10 && M::VARIATION_PARAM == 20 && M::TRIGGER_PARAM == 30 && M::TRIGGER_VELOCITY_PARAM == 31);
-	CHECK(M::STRENGTH_PARAM == 32 && M::MODE_PARAM == 33 && M::PLAY_PARAM == 34 && M::TRIG_INPUT == 0 && M::VELOCITY_INPUT == 1);
+	CHECK(M::MODE_PARAM == 32 && M::PLAY_PARAM == 33 && M::TRIG_INPUT == 0 && M::VELOCITY_INPUT == 1);
 	CHECK(M::TRIG_OUTPUT == 0 && M::CV_OUTPUT == 1 && M::OUTPUTS_LEN == 11);
 
 	for (int c = 0; c < COLUMNS; c++) {
@@ -95,29 +101,39 @@ static void testPlaying() {
 	run(m, 0.1f);
 	CHECK(near(cv(m, 0), 2) && near(cv(m, 9), 2.9f) && trigger(m) == 0 && m->lights[M::HIT_LIGHT].getBrightness() == 0);
 
-	// VARIATION: always the full strength, whatever the buttons and VELOCITY IN say.
-	for (int strength = 0; strength < STRENGTHS; strength++)
-		CHECK(nearAll(play(m, 8, [&]() { m->playStrength(strength); }), knob) && m->getStrength() == 0);
-	set(m, M::STRENGTH_PARAM, 3);
+	// VARIATION: always the full strength, whatever VELOCITY IN says. The strength
+	// buttons do nothing, not even later.
 	CHECK(nearAll(playJack(m, 8, 0), knob) && nearAll(playJack(m, 8, 5), knob));
+	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
+	for (int strength = 0; strength < STRENGTHS; strength++) {
+		m->playStrength(strength);
+		CHECK(secondsToTrigger(m) == -1 && m->lights[M::STRENGTH_LIGHT + strength].getBrightness() == 0);
+	}
+	m->setMode(M::VELOCITY);
+	CHECK(secondsToTrigger(m) == -1);
 
 	// VELOCITY: the hardest is the knob, the softest has all of the amount added,
-	// and the buttons and VELOCITY IN agree.
-	m->setMode(M::VELOCITY);
+	// and the buttons and VELOCITY IN agree, both with TRIG IN and the trigger button.
 	for (int strength = 0; strength < STRENGTHS; strength++) {
-		float level = 8 - strength;
-		Numbers fromButton = play(m, level, [&]() { m->playStrength(strength); });
+		float softness = strength / 7.f, level = 8 - 3 * softness;
+		Numbers fromKey = play(m, level, [&]() {
+			m->playStrength(strength);
+			run(m, 0.5f / 48000);
+			CHECK(m->lights[M::STRENGTH_LIGHT + strength].getBrightness() > 0.9f);
+		});
 		Numbers fromJack = playJack(m, level, 10 * hardnessOf(strength));
-		for (int c = 0; c < COLUMNS; c++) CHECK(near(fromButton[c], 2 + c * 0.1f - 0.5f * strength) && near(fromJack[c], fromButton[c]));
-		CHECK(m->getStrength() == strength);
+		Numbers fromButton = play(m, level, [&]() { pressButton(m); });
+		for (int c = 0; c < COLUMNS; c++)
+			CHECK(near(fromKey[c], 2 + c * 0.1f - 1.5f * softness) && near(fromJack[c], fromKey[c]) && near(fromButton[c], fromKey[c]));
 	}
-	// The trigger button uses the selected strength, even with VELOCITY IN patched.
-	setJack(m, M::VELOCITY_INPUT, 10);
-	CHECK(nearAll(play(m, 5, [&]() { set(m, M::PLAY_PARAM, 1); }), softest));
-	set(m, M::PLAY_PARAM, 0);
-	// So does TRIG IN without VELOCITY IN.
+	run(m, 1);
+	CHECK(m->lights[M::STRENGTH_LIGHT + 7].getBrightness() < 0.01f);
+	// Without VELOCITY IN, TRIG IN and the trigger button play the hardest hit. The
+	// button pressed last isn't remembered.
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(nearAll(play(m, 5, [&]() { setJack(m, M::TRIG_INPUT, 10); }), softest));
+	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(7); }), softest));
+	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
+	CHECK(nearAll(play(m, 8, [&]() { setJack(m, M::TRIG_INPUT, 10); }), knob));
 	CHECK(secondsToTrigger(m) == -1); // once for each rise
 	setJack(m, M::TRIG_INPUT, 0);
 
@@ -137,20 +153,21 @@ static void testPlaying() {
 	// Switching modes loses nothing, and is undone.
 	Settings before = m->getSettings();
 	for (M::Mode mode : {M::VARIATION, M::VELOCITY, M::VARIATION}) m->setMode(mode);
-	CHECK(m->getSettings() == before && m->getStrength() == 3);
+	CHECK(m->getSettings() == before);
 	APP->history->undo();
-	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->play(); }), softest));
+	m->inputs[M::VELOCITY_INPUT].channels = 0;
+	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->playStrength(7); }), softest));
 	m->setMode(M::VARIATION);
 
 	// Turned knobs wait for the next hit.
 	set(m, M::VOLTS_PARAM, 4.5f);
 	run(m, 0.05f);
 	CHECK(near(cv(m, 0), 0.5f));
-	CHECK(near(play(m, 8, [&]() { m->play(); })[0], 4.5f));
+	CHECK(near(play(m, 8, [&]() { pressButton(m); })[0], 4.5f));
 
 	for (int ms : M::SETTLE_MS) {
 		m->setSettleMs(ms);
-		m->play();
+		pressButton(m);
 		CHECK(near(secondsToTrigger(m), ms / 1000.f));
 		run(m, 0.05f);
 	}
@@ -158,7 +175,7 @@ static void testPlaying() {
 
 	// Bypassed: 0 V, and no hit is saved up.
 	APP->engine->bypassModule(m, true);
-	m->play();
+	m->playStrength(0);
 	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
 	m->processBypass(args);
 	CHECK(cv(m, 0) == 0 && trigger(m) == 0);
@@ -167,7 +184,7 @@ static void testPlaying() {
 
 	// An unused CV sends 0 V from the next hit on.
 	m->setUsed(0, false);
-	Numbers volts = play(m, 8, [&]() { m->play(); });
+	Numbers volts = play(m, 8, [&]() { pressButton(m); });
 	CHECK(volts[0] == 0 && near(volts[1], 2.1f));
 }
 
@@ -182,15 +199,16 @@ static void testVariation() {
 	}
 	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 		float center = mode == M::VELOCITY ? 3 : 2, last = -1;
-		for (M* each : {m, twin}) {
-			each->setMode(mode);
-			set(each, M::STRENGTH_PARAM, 3);
-		}
+		auto start = [&](M* each) {
+			if (mode == M::VELOCITY) each->playStrength(7);
+			else pressButton(each);
+		};
+		for (M* each : {m, twin}) each->setMode(mode);
 		for (int i = 0; i < 20; i++) {
 			// play() checks that nothing changes until the next hit.
-			Numbers volts = play(m, 5, [&]() { m->play(); });
+			Numbers volts = play(m, 5, [&]() { start(m); });
 			CHECK(std::fabs(volts[0] - center) <= 0.5001f && volts[0] != last && volts[1] == 3);
-			CHECK(volts == play(twin, 5, [&]() { twin->play(); })); // the same seed
+			CHECK(volts == play(twin, 5, [&]() { start(twin); })); // the same seed
 			last = volts[0];
 		}
 	}
@@ -302,7 +320,6 @@ static void testSaving() {
 	set(m, M::VARIATION_PARAM + 1, 0.75f);
 	set(m, M::TRIGGER_PARAM, 9);
 	m->setMode(M::VELOCITY);
-	set(m, M::STRENGTH_PARAM, 3);
 	m->setSettleMs(20);
 	m->editText(M::LABEL_TEXT + 3, "MINE");
 	json_t* saved = m->toJson();
@@ -316,10 +333,10 @@ static void testSaving() {
 		CHECK(x.label == y.label && x.range == y.range && x.used == y.used);
 	}
 	CHECK(copy->getSettings().volts[1] == -7.25f && copy->getSettings().velocity[1] == 16.5f && copy->getSettings().variation[1] == 0.75f);
-	CHECK(copy->getMode() == M::VELOCITY && copy->getStrength() == 3 && copy->getSettleMs() == 20 && copy->getText(M::LABEL_TEXT + 3) == "MINE");
-	// It opens on the saved strength's voltages, without the variation.
+	CHECK(copy->getMode() == M::VELOCITY && copy->getSettleMs() == 20 && copy->getText(M::LABEL_TEXT + 3) == "MINE");
+	// It opens on the knobs' voltages, without the variation.
 	run(copy, 0.1f);
-	CHECK(near(cv(copy, 1), 9.25f) && trigger(copy) == 0);
+	CHECK(near(cv(copy, 1), -7.25f) && trigger(copy) == 0);
 
 	// Nonsense is ignored.
 	json_t* bad = json_loads("{\"columns\": [{\"label\": 3}], \"module\": 5, \"note\": [], \"settleMs\": 7}", 0, NULL);
@@ -419,7 +436,7 @@ static void testPanel() {
 	M* m = newModule(8);
 	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
 	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 2 && widget->getOutputs().size() == 11);
-	CHECK(widget->getParams().size() == 33); // all but the strength and the mode, which have buttons
+	CHECK(widget->getParams().size() == 33); // all but the mode, which has buttons
 	// These need Rack's window in every step.
 	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
 		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);

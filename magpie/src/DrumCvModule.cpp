@@ -30,9 +30,8 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 			configParam(first + c, 0.f, 1.f, 0.f, "", " V"); // see updateQuantities()
 	configParam(TRIGGER_PARAM, 0.f, HIGHEST_TRIGGER, DEFAULT_TRIGGER, "Trigger", " V");
 	configParam(TRIGGER_VELOCITY_PARAM, -TRIGGER_RANGE.mostVelocity(), TRIGGER_RANGE.mostVelocity(), 0.f, "Trigger velocity amount", " V");
-	configSwitch(STRENGTH_PARAM, 0.f, STRENGTHS - 1, 0.f, "Strength", {"1, hard", "2", "3", "4, soft"});
 	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Hits change by", {"Variation", "Velocity"});
-	for (int param : {TRIGGER_PARAM, TRIGGER_VELOCITY_PARAM, STRENGTH_PARAM, MODE_PARAM}) paramQuantities[param]->randomizeEnabled = false;
+	for (int param : {TRIGGER_PARAM, TRIGGER_VELOCITY_PARAM, MODE_PARAM}) paramQuantities[param]->randomizeEnabled = false;
 	configButton(PLAY_PARAM, "Play a hit");
 	configInput(TRIG_INPUT, "Trigger");
 	configInput(VELOCITY_INPUT, "Velocity");
@@ -53,22 +52,30 @@ Hit DrumCvModule::hitNow(float hardness, const Numbers& offsets) {
 	return makeHit(getSettings(), now, hardness, offsets);
 }
 
-void DrumCvModule::processHits(float dt) {
-	bool fromJack = input.process(inputs[TRIG_INPUT].getVoltageSum());
-	bool fromButton = button.process(params[PLAY_PARAM].getValue());
-	fromButton |= playRequested.exchange(false);
-	bool velocityMode = getMode() == VELOCITY;
-	bool usesInput = velocityMode && inputs[VELOCITY_INPUT].isConnected();
+bool DrumCvModule::followsInput() {
+	return getMode() == VELOCITY && inputs[VELOCITY_INPUT].isConnected();
+}
 
+void DrumCvModule::processHits(float dt) {
 	auto play = [&](float hardness) { player.hit(hitNow(hardness, {}), hitNow(hardness, offsets)); };
-	if (fromJack || fromButton) {
+	auto start = [&](float hardness, float followSeconds) {
 		offsets = random.nextOffsets();
-		follow = fromJack && usesInput ? FOLLOW_SECONDS : 0.f;
-		if (follow <= 0.f) play(velocityMode ? hardnessOf(getStrength()) : 1.f);
+		follow = followSeconds;
+		play(hardness);
+	};
+	int strength = strengthRequested.exchange(-1);
+	bool trigger = input.process(inputs[TRIG_INPUT].getVoltageSum());
+	trigger |= button.process(params[PLAY_PARAM].getValue());
+
+	if (strength >= 0 && getMode() == VELOCITY) {
+		start(hardnessOf(strength), 0.f);
+		lights[STRENGTH_LIGHT + strength].setBrightness(1.f);
 	}
-	if (follow > 0.f) {
+	else if (trigger && followsInput()) start(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()), FOLLOW_SECONDS);
+	else if (trigger) start(1.f, 0.f);
+	else if (follow > 0.f) {
 		// This starts the wait again only if the velocity changes.
-		if (usesInput) play(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()));
+		if (followsInput()) play(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()));
 		follow -= dt;
 	}
 }
@@ -76,24 +83,25 @@ void DrumCvModule::processHits(float dt) {
 void DrumCvModule::process(const ProcessArgs& args) {
 	if (!started) {
 		// An opened patch holds its voltages from the start, without a trigger.
-		player.held = hitNow(getMode() == VELOCITY ? hardnessOf(getStrength()) : 1.f, {});
+		player.held = hitNow(1.f, {});
 		started = true;
 	}
 	processHits(args.sampleTime);
 	outputs[TRIG_OUTPUT].setVoltage(player.process(settleMs / 1000.f, args.sampleTime));
 	for (int c = 0; c < COLUMNS; c++) outputs[CV_OUTPUT + c].setVoltage(player.held.volts[c]);
 	lights[HIT_LIGHT].setBrightnessSmooth(player.isPulsing() ? 1.f : 0.f, args.sampleTime);
+	for (int i = 0; i < STRENGTHS; i++) lights[STRENGTH_LIGHT + i].setBrightnessSmooth(0.f, args.sampleTime, 10.f);
 }
 
 void DrumCvModule::processBypass(const ProcessArgs& args) {
 	// Hits are ignored, and none is left over for later.
 	input.process(inputs[TRIG_INPUT].getVoltageSum());
 	button.process(params[PLAY_PARAM].getValue());
-	playRequested = false;
+	strengthRequested = -1;
 	follow = 0.f;
 	player.cancel();
 	for (engine::Output& output : outputs) output.setVoltage(0.f);
-	lights[HIT_LIGHT].setBrightness(0.f);
+	for (engine::Light& light : lights) light.setBrightness(0.f);
 }
 
 ////////////////////
@@ -114,15 +122,6 @@ void DrumCvModule::setMode(Mode mode) {
 	action->newValue = mode;
 	APP->engine->setParamValue(this, MODE_PARAM, mode);
 	APP->history->push(action);
-}
-
-int DrumCvModule::getStrength() {
-	return math::clamp((int) std::round(params[STRENGTH_PARAM].getValue()), 0, STRENGTHS - 1);
-}
-
-void DrumCvModule::playStrength(int strength) {
-	if (getMode() == VELOCITY) APP->engine->setParamValue(this, STRENGTH_PARAM, strength);
-	play();
 }
 
 Settings DrumCvModule::getSettings() {
