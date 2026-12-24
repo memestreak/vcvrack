@@ -196,6 +196,7 @@ static void testVariation() {
 		set(each, M::VARIATION_PARAM, 0.5f);
 		set(each, M::VELOCITY_PARAM, 1);
 		set(each, M::VOLTS_PARAM + 1, 3);
+		each->setVariesInVelocity(true);
 	}
 	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 		float center = mode == M::VELOCITY ? 3 : 2, last = -1;
@@ -211,6 +212,32 @@ static void testVariation() {
 			CHECK(volts == play(twin, 5, [&]() { start(twin); })); // the same seed
 			last = volts[0];
 		}
+	}
+}
+
+/** Unless the option is on, VELOCITY leaves the variation out. VARIATION never does. */
+static void testVelocityWithoutVariation() {
+	M* m = newModule(10);
+	CHECK(!m->variesInVelocity());
+	set(m, M::VOLTS_PARAM, 2);
+	set(m, M::VARIATION_PARAM, 0.5f);
+	set(m, M::VELOCITY_PARAM, 1);
+	auto strength = [&](int i) { return play(m, 5, [&]() { m->playStrength(i); })[0]; };
+	auto button = [&]() { return play(m, 5, [&]() { pressButton(m); })[0]; };
+	auto differs = [](std::function<float()> hit) {
+		float first = hit();
+		return hit() != first || hit() != first;
+	};
+	for (bool varies : {false, true, false}) {
+		m->setVariesInVelocity(varies);
+		m->setMode(M::VELOCITY);
+		m->inputs[M::VELOCITY_INPUT].channels = 0;
+		for (int i = 0; i < STRENGTHS; i++) CHECK(varies || near(strength(i), 3 - i / 7.f));
+		CHECK(differs([&]() { return strength(3); }) == varies && differs(button) == varies);
+		CHECK(varies || near(playJack(m, 5, 0)[0], 3));
+		CHECK(differs([&]() { return playJack(m, 5, 4)[0]; }) == varies);
+		m->setMode(M::VARIATION);
+		CHECK(differs(button));
 	}
 }
 
@@ -346,6 +373,7 @@ static void testSaving() {
 	set(m, M::TRIGGER_PARAM, 9);
 	m->setMode(M::VELOCITY);
 	m->setSettleMs(20);
+	m->setVariesInVelocity(true);
 	m->editText(M::LABEL_TEXT + 3, "MINE");
 	json_t* saved = m->toJson();
 
@@ -358,7 +386,7 @@ static void testSaving() {
 		CHECK(x.label == y.label && x.range == y.range && x.used == y.used);
 	}
 	CHECK(copy->getSettings().volts[1] == -7.25f && copy->getSettings().velocity[1] == 16.5f && copy->getSettings().variation[1] == 0.75f);
-	CHECK(copy->getMode() == M::VELOCITY && copy->getSettleMs() == 20 && copy->getText(M::LABEL_TEXT + 3) == "MINE");
+	CHECK(copy->getMode() == M::VELOCITY && copy->getSettleMs() == 20 && copy->variesInVelocity() && copy->getText(M::LABEL_TEXT + 3) == "MINE");
 	// It opens on the knobs' voltages, without the variation.
 	run(copy, 0.1f);
 	CHECK(near(cv(copy, 1), -7.25f) && trigger(copy) == 0);
@@ -367,9 +395,11 @@ static void testSaving() {
 	json_t* bad = json_loads("{\"columns\": [{\"label\": 3}], \"module\": 5, \"note\": [], \"settleMs\": 7}", 0, NULL);
 	copy->dataFromJson(bad);
 	CHECK(copy->moduleName() == a.module && copy->getColumn(1).range.high == 10 && copy->getSettleMs() == 20);
+	CHECK(!copy->variesInVelocity()); // as in a patch from before the option
+	copy->setVariesInVelocity(true);
 
 	copy->onReset(engine::Module::ResetEvent());
-	CHECK(copy->moduleName().empty() && copy->getColumn(1).label == "CV 2" && copy->getColumn(9).used && copy->getSettleMs() == 5);
+	CHECK(copy->moduleName().empty() && copy->getColumn(1).label == "CV 2" && copy->getColumn(9).used && copy->getSettleMs() == 5 && !copy->variesInVelocity());
 	CHECK(copy->getSettings() == Settings() && copy->getMode() == M::VARIATION && copy->getText(M::NOTE_TEXT).empty());
 }
 
@@ -522,7 +552,7 @@ static void testPanel() {
 				e.action = GLFW_PRESS;
 				widget->Widget::onButton(e);
 				auto* menu = APP->scene->children.back()->getFirstDescendantOfType<ui::Menu>();
-				CHECK(context.target && menu && menu->children.size() == 1 && m->getMode() == shown);
+				CHECK(context.target && menu && menu->children.size() == (mode == M::VELOCITY ? 2 : 1) && m->getMode() == shown);
 				return dynamic_cast<ui::MenuItem*>(menu->children.front());
 			};
 			ui::MenuItem* item = rightClick();
@@ -538,6 +568,21 @@ static void testPanel() {
 
 	ui::Menu menu;
 	widget->appendContextMenu(&menu);
+	int options = 0;
+	for (widget::Widget* child : menu.children) {
+		auto* item = dynamic_cast<ui::MenuItem*>(child);
+		if (!item || item->text != "Add variation in velocity mode") continue;
+		options++;
+		for (bool on : {true, false}) {
+			item->doAction(false);
+			CHECK(m->variesInVelocity() == on);
+			APP->history->undo();
+			CHECK(m->variesInVelocity() == !on);
+			APP->history->redo();
+			CHECK(m->variesInVelocity() == on);
+		}
+	}
+	CHECK(options == 1);
 	int submenus = 0;
 	for (widget::Widget* child : menu.children)
 		if (auto* item = dynamic_cast<ui::MenuItem*>(child)) // the wait, then the ranges
@@ -566,6 +611,7 @@ int main() {
 
 	testPlaying();
 	testVariation();
+	testVelocityWithoutVariation();
 	testEditing();
 	testReset();
 	testFactory();
