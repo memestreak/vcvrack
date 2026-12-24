@@ -256,7 +256,7 @@ struct Cv8Widget : app::ModuleWidget {
 
 		for (int i = 0; i < CHANNELS; i++) {
 			Point to = toJack(i), from = fromJack(i);
-			addInput(createInputCentered<SendingJack>(at(to), module, Cv8Module::TO_INPUT + i));
+			addInput(createInputCentered<TriggerJack>(at(to), module, Cv8Module::TO_INPUT + i));
 			addOutput(createOutputCentered<AudioJack>(at(from), module, Cv8Module::FROM_OUTPUT + i));
 			addChild(createLightCentered<SignalLight>(Vec(to.x + cv8layout::TO_LIGHT, to.y - LABEL_UP), module, Cv8Module::TO_LIGHT + 2 * i));
 			addChild(createLightCentered<SignalLight>(Vec(from.x + cv8layout::FROM_LIGHT, from.y - LABEL_UP), module, Cv8Module::FROM_LIGHT + 2 * i));

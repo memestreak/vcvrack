@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
 		svg->loadFile(file);
 		return svg;
 	};
-	window::Svg *panel = load("res/PadStrip.svg"), *trigger = load("res/JackTrigger.svg"), *sending = load("res/JackSending.svg"), *audio = load("res/JackAudio.svg"), *velocity = load("res/JackVelocity.svg");
+	window::Svg *panel = load("res/PadStrip.svg"), *trigger = load("res/JackTrigger.svg"), *audio = load("res/JackAudio.svg"), *velocity = load("res/JackVelocity.svg");
 	CHECK(panel->getSize().x == WIDTH && panel->getSize().y == HEIGHT);
 
 	std::vector<Point> round = {TRIG_IN, BUTTON, VELOCITY_IN};
@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
 		for (Point p : AUDIO_OUT) jack(p, audio);
 		nvgBeginPath(vg);
 		nvgCircle(vg, BUTTON.x, BUTTON.y, BUTTON_SIZE / 2);
-		nvgFillColor(vg, nvgRGB(0xe4, 0x63, 0x2d));
+		nvgFillColor(vg, nvgRGB(0xf0, 0x8a, 0x3c));
 		nvgFill(vg);
 
 		for (standard::Rect r : {NAME, NOTES}) {
@@ -178,7 +178,7 @@ int main(int argc, char** argv) {
 			Point p = cv8Jacks[i];
 			nvgSave(vg);
 			nvgTranslate(vg, p.x - JACK_SIZE / 2, p.y - JACK_SIZE / 2);
-			window::svgDraw(vg, (i % 2 ? audio : sending)->handle);
+			window::svgDraw(vg, (i % 2 ? audio : trigger)->handle);
 			nvgRestore(vg);
 			// Stand-ins for the lights: red, blue, off, and one clipping.
 			auto light = [&](float x, float w, float h, NVGcolor color) {

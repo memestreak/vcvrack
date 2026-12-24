@@ -22,7 +22,7 @@ struct HitButton : app::Switch {
 		nvgFill(vg);
 	}
 	void draw(const DrawArgs& args) override {
-		fillCircle(args.vg, nvgRGB(0xe4, 0x63, 0x2d));
+		fillCircle(args.vg, nvgRGB(0xf0, 0x8a, 0x3c));
 		Switch::draw(args);
 	}
 	void drawLayer(const DrawArgs& args, int layer) override {
