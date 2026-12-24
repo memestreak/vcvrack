@@ -298,10 +298,61 @@ struct HintArea : ClickArea {
 	}
 };
 
-/** A knob, a ring, or a voltage to drag. */
-struct VoltsControl : app::Knob {
+/** Adds Cmd-click (Ctrl on Windows and Linux) to a control: it sets the amount that
+shows in its column, variation or velocity, to 0. Rack uses Cmd-drag for fine
+adjustment, so the control only hears of the click once the mouse has moved. */
+template <class Control>
+struct ResetsAmount : Control {
+	static constexpr float CLICK_DISTANCE = 3; // the mouse may move this much in a click
 	/** 0 for the trigger, or a CV from 1 to 10. */
 	int column = 0;
+	bool canDrag = true;
+
+	void onButton(const widget::Widget::ButtonEvent& e) override {
+		if (e.action == GLFW_PRESS)
+			withCommand = maybeClick = e.button == GLFW_MOUSE_BUTTON_LEFT && (e.mods & RACK_MOD_MASK) == RACK_MOD_CTRL;
+		Control::onButton(e);
+	}
+	void onDoubleClick(const widget::Widget::DoubleClickEvent& e) override {
+		if (!withCommand) Control::onDoubleClick(e);
+	}
+	void onDragStart(const widget::Widget::DragStartEvent& e) override {
+		moved = Vec();
+		if (!maybeClick) Control::onDragStart(e);
+	}
+	void onDragMove(const widget::Widget::DragMoveEvent& e) override {
+		if (maybeClick) {
+			moved = moved.plus(e.mouseDelta);
+			if (!canDrag || moved.norm() <= CLICK_DISTANCE) return;
+			maybeClick = false;
+			widget::Widget::DragStartEvent start;
+			start.context = e.context;
+			start.button = e.button;
+			Control::onDragStart(start);
+		}
+		Control::onDragMove(e);
+	}
+	void onDragEnd(const widget::Widget::DragEndEvent& e) override {
+		if (!maybeClick) {
+			Control::onDragEnd(e);
+			return;
+		}
+		maybeClick = false;
+		M* m = static_cast<M*>(this->module);
+		if (m && moved.norm() <= CLICK_DISTANCE) m->resetAmount(m->getMode(), column);
+	}
+
+private:
+	bool withCommand = false, maybeClick = false;
+	Vec moved;
+};
+
+struct TriggerButton : ResetsAmount<HitButton> {
+	TriggerButton() { canDrag = false; }
+};
+
+/** A knob, a ring, or a voltage to drag. */
+struct VoltsControl : ResetsAmount<app::Knob> {
 	/** Reacts only between these distances from its center. */
 	float inside = 0, outside = INFINITY;
 
@@ -312,7 +363,7 @@ struct VoltsControl : app::Knob {
 	}
 	void onHover(const HoverEvent& e) override { if (covers(e.pos)) Knob::onHover(e); }
 	void onHoverScroll(const HoverScrollEvent& e) override { if (covers(e.pos)) Knob::onHoverScroll(e); }
-	void onButton(const ButtonEvent& e) override { if (covers(e.pos)) Knob::onButton(e); }
+	void onButton(const ButtonEvent& e) override { if (covers(e.pos)) ResetsAmount::onButton(e); }
 	void appendContextMenu(ui::Menu* menu) override {
 		if (!module || column == 0) return;
 		menu->addChild(new ui::MenuSeparator);
@@ -434,7 +485,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		}
 		addTexts(module);
 
-		HitButton* button = createParamCentered<HitButton>(Vec(), module, M::PLAY_PARAM);
+		TriggerButton* button = createParamCentered<TriggerButton>(Vec(), module, M::PLAY_PARAM);
 		button->lightId = M::HIT_LIGHT;
 		button->setRadius(KNOB_RADIUS);
 		button->box.pos = Vec(knob(0).x, knob(0).y).minus(button->box.size.div(2));
