@@ -419,9 +419,9 @@ static void testSaving(const std::string& folder) {
 	m->bringBack();
 	CHECK(isSavedAs(m, "tom_low-v-2"));
 
-	// The patch remembers it.
+	// The patch remembers it. Rack's autosave calls no onSave(), so the takes have to
+	// be in the storage by now.
 	json_t* savedJson = m->toJson();
-	m->onSave(engine::Module::SaveEvent());
 	auto load = [&](json_t* json) {
 		system::removeRecursively(system::join(APP->patch->autosavePath, "modules/4"));
 		system::copy(system::join(APP->patch->autosavePath, "modules/3"), system::join(APP->patch->autosavePath, "modules/4"));
@@ -433,6 +433,7 @@ static void testSaving(const std::string& folder) {
 		return loaded;
 	};
 	M* reopened = load(savedJson);
+	for (int i = 0; i < 3; i++) CHECK(reopened->getTake(i)->samples == m->getTake(i)->samples);
 	CHECK(reopened->getTakes().size() == 3 && reopened->getStatus().text == "3 takes, saved" && isSavedAs(reopened, "tom_low-v-2"));
 	// Versions before 2.4.8 didn't say where, so it makes a new one.
 	for (const char* key : {"savedIn", "savedName", "savedAs"}) json_object_del(json_object_get(savedJson, "data"), key);
@@ -471,13 +472,25 @@ static void testSaving(const std::string& folder) {
 	CHECK(old->getTake(0)->velocity == 10 && near(old->getTake(1)->velocity, 5.25f) && near(old->getTake(2)->velocity, 0.5f));
 	old->setFolder(folder + "/old");
 	CHECK(old->save() == SaveResult::SAVED && system::isFile(folder + "/old/tom_low-v-1/tom_low-1-v-1.wav"));
+	// A failure is told once, and saving the patch tries again.
+	const std::string STORAGE = system::join(APP->patch->autosavePath, "modules/3");
+	CHECK(system::removeRecursively(STORAGE) > 0);
+	std::ofstream(STORAGE) << "in the way";
+	m->retake(0);
+	drum.finish();
+	CHECK(m->getStatus().warns && m->getStatus().text == "Couldn't keep the takes in the patch");
+	CHECK(system::remove(STORAGE));
+	m->update();
+	CHECK(!system::exists(STORAGE));
+	m->onSave(engine::Module::SaveEvent());
+	CHECK(system::getEntries(STORAGE).size() == 3);
 	// Written only when something changed, and takes that are gone go there too.
 	std::string file = system::join(APP->patch->autosavePath, "modules/3/take-1.wav");
 	CHECK(system::remove(file));
 	m->onSave(engine::Module::SaveEvent());
 	CHECK(!system::exists(file));
 	m->onReset(engine::Module::ResetEvent());
-	m->onSave(engine::Module::SaveEvent());
+	m->update();
 	CHECK(system::getEntries(system::join(APP->patch->autosavePath, "modules/3")).empty());
 
 	copy->dataFromJson(json_loads("{\"name\": 3, \"folder\": [], \"silenceDb\": 5, \"longestSeconds\": -1, \"softestVolts\": 0}", 0, NULL));

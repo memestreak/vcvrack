@@ -200,14 +200,14 @@ void CaptureModule::setTakes(const TakeSet& next) {
 		previous = current;
 	}
 	current = next;
-	storageDirty = true;
+	markForStorage();
 }
 
 void CaptureModule::bringBack() {
 	update();
 	if (isRecording() || !hasPrevious()) return;
 	std::swap(current, previous);
-	storageDirty = true;
+	markForStorage();
 	say("");
 }
 
@@ -255,6 +255,9 @@ void CaptureModule::freeUnused() {
 
 void CaptureModule::update() {
 	if (job != IDLE && job != RUNNING) finishRecording();
+	// Rack's autosave keeps dataToJson() but doesn't call onSave(). Waiting for that
+	// could leave older takes under these ones' name after a restart.
+	if (storageDirty && !storageFailed) storeTakes();
 	freeUnused();
 }
 
@@ -374,17 +377,19 @@ std::string CaptureModule::storagePath(int slot) {
 	return system::join(getPatchStorageDirectory(), string::f("take-%d.wav", slot + 1));
 }
 
-void CaptureModule::onSave(const SaveEvent& e) {
-	// Rack calls this for every autosave as well.
-	if (!storageDirty) return;
+void CaptureModule::storeTakes() {
 	createPatchStorageDirectory();
 	bool written = true;
 	for (int i = 0; i < SLOTS; i++) {
 		if (current.takes[i]) written &= writeWav(storagePath(i), *current.takes[i], WavFormat::FLOAT_32, 1.f);
 		else system::remove(storagePath(i));
 	}
-	storageDirty = !written;
+	storageDirty = storageFailed = !written;
 	if (!written) say("Couldn't keep the takes in the patch", true);
+}
+
+void CaptureModule::onSave(const SaveEvent& e) {
+	if (storageDirty) storeTakes(); // another try, if it failed before
 }
 
 void CaptureModule::onAdd(const AddEvent& e) {

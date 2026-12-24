@@ -79,7 +79,8 @@ struct CaptureModule : TextModule {
 	float getSoftestVolts() const { return softestVolts; }
 	void setSoftestVolts(float volts) { softestVolts = volts; }
 
-	/** Takes in a finished recording, and frees what nothing uses any more. */
+	/** Takes in a finished recording, puts new takes into the patch's storage, and
+	frees what nothing uses any more. */
 	void update();
 	struct StatusLine {
 		std::string text;
@@ -115,6 +116,9 @@ private:
 	void freeUnused();
 	void say(const std::string& text, bool warns = false);
 	std::string storagePath(int slot);
+	/** The patch's storage has to get these takes. */
+	void markForStorage() { storageDirty = true, storageFailed = false; }
+	void storeTakes();
 
 	TakeSet current, previous;
 	std::string message;
@@ -124,8 +128,8 @@ private:
 	float softestVolts = capture::SOFTEST_VOLTS;
 	/** From the patch, for the takes that onAdd() loads. */
 	std::vector<float> savedVelocities;
-	/** The current takes aren't in the patch's storage yet. */
-	bool storageDirty = false;
+	/** The current takes aren't in the patch's storage yet, and writing them failed. */
+	bool storageDirty = false, storageFailed = false;
 
 	capture::Recorder recorder;
 	std::vector<int> recordingSlots;

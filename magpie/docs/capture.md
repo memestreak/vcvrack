@@ -65,4 +65,5 @@ The files are 24-bit, at Rack's sample rate, and each is raised or lowered to a 
 of -1 dB. The folders go into `Music/Magpie/one-shots` in your home folder, or
 another that you choose in the menu.
 
-The patch keeps the takes too, saved or not. It doesn't keep the previous ones.
+The patch keeps the takes too, saved or not, and so does Rack's autosave. It doesn't
+keep the previous ones.
