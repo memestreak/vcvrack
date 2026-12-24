@@ -17,7 +17,8 @@ device must be DC-coupled.
 - The first channels start at 13, not 1, so that a new module doesn't send CV to
   the speakers. On a device with fewer channels, pick them yourself.
 - 10 V in Rack is digital full scale before calibration. Nothing is filtered.
-- Unpatched, bypassed, or when Rack can't keep up, a channel sends 0 V.
+- Bypassed, or when Rack can't keep up, a channel sends 0 V. With nothing plugged
+  in it sends digital silence, without the calibration's small correction.
 
 The line under the channels says what needs attention: resampling, fewer than 8
 channels, or another module that sends on the same channels, where only one of

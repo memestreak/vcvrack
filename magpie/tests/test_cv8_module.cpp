@@ -208,11 +208,17 @@ int main() {
 		device.run(20);
 		CHECK(near(jackVolts(0), v));
 	}
-	// Unpatched, bypassed and starved, each jack is at a true 0 V.
+	// Unpatched, a channel sends digital silence, calibrated or not.
 	input(0, {});
 	device.run(20);
-	CHECK(near(jackVolts(0), 0));
+	for (int f = 0; f < 64; f++) CHECK(device.sent(12, f) == 0.f);
+	engine->bypassModule(m, true);
+	device.run(20);
+	CHECK(device.sent(12) == 0.f);
+	engine->bypassModule(m, false);
+	// Patched, a jack is at a true 0 V when sent 0 V, bypassed or starved.
 	input(0, {5});
+	input(1, {});
 	engine->bypassModule(m, true);
 	device.run(20);
 	CHECK(near(jackVolts(0), 0) && output(0) == 0.f);
@@ -224,12 +230,13 @@ int main() {
 	engine->addModule(idle);
 	engine->setMasterModule(idle);
 	device.run(5);
-	for (int f = 0; f < 64; f++) CHECK(near(device.sent(12, f) * 11.f - 0.03f, 0));
+	for (int f = 0; f < 64; f++) CHECK(near(device.sent(12, f) * 11.f - 0.03f, 0) && device.sent(13, f) == 0.f);
 	engine->setMasterModule(m);
 	engine->removeModule(idle);
 	delete idle;
 
-	// Then the inputs calibrate themselves through the cable.
+	// Then the inputs calibrate themselves through the cable. Channel 2 has nothing
+	// patched in Rack, which must not matter.
 	auto finish = [&](M::Result& result) {
 		for (int i = 0; i < 48000 * 4 / 64; i++) {
 			device.block();
