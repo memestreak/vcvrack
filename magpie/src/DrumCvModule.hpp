@@ -46,6 +46,8 @@ struct DrumCvModule : TextModule {
 	/** Plays a hit with one of the strengths, from 0 for the softest. Does nothing in
 	VARIATION. */
 	void playStrength(int strength) { strengthRequested = strength; }
+	/** Plays a hit as the trigger button does. */
+	void playHit() { hitRequested = true; }
 	/** Makes the variation repeatable. */
 	void seed(uint32_t seed) { random.state = seed; }
 
@@ -108,6 +110,7 @@ private:
 	std::atomic<int> settleMs{SETTLE_MS[0]};
 	std::atomic<bool> velocityVaries{false};
 	std::atomic<int> strengthRequested{-1};
+	std::atomic<bool> hitRequested{false};
 
 	drumcv::Edge input, button;
 	drumcv::Player player;

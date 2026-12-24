@@ -543,6 +543,17 @@ struct DrumCvWidget : app::ModuleWidget {
 		ModuleWidget::step();
 	}
 
+	/** Space plays a hit, wherever the mouse is over the panel. While a text is edited,
+	Rack gives the key to that instead. */
+	void onHoverKey(const HoverKeyEvent& e) override {
+		if (module && e.key == GLFW_KEY_SPACE && (e.mods & RACK_MOD_MASK) == 0) {
+			if (e.action == GLFW_PRESS) drumModule()->playHit();
+			if (e.action == GLFW_PRESS || e.action == GLFW_REPEAT) e.consume(this);
+			return;
+		}
+		ModuleWidget::onHoverKey(e);
+	}
+
 	void appendContextMenu(ui::Menu* menu) override {
 		M* m = drumModule();
 		int64_t id = m->id;

@@ -40,7 +40,7 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 		for (int first : {VELOCITY_PARAM, VARIATION_PARAM}) paramQuantities[first + c]->description = click + " resets it";
 	}
 	paramQuantities[TRIGGER_VELOCITY_PARAM]->description = click + " resets it";
-	paramQuantities[PLAY_PARAM]->description = click + " resets the trigger's velocity amount if it shows";
+	paramQuantities[PLAY_PARAM]->description = "Space plays a hit too, with the mouse anywhere over the module\n" + click + " resets the trigger's velocity amount if it shows";
 	configInput(TRIG_INPUT, "Trigger");
 	configInput(VELOCITY_INPUT, "Velocity");
 	configOutput(TRIG_OUTPUT, "Trigger");
@@ -78,6 +78,7 @@ void DrumCvModule::processHits(float dt) {
 	int strength = strengthRequested.exchange(-1);
 	bool trigger = input.process(inputs[TRIG_INPUT].getVoltageSum());
 	trigger |= button.process(params[PLAY_PARAM].getValue());
+	trigger |= hitRequested.exchange(false);
 
 	if (strength >= 0 && getMode() == VELOCITY) {
 		start(hardnessOf(strength), 0.f);
@@ -106,6 +107,7 @@ void DrumCvModule::processBypass(const ProcessArgs& args) {
 	input.process(inputs[TRIG_INPUT].getVoltageSum());
 	button.process(params[PLAY_PARAM].getValue());
 	strengthRequested = -1;
+	hitRequested = false;
 	follow = 0.f;
 	player.cancel();
 	for (engine::Output& output : outputs) output.setVoltage(0.f);
