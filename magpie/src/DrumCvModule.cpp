@@ -59,7 +59,7 @@ bool DrumCvModule::followsInput() {
 void DrumCvModule::processHits(float dt) {
 	auto play = [&](float hardness) { player.hit(hitNow(hardness, {}), hitNow(hardness, offsets)); };
 	auto start = [&](float hardness, float followSeconds) {
-		offsets = random.nextOffsets();
+		offsets = getMode() == VARIATION || velocityVaries ? random.nextOffsets() : Numbers{};
 		follow = followSeconds;
 		play(hardness);
 	};
@@ -121,6 +121,25 @@ void DrumCvModule::setMode(Mode mode) {
 	action->oldValue = getMode();
 	action->newValue = mode;
 	APP->engine->setParamValue(this, MODE_PARAM, mode);
+	APP->history->push(action);
+}
+
+struct DrumCvModule::VariesChange : history::ModuleAction {
+	bool varies;
+	void apply(bool to) {
+		if (auto* m = dynamic_cast<DrumCvModule*>(APP->engine->getModule(moduleId))) m->velocityVaries = to;
+	}
+	void undo() override { apply(!varies); }
+	void redo() override { apply(varies); }
+};
+
+void DrumCvModule::setVariesInVelocity(bool varies) {
+	if (varies == velocityVaries) return;
+	auto* action = new VariesChange;
+	action->name = varies ? "add variation in velocity mode" : "leave out variation in velocity mode";
+	action->moduleId = id;
+	action->varies = varies;
+	velocityVaries = varies;
 	APP->history->push(action);
 }
 
@@ -290,6 +309,7 @@ void DrumCvModule::onReset(const ResetEvent& e) {
 	setText(NOTE_TEXT, "");
 	presetModule = presetSound = "";
 	settleMs = SETTLE_MS[0];
+	velocityVaries = false;
 	Module::onReset(e); // the knobs, to the defaults of the ranges above
 }
 
@@ -300,6 +320,7 @@ json_t* DrumCvModule::dataToJson() {
 	json_object_set_new(root, "note", json_string(getText(NOTE_TEXT).c_str()));
 	json_object_set_new(root, "columns", columnsToJson(columns));
 	json_object_set_new(root, "settleMs", json_integer(settleMs));
+	json_object_set_new(root, "variesInVelocity", json_boolean(velocityVaries));
 	return root;
 }
 
@@ -326,4 +347,6 @@ void DrumCvModule::dataFromJson(json_t* root) {
 	int ms = json_integer_value(json_object_get(root, "settleMs"));
 	for (int choice : SETTLE_MS)
 		if (ms == choice) settleMs = ms;
+	// Up to version 2.4.1 the variation always counted. Those patches leave it out now.
+	velocityVaries = json_is_true(json_object_get(root, "variesInVelocity"));
 }

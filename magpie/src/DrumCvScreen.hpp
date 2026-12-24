@@ -12,7 +12,7 @@ struct DrumCvScreen {
 	std::string module, sound;
 	drumcv::Columns columns = drumcv::defaultColumns();
 	drumcv::Settings settings;
-	/** Whether hits change by velocity as well. If not, only by variation. */
+	/** Whether hits change by velocity. If not, they vary at random. */
 	bool velocityMode = false;
 	/** How bright each strength button still is from being pressed, from 0 to 1. */
 	std::array<float, drumcv::STRENGTHS> pressed = {};

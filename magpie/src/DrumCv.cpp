@@ -240,6 +240,13 @@ void addResetItem(ui::Menu* menu, M* module, M::Mode mode) {
 	menu->addChild(createMenuItem(resetText(mode), "", [=]() { if (M* m = findModule(id)) m->resetAmounts(mode); }, !module->hasAmounts(mode)));
 }
 
+void addVariesItem(ui::Menu* menu, M* module) {
+	int64_t id = module->id;
+	menu->addChild(createCheckMenuItem("Add variation in velocity mode", "",
+		[=]() { M* m = findModule(id); return m && m->variesInVelocity(); },
+		[=]() { if (M* m = findModule(id)) m->setVariesInVelocity(!m->variesInVelocity()); }));
+}
+
 ////////////////////
 // Controls, which DrumCvScreen draws
 ////////////////////
@@ -403,8 +410,12 @@ struct DrumCvWidget : app::ModuleWidget {
 				bool velocity = mode == M::VELOCITY;
 				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);
 				button->click = [=]() { module->setMode(mode); };
-				button->rightClick = [=]() { addResetItem(createMenu(), module, mode); };
-				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + "\nRight-click to reset"; };
+				button->rightClick = [=]() {
+					ui::Menu* menu = createMenu();
+					addResetItem(menu, module, mode);
+					if (velocity) addVariesItem(menu, module);
+				};
+				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + (velocity ? "\nRight-click to reset, or to add variation" : "\nRight-click to reset"); };
 			}
 			// Under the rest of the column, for its menu.
 			for (int c = 0; c < COLUMNS; c++)
@@ -486,6 +497,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		int64_t id = m->id;
 		menu->addChild(new ui::MenuSeparator);
 		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) addResetItem(menu, m, mode);
+		addVariesItem(menu, m);
 		menu->addChild(new ui::MenuSeparator);
 		menu->addChild(createSubmenuItem("Wait between CV and trigger", string::f("%d ms", m->getSettleMs()), [=](ui::Menu* menu) {
 			for (int ms : M::SETTLE_MS)

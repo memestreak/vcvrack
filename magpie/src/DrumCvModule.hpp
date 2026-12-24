@@ -28,7 +28,8 @@ struct DrumCvModule : TextModule {
 	static constexpr int SETTLE_MS[3] = {5, 20, 50};
 
 	/** What makes one hit differ from another. In VARIATION, every hit is at full
-	strength, and the velocity amounts wait unused. In VELOCITY, both amounts count. */
+	strength, and the velocity amounts wait unused. In VELOCITY, the variation counts
+	only if variesInVelocity(). */
 	enum Mode { VARIATION, VELOCITY };
 
 	DrumCvModule();
@@ -50,6 +51,9 @@ struct DrumCvModule : TextModule {
 
 	int getSettleMs() const { return settleMs; }
 	void setSettleMs(int ms) { settleMs = ms; }
+	bool variesInVelocity() const { return velocityVaries; }
+	/** This is one undo step. */
+	void setVariesInVelocity(bool varies);
 
 	const drumcv::Column& getColumn(int column) const { return columns[column]; }
 	drumcv::Settings getSettings();
@@ -88,6 +92,7 @@ private:
 	void edit(const std::string& name, const drumcv::Program& to);
 	void setColumns(const drumcv::Columns& to);
 	void updateQuantities(int column);
+	struct VariesChange;
 	drumcv::Hit hitNow(float hardness, const drumcv::Numbers& offsets);
 	/** Whether the VELOCITY jack sets the strength. */
 	bool followsInput();
@@ -98,6 +103,7 @@ private:
 	/** The columns' limits, for the engine. */
 	std::atomic<drumcv::Range> limits[drumcv::COLUMNS];
 	std::atomic<int> settleMs{SETTLE_MS[0]};
+	std::atomic<bool> velocityVaries{false};
 	std::atomic<int> strengthRequested{-1};
 
 	drumcv::Edge input, button;

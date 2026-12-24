@@ -28,8 +28,10 @@ the number below is the ring's.
 - **VARIATION**, the default. Every hit is off by a random part of this amount, up
   or down. Every hit is at full strength.
 - **VELOCITY**. The knob is the hardest hit, and the dot on the ring is where the
-  softest one lands. Strengths in between are in proportion. The variation still
-  counts too, and the trigger has a ring of its own.
+  softest one lands. Strengths in between are in proportion, and the trigger has a
+  ring of its own. The same strength always gives the same voltages. To add the
+  random variation here as well, right-click **VELOCITY** or the panel and turn on
+  **Add variation in velocity mode**.
 
 ![Hits that change by velocity](drum-cv-velocity.png)
 
