@@ -24,9 +24,9 @@ constexpr float PLAY_HEADING = 76;
 /** The strengths, from the hardest. */
 constexpr Point strengthButton(int strength) { return {20 + 25.f * strength, 102}; }
 constexpr float STRENGTH_RADIUS = 8;
-/** In the middle between the buttons and the mode switch. */
-constexpr Point VELOCITY_IN{260.5f, 102};
-constexpr Rect VARIATION_MODE{318, 88, 60, 28}, VELOCITY_MODE{382, 88, 60, 28};
+/** In the middle between the buttons and the keys. */
+constexpr Point VELOCITY_IN{235.5f, 102};
+constexpr Rect RESET{268, 88, 44, 28}, VARIATION_MODE{318, 88, 60, 28}, VELOCITY_MODE{382, 88, 60, 28};
 constexpr float PLAY_CAPTIONS = 123;
 
 constexpr float SOUND_HEADING = 142;

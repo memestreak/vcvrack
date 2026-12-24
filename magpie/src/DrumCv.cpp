@@ -245,6 +245,32 @@ struct ClickArea : widget::OpaqueWidget {
 	}
 };
 
+/** A click area that says what it does while the mouse is on it. */
+struct HintArea : ClickArea {
+	std::function<std::string()> hint;
+	ui::Tooltip* tooltip = nullptr;
+
+	~HintArea() { hide(); }
+	void hide() {
+		if (!tooltip) return;
+		APP->scene->removeChild(tooltip);
+		delete tooltip;
+		tooltip = nullptr;
+	}
+	void onEnter(const EnterEvent& e) override {
+		if (!settings::tooltips || tooltip) return;
+		tooltip = new ui::Tooltip;
+		APP->scene->addChild(tooltip);
+	}
+	void onLeave(const LeaveEvent& e) override { hide(); }
+	void step() override {
+		ClickArea::step();
+		if (!tooltip) return;
+		tooltip->text = hint();
+		tooltip->box.pos = getAbsoluteOffset(box.size).round();
+	}
+};
+
 /** A knob, a ring, or a voltage to drag. */
 struct VoltsControl : app::Knob {
 	/** 0 for the trigger, or a CV from 1 to 10. */
@@ -350,6 +376,9 @@ struct DrumCvWidget : app::ModuleWidget {
 			addClick(SOUND, [=]() { addSoundItems(createMenu(), module); });
 			for (int i = 0; i < STRENGTHS; i++)
 				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
+			auto* reset = addArea<HintArea>(RESET);
+			reset->click = [=]() { module->resetAmounts(module->getMode()); };
+			reset->hint = [=]() { return module->getMode() == M::VELOCITY ? "Reset all velocity" : "Reset all variation"; };
 			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
 			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
 			// Under the rest of the column, for its menu.
@@ -430,6 +459,10 @@ struct DrumCvWidget : app::ModuleWidget {
 	void appendContextMenu(ui::Menu* menu) override {
 		M* m = drumModule();
 		int64_t id = m->id;
+		menu->addChild(new ui::MenuSeparator);
+		for (M::Mode mode : {M::VARIATION, M::VELOCITY})
+			menu->addChild(createMenuItem(mode == M::VARIATION ? "Reset all variation" : "Reset all velocity", "",
+				[=]() { if (M* m = findModule(id)) m->resetAmounts(mode); }));
 		menu->addChild(new ui::MenuSeparator);
 		menu->addChild(createSubmenuItem("Wait between CV and trigger", string::f("%d ms", m->getSettleMs()), [=](ui::Menu* menu) {
 			for (int ms : M::SETTLE_MS)

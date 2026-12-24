@@ -253,6 +253,18 @@ void DrumCvModule::loadSound(const SoundPreset& sound) {
 	edit("load drum sound", p);
 }
 
+void DrumCvModule::resetAmounts(Mode mode) {
+	Program p = getProgram();
+	Settings& s = p.settings;
+	if (mode == VARIATION) s.variation = {};
+	else {
+		s.velocity = {};
+		s.triggerVelocity = 0;
+	}
+	if (s == getSettings()) return; // no empty undo step
+	edit(mode == VARIATION ? "reset all variation" : "reset all velocity", p);
+}
+
 void DrumCvModule::setPresetNames(const std::string& module, const std::string& sound) {
 	Program p = getProgram();
 	p.module = module;
