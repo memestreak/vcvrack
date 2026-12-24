@@ -19,6 +19,22 @@ sampling it. It is meant for hardware: patch its outputs to
 - The number under **TRIG** is the trigger's height, for drums that play harder
   with a higher one. Drag it.
 
+## Basimilus Iteritas sounds
+
+The Alter and the Alia have eight sounds each:
+
+- **Kick, Simple Snare, Clap** and **Closed Hat** start from the drawings in
+  Noise Engineering's [patchbook for the Alter][patchbook] (a PDF). The snare
+  and the clap ring a little longer here, so that softer hits can be shorter.
+- **Tom** is the kick at a higher pitch, a tip from the same patchbook.
+- **Open Hat** and **Cymbal** are our own variations on its hat, and **Snare** is
+  our own too.
+
+The knob positions were read off the drawings, and the velocity amounts are ours.
+None of it has been tried on the hardware yet, so tune by ear.
+
+[patchbook]: https://cdn.shopify.com/s/files/1/0552/0923/0485/files/BIA_patchbook_1c7dc766-c0a7-4fad-b9f8-41990cbf7cd3.pdf
+
 ## What makes hits differ
 
 The ring around each knob shows and edits one of two amounts. Drag it,
