@@ -92,6 +92,8 @@ protected:
 private:
 	struct TakeSet {
 		std::array<capture::TakePtr, capture::SLOTS> takes;
+		/** What they differ by. The panel's mode is for the next recording. */
+		Mode mode = VARIATION;
 		bool saved = false;
 	};
 	/** Who may touch `recorder`: the audio thread while RUNNING, else the main one. */
@@ -122,6 +124,7 @@ private:
 	capture::Recorder recorder;
 	std::vector<int> recordingSlots;
 	bool replacesAll = false;
+	Mode recordingMode = VARIATION;
 	/** VEL keeps the last hit's. */
 	float velocityOut = capture::HARDEST_VOLTS;
 	std::atomic<Job> job{IDLE};

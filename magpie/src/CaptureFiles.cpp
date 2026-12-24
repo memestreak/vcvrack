@@ -101,7 +101,7 @@ std::string defaultFolder() {
 #else
 	const char* home = std::getenv("HOME");
 #endif
-	return system::join(home ? home : asset::userDir, "Music", "Magpie", "One-Shots");
+	return system::join(home ? home : asset::userDir, "Music", "Magpie", "one-shots");
 }
 
 std::string cleanName(const std::string& name) {
@@ -126,17 +126,22 @@ std::string cleanName(const std::string& name) {
 	return clean;
 }
 
-/** Whether a file is one that saveSound() writes for this clean name. Version 2.4.0
-had a space before the number, and capitals. */
-static bool isTakeOf(const std::string& path, const std::string& name) {
-	std::string file = string::lowercase(system::getFilename(path));
-	if (file.compare(0, name.size(), name) || file.size() <= name.size() || !std::strchr("_ ", file[name.size()])) return false;
-	std::string rest = file.substr(name.size() + 1);
+/** What comes before a take's number. */
+static std::string takePrefix(const std::string& name, bool byVelocity) {
+	return name + (byVelocity ? "-v-" : "-");
+}
+
+/** Whether a file is one that saveSound() writes for this clean name and kind. The
+names of version 2.4.0, with a space before the number, are not. */
+static bool isTakeOf(const std::string& path, const std::string& name, bool byVelocity) {
+	std::string file = string::lowercase(system::getFilename(path)), prefix = takePrefix(name, byVelocity);
+	if (file.compare(0, prefix.size(), prefix)) return false;
+	std::string rest = file.substr(prefix.size());
 	size_t digits = rest.find_first_not_of("0123456789");
 	return digits != std::string::npos && digits > 0 && rest.substr(digits) == ".wav";
 }
 
-SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool replace) {
+SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, bool replace) {
 	const float PEAK = std::pow(10.f, -1 / 20.f);
 	std::string name = cleanName(rawName);
 	if (name.empty()) return SaveResult::NO_NAME;
@@ -150,7 +155,7 @@ SaveResult saveSound(const std::string& folder, const std::string& rawName, cons
 	std::vector<std::string> others;
 	bool taken = false;
 	for (const std::string& path : system::getEntries(target)) {
-		if (isTakeOf(path, name)) taken = true;
+		if (isTakeOf(path, name, byVelocity)) taken = true;
 		else others.push_back(path);
 	}
 	if (taken && !replace) return SaveResult::EXISTS;
@@ -164,7 +169,7 @@ SaveResult saveSound(const std::string& folder, const std::string& rawName, cons
 	if (!system::createDirectories(incoming)) return giveUp();
 	for (size_t i = 0; i < takes.size(); i++) {
 		const Take& take = *takes[i];
-		std::string path = system::join(incoming, string::f("%s_%d.wav", name.c_str(), int(i) + 1));
+		std::string path = system::join(incoming, takePrefix(name, byVelocity) + string::f("%d.wav", int(i) + 1));
 		if (!writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0)) return giveUp();
 	}
 	for (const std::string& path : others)

@@ -46,13 +46,19 @@ length.
 ## Saving
 
 **SAVE** writes a folder named after the sound, in small letters and with
-underscores for spaces. "Low Tom" becomes `low_tom`, with `low_tom_1.wav`,
-`low_tom_2.wav` and so on in it. In VELOCITY, 1 is the softest hit. The files are
-24-bit, at Rack's sample rate, and each is raised or lowered to a peak of -1 dB.
+underscores for spaces. "Low Tom" becomes `low_tom`. The files in it say how the
+takes were recorded:
 
-The folder goes into `Music/Magpie/One-Shots` in your home folder, or another that
-you choose in the menu. Capture asks before it replaces a sound with the same
-file name. It then removes that sound's old takes, and leaves any other files in
-the folder.
+- **VARIATION**: `low_tom-1.wav`, `low_tom-2.wav` and so on.
+- **VELOCITY**: `low_tom-v-1.wav`, `low_tom-v-2.wav` and so on. 1 is the softest hit.
+
+The files are 24-bit, at Rack's sample rate, and each is raised or lowered to a peak
+of -1 dB.
+
+The folder goes into `Music/Magpie/one-shots` in your home folder, or another that
+you choose in the menu. Capture asks before it replaces takes with the same
+file names. It then removes all of that sound's old takes of this kind, and leaves
+any other files in the folder. So a sound can have both variation and velocity
+takes.
 
 The patch keeps the takes too, saved or not. It doesn't keep the previous ones.

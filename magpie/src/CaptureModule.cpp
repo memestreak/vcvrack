@@ -119,6 +119,7 @@ void CaptureModule::startRecording(const std::vector<int>& slots, const std::vec
 		FULL_SCALE_VOLTS * std::pow(10.f, silenceDb / 20.f), longestSeconds);
 	recordingSlots = slots;
 	this->replacesAll = replacesAll;
+	recordingMode = getMode();
 	recordingIndex = 0;
 	cancelRequested = false;
 	say("");
@@ -156,6 +157,7 @@ void CaptureModule::finishRecording() {
 		? string::f("No sound from hit %d. Nothing was changed", recorder.current + 1) : "No sound came in. Nothing was changed", true);
 	else {
 		TakeSet next;
+		next.mode = recordingMode;
 		if (!replacesAll) next = current;
 		std::string clipped, cut;
 		for (size_t i = 0; i < recordingSlots.size(); i++) {
@@ -259,7 +261,7 @@ SaveResult CaptureModule::save(bool replace) {
 	update();
 	if (isRecording()) return SaveResult::NO_TAKES;
 	std::vector<TakePtr> takes = getTakes();
-	SaveResult result = saveSound(folder, getText(NAME_TEXT), takes, replace);
+	SaveResult result = saveSound(folder, getText(NAME_TEXT), takes, current.mode == VELOCITY, replace);
 	switch (result) {
 		case SaveResult::SAVED:
 			current.saved = true;
@@ -319,6 +321,7 @@ json_t* CaptureModule::dataToJson() {
 	json_t* velocities = json_array();
 	for (const TakePtr& take : getTakes()) json_array_append_new(velocities, json_real(take->velocity));
 	json_object_set_new(root, "velocities", velocities);
+	json_object_set_new(root, "takesByVelocity", json_boolean(current.mode == VELOCITY));
 	json_object_set_new(root, "saved", json_boolean(current.saved));
 	return root;
 }
@@ -339,7 +342,12 @@ void CaptureModule::dataFromJson(json_t* root) {
 	json_t* velocities = json_object_get(root, "velocities");
 	for (size_t i = 0; i < json_array_size(velocities); i++) savedVelocities.push_back(math::clamp((float) json_number_value(json_array_get(velocities, i)), 0.f, HARDEST_VOLTS));
 	// Of the takes that onAdd() is about to load. A preset has none.
-	if (!count(current)) current.saved = json_is_true(json_object_get(root, "saved"));
+	if (!count(current)) {
+		current.saved = json_is_true(json_object_get(root, "saved"));
+		// Version 2.4.0 didn't save this. The panel's mode is the best guess.
+		json_t* byVelocity = json_object_get(root, "takesByVelocity");
+		current.mode = byVelocity ? (json_is_true(byVelocity) ? VELOCITY : VARIATION) : getMode();
+	}
 }
 
 std::string CaptureModule::storagePath(int slot) {
