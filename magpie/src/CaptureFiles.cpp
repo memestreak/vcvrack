@@ -112,20 +112,26 @@ std::string cleanName(const std::string& name) {
 	// A dot at the start hides a file, and Windows drops dots and spaces at the end.
 	size_t first = clean.find_first_not_of(" ."), last = clean.find_last_not_of(" .");
 	if (first == std::string::npos) return "";
-	clean = clean.substr(first, last - first + 1);
+	clean = string::lowercase(clean.substr(first, last - first + 1));
+	// One underscore for each space, or several.
+	std::string joined;
+	for (char c : clean) {
+		if (c == ' ') c = '_';
+		if (c != '_' || joined.empty() || joined.back() != '_') joined += c;
+	}
+	clean = joined;
 	// Names that Windows keeps for itself.
-	std::string upper = string::uppercase(clean);
-	bool numbered = upper.size() == 4 && (upper.substr(0, 3) == "COM" || upper.substr(0, 3) == "LPT") && std::isdigit((unsigned char) upper[3]);
-	if (numbered || upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL") clean += "_";
+	bool numbered = clean.size() == 4 && (clean.substr(0, 3) == "com" || clean.substr(0, 3) == "lpt") && std::isdigit((unsigned char) clean[3]);
+	if (numbered || clean == "con" || clean == "prn" || clean == "aux" || clean == "nul") clean += "_";
 	return clean;
 }
 
-/** Whether a file is one that saveSound() writes for this name. */
+/** Whether a file is one that saveSound() writes for this clean name. Version 2.4.0
+had a space before the number, and capitals. */
 static bool isTakeOf(const std::string& path, const std::string& name) {
-	// Without regard to case, as on most Macs.
-	std::string file = string::lowercase(system::getFilename(path)), start = string::lowercase(name) + " ";
-	if (file.compare(0, start.size(), start)) return false;
-	std::string rest = file.substr(start.size());
+	std::string file = string::lowercase(system::getFilename(path));
+	if (file.compare(0, name.size(), name) || file.size() <= name.size() || !std::strchr("_ ", file[name.size()])) return false;
+	std::string rest = file.substr(name.size() + 1);
 	size_t digits = rest.find_first_not_of("0123456789");
 	return digits != std::string::npos && digits > 0 && rest.substr(digits) == ".wav";
 }
@@ -158,7 +164,7 @@ SaveResult saveSound(const std::string& folder, const std::string& rawName, cons
 	if (!system::createDirectories(incoming)) return giveUp();
 	for (size_t i = 0; i < takes.size(); i++) {
 		const Take& take = *takes[i];
-		std::string path = system::join(incoming, string::f("%s %d.wav", name.c_str(), int(i) + 1));
+		std::string path = system::join(incoming, string::f("%s_%d.wav", name.c_str(), int(i) + 1));
 		if (!writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0)) return giveUp();
 	}
 	for (const std::string& path : others)

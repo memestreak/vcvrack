@@ -250,6 +250,29 @@ static void testEditing() {
 	CHECK(m->getColumn(0).label == "CV 1" && m->outputInfos[M::CV_OUTPUT]->name == "1: CV 1");
 }
 
+static void testReset() {
+	M* m = newModule(9);
+	const ModulePreset perc = *Library::load().findModule("SSF Entity Metalloid");
+	m->loadModule(perc);
+	const Settings before = m->getSettings();
+	CHECK(before.triggerVelocity != 0 && before.velocity != Numbers{} && before.variation != Numbers{});
+	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
+		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+			m->setMode(shown);
+			m->resetAmounts(mode);
+			Settings expected = before;
+			if (mode == M::VARIATION) expected.variation = {};
+			else {
+				expected.velocity = {};
+				expected.triggerVelocity = 0;
+			}
+			CHECK(m->getSettings() == expected && m->getMode() == shown && m->soundName() == perc.sounds[0].name);
+			m->resetAmounts(mode); // nothing left to do, and nothing to undo
+			APP->history->undo();
+			CHECK(m->getSettings() == before);
+		}
+}
+
 static void testFactory() {
 	Library library = Library::load();
 	CHECK(library.problems.empty() && library.modules.size() == 9);
@@ -463,6 +486,23 @@ static void testPanel() {
 		}
 	}
 
+	// RESET empties the rings that show.
+	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
+	for (M::Mode mode : {M::VELOCITY, M::VARIATION}) {
+		m->setMode(mode);
+		Settings before = m->getSettings();
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = math::Vec(290, 102);
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		Settings after = m->getSettings();
+		CHECK(after.volts == before.volts && after.trigger == before.trigger);
+		CHECK(mode == M::VELOCITY ? after.velocity == Numbers{} && after.triggerVelocity == 0 && after.variation == before.variation : after.variation == Numbers{});
+	}
+
 	ui::Menu menu;
 	widget->appendContextMenu(&menu);
 	int submenus = 0;
@@ -494,6 +534,7 @@ int main() {
 	testPlaying();
 	testVariation();
 	testEditing();
+	testReset();
 	testFactory();
 	testLoading();
 	testSaving();

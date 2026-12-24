@@ -25,12 +25,13 @@ bool readWav(const std::string& path, Take& take);
 
 /** ~/Music/Magpie/One-Shots */
 std::string defaultFolder();
-/** A name that every system accepts for a file. Empty if nothing is left. */
+/** The name in the style of Magpie's samples, such as low_tom, which every system
+accepts for a file. Empty if nothing is left. */
 std::string cleanName(const std::string& name);
 
 enum class SaveResult { SAVED, EXISTS, NO_NAME, NO_TAKES, FAILED };
 
-/** Writes <folder>/<name>/<name> 1.wav and so on, each at a peak of -1 dB. Files of
+/** Writes <folder>/<name>/<name>_1.wav and so on, with the clean name, each at a peak of -1 dB. Files of
 an older sound with this name are replaced only if told to, and any others in its
 folder are kept. If something fails, the older sound stays as it was. */
 SaveResult saveSound(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool replace);

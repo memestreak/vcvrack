@@ -44,12 +44,14 @@ length.
 
 ## Saving
 
-**SAVE** writes a folder with the name at the top, such as `Snare`, with
-`Snare 1.wav`, `Snare 2.wav` and so on in it. They are 24-bit, at Rack's sample
-rate, and each is raised or lowered to a peak of -1 dB.
+**SAVE** writes a folder named after the sound, in small letters and with
+underscores for spaces. "Low Tom" becomes `low_tom`, with `low_tom_1.wav`,
+`low_tom_2.wav` and so on in it. In VELOCITY, 1 is the hardest hit. The files are
+24-bit, at Rack's sample rate, and each is raised or lowered to a peak of -1 dB.
 
 The folder goes into `Music/Magpie/One-Shots` in your home folder, or another that
-you choose in the menu. Capture asks before it replaces a sound with the same name.
-It then removes that sound's old takes, and leaves any other files in the folder.
+you choose in the menu. Capture asks before it replaces a sound with the same
+file name. It then removes that sound's old takes, and leaves any other files in
+the folder.
 
 The patch keeps the takes too, saved or not. It doesn't keep the previous ones.
