@@ -39,8 +39,9 @@ hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
 their strength, from 10 V for the hardest to 0 V for the softest.
 
 **RESET** sets all the rings you see to zero, in one undo step: the variation, or
-the velocity with the trigger's. The knobs and the other mode's amounts stay. The
-right-click menu can reset either one in any mode.
+the velocity with the trigger's. The knobs and the other mode's amounts stay.
+To reset either one in any mode, right-click its button, **VARIATION** or
+**VELOCITY**, or the panel.
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
 

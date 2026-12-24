@@ -68,6 +68,8 @@ struct DrumCvModule : TextModule {
 	void loadSound(const drumcv::SoundPreset& sound);
 	/** Sets all variation amounts to 0, or all velocity amounts with the trigger's. */
 	void resetAmounts(Mode mode);
+	/** Whether there is anything for resetAmounts() to do. */
+	bool hasAmounts(Mode mode);
 	/** Shows the names that the current settings were saved under. */
 	void setPresetNames(const std::string& module, const std::string& sound);
 

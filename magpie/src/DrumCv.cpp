@@ -231,13 +231,25 @@ void addColumnItems(ui::Menu* menu, M* module, int column) {
 	}));
 }
 
+std::string resetText(M::Mode mode) {
+	return mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes";
+}
+
+/** Gray when there is nothing to reset. */
+void addResetItem(ui::Menu* menu, M* module, M::Mode mode) {
+	int64_t id = module->id;
+	menu->addChild(createMenuItem(resetText(mode), "", [=]() { if (M* m = findModule(id)) m->resetAmounts(mode); }, !module->hasAmounts(mode)));
+}
+
 ////////////////////
 // Controls, which DrumCvScreen draws
 ////////////////////
 
-/** A click area that says what it does while the mouse is on it. */
+/** A click area that says what it does while the mouse is on it. It can also do
+something on a right-click. */
 struct HintArea : ClickArea {
 	std::function<std::string()> hint;
+	std::function<void()> rightClick;
 	ui::Tooltip* tooltip = nullptr;
 
 	~HintArea() { hide(); }
@@ -246,6 +258,14 @@ struct HintArea : ClickArea {
 		APP->scene->removeChild(tooltip);
 		delete tooltip;
 		tooltip = nullptr;
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (rightClick && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_RIGHT) {
+			rightClick();
+			e.consume(this);
+			return;
+		}
+		ClickArea::onButton(e);
 	}
 	void onEnter(const EnterEvent& e) override {
 		if (!settings::tooltips || tooltip) return;
@@ -356,9 +376,14 @@ struct DrumCvWidget : app::ModuleWidget {
 				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
 			auto* reset = addArea<HintArea>(RESET);
 			reset->click = [=]() { module->resetAmounts(module->getMode()); };
-			reset->hint = [=]() { return module->getMode() == M::VELOCITY ? "Reset all velocity" : "Reset all variation"; };
-			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
-			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
+			reset->hint = [=]() { return resetText(module->getMode()); };
+			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+				bool velocity = mode == M::VELOCITY;
+				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);
+				button->click = [=]() { module->setMode(mode); };
+				button->rightClick = [=]() { addResetItem(createMenu(), module, mode); };
+				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + "\nRight-click to reset"; };
+			}
 			// Under the rest of the column, for its menu.
 			for (int c = 0; c < COLUMNS; c++)
 				addClick(around(columnX(c + 1), (LABELS + READOUTS) / 2, COLUMN_WIDTH, READOUTS - LABELS + READOUT_HEIGHT),
@@ -438,9 +463,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		M* m = drumModule();
 		int64_t id = m->id;
 		menu->addChild(new ui::MenuSeparator);
-		for (M::Mode mode : {M::VARIATION, M::VELOCITY})
-			menu->addChild(createMenuItem(mode == M::VARIATION ? "Reset all variation" : "Reset all velocity", "",
-				[=]() { if (M* m = findModule(id)) m->resetAmounts(mode); }));
+		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) addResetItem(menu, m, mode);
 		menu->addChild(new ui::MenuSeparator);
 		menu->addChild(createSubmenuItem("Wait between CV and trigger", string::f("%d ms", m->getSettleMs()), [=](ui::Menu* menu) {
 			for (int ms : M::SETTLE_MS)
