@@ -96,6 +96,7 @@ private:
 	void updateQuantities(int column);
 	struct VariesChange;
 	drumcv::Hit hitNow(float hardness, const drumcv::Numbers& offsets);
+	std::array<drumcv::Range, drumcv::COLUMNS> getLimits();
 	/** Whether the VELOCITY jack sets the strength. */
 	bool followsInput();
 	void processHits(float dt);
@@ -114,5 +115,4 @@ private:
 	/** Of the last hit. */
 	drumcv::Numbers offsets = {};
 	float follow = 0.f;
-	bool started = false;
 };

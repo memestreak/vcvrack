@@ -180,6 +180,44 @@ static void testRetriggering() {
 	CHECK(samplesUntil(player, true) == -1 && player.held.volts[0] == 4);
 }
 
+static void testFollowing() {
+	std::array<Range, COLUMNS> limits;
+	limits[1] = Range(0, 0); // unused
+	Settings s;
+	s.volts.fill(3);
+	s.velocity.fill(-1);
+	s.variation.fill(0.5f);
+	Numbers offsets;
+	offsets.fill(0.5f);
+	auto knob = [&](Player& player, float volts) {
+		s.volts.fill(volts);
+		player.follow(s.volts, limits);
+		CHECK(player.held.volts[1] == 0);
+		return player.held.volts[0];
+	};
+
+	// Before any hit, the knobs alone.
+	Player player;
+	CHECK(knob(player, 3) == 3 && knob(player, 2) == 2);
+
+	// During the wait and the trigger the voltages are steady, then they catch up. The
+	// softest hit added -1 V, and its variation 0.25 V.
+	knob(player, 3);
+	player.hit(makeHit(s, limits, 0, {}), makeHit(s, limits, 0, offsets));
+	CHECK(knob(player, 4) == 2.25f);
+	CHECK(samplesUntil(player, true) > 0 && knob(player, 4) == 2.25f);
+	CHECK(samplesUntil(player, false) > 0 && knob(player, 4) == 3.25f);
+
+	// Beyond either end it stops, and comes back without losing what was added.
+	CHECK(knob(player, 0.5f) == 0 && knob(player, 3) == 2.25f);
+	s.velocity.fill(2.5f);
+	CHECK(knob(player, 3) == 2.25f); // a ring waits for the next hit
+	player.hit(makeHit(s, limits, 0, {}), makeHit(s, limits, 0, {}));
+	samplesUntil(player, true);
+	samplesUntil(player, false);
+	CHECK(knob(player, 3) == 5 && knob(player, 4) == 5 && knob(player, 1) == 3.5f);
+}
+
 int main() {
 	testRanges();
 	testVelocity();
@@ -187,5 +225,6 @@ int main() {
 	testEdge();
 	testOneHit();
 	testRetriggering();
+	testFollowing();
 	printf("drum cv core: %d checks passed\n", checks);
 }
