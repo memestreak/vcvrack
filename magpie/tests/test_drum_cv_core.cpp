@@ -64,8 +64,8 @@ static void testVelocity() {
 	CHECK(at(1).volts[0] == 3 && at(1).trigger == 8);
 	CHECK(at(0).volts[0] == 1.5f && at(0).volts[1] == 4.5f && at(0).trigger == 5);
 	CHECK(near(at(1 / 3.f).volts[0], 2) && near(at(1 / 3.f).trigger, 6));
-	CHECK(hardnessOf(0) == 1 && hardnessOf(7) == 0);
-	for (int i = 1; i < STRENGTHS; i++) CHECK(near(hardnessOf(i - 1) - hardnessOf(i), 1 / 7.f));
+	CHECK(hardnessOf(0) == 0 && hardnessOf(7) == 1);
+	for (int i = 1; i < STRENGTHS; i++) CHECK(near(hardnessOf(i) - hardnessOf(i - 1), 1 / 7.f));
 	CHECK(hardnessFromVelocity(10) == 1 && hardnessFromVelocity(0) == 0 && hardnessFromVelocity(5) == 0.5f);
 	CHECK(hardnessFromVelocity(12) == 1 && hardnessFromVelocity(-3) == 0);
 	// Held within the range, and the trigger within 0 to 10 V.

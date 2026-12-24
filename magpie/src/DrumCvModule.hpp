@@ -42,7 +42,7 @@ struct DrumCvModule : TextModule {
 	Mode getMode();
 	/** This is one undo step. */
 	void setMode(Mode mode);
-	/** Plays a hit with one of the strengths, from 0 for the hardest. Does nothing in
+	/** Plays a hit with one of the strengths, from 0 for the softest. Does nothing in
 	VARIATION. */
 	void playStrength(int strength) { strengthRequested = strength; }
 	/** Makes the variation repeatable. */

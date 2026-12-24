@@ -115,7 +115,7 @@ static void testPlaying() {
 	// VELOCITY: the hardest is the knob, the softest has all of the amount added,
 	// and the buttons and the VELOCITY jack agree, both with TRIG IN and the trigger button.
 	for (int strength = 0; strength < STRENGTHS; strength++) {
-		float softness = strength / 7.f, level = 8 - 3 * softness;
+		float softness = 1 - strength / 7.f, level = 8 - 3 * softness;
 		Numbers fromKey = play(m, level, [&]() {
 			m->playStrength(strength);
 			run(m, 0.5f / 48000);
@@ -131,7 +131,7 @@ static void testPlaying() {
 	// Without the VELOCITY jack, TRIG IN and the trigger button play the hardest hit. The
 	// button pressed last isn't remembered.
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(7); }), softest));
+	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(0); }), softest));
 	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
 	CHECK(nearAll(play(m, 8, [&]() { setJack(m, M::TRIG_INPUT, 10); }), knob));
 	CHECK(secondsToTrigger(m) == -1); // once for each rise
@@ -156,7 +156,7 @@ static void testPlaying() {
 	CHECK(m->getSettings() == before);
 	APP->history->undo();
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->playStrength(7); }), softest));
+	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 5, [&]() { m->playStrength(0); }), softest));
 	m->setMode(M::VARIATION);
 
 	// Turned knobs wait for the next hit.
@@ -175,7 +175,7 @@ static void testPlaying() {
 
 	// Bypassed: 0 V, and no hit is saved up.
 	APP->engine->bypassModule(m, true);
-	m->playStrength(0);
+	m->playStrength(7);
 	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
 	m->processBypass(args);
 	CHECK(cv(m, 0) == 0 && trigger(m) == 0);
@@ -200,7 +200,7 @@ static void testVariation() {
 	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 		float center = mode == M::VELOCITY ? 3 : 2, last = -1;
 		auto start = [&](M* each) {
-			if (mode == M::VELOCITY) each->playStrength(7);
+			if (mode == M::VELOCITY) each->playStrength(0);
 			else pressButton(each);
 		};
 		for (M* each : {m, twin}) each->setMode(mode);
