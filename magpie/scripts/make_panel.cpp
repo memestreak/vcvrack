@@ -247,9 +247,9 @@ int main(int argc, char** argv) {
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
 	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
 	rules(dr::SOUND_HEADING, 52, dr::WIDTH);
-	caption("HARD", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
+	caption("SOFT", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
 	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
-	caption("SOFT", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
+	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
 	caption("RINGS", dr::RESET.x + dr::RESET.w / 2, dr::PLAY_CAPTIONS);
 	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);

@@ -107,7 +107,7 @@ void CaptureModule::setLayers(int layers) {
 
 void CaptureModule::setMode(Mode mode) { setParam(MODE_PARAM, mode, "change what layers differ by"); }
 
-void CaptureModule::startRecording(const std::vector<int>& slots, bool replacesAll) {
+void CaptureModule::startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll) {
 	bool left = inputs[LEFT_INPUT].isConnected(), right = inputs[RIGHT_INPUT].isConnected();
 	if (isBypassed()) return;
 	if (!left && !right) {
@@ -115,8 +115,6 @@ void CaptureModule::startRecording(const std::vector<int>& slots, bool replacesA
 		return;
 	}
 	send(Playlist()); // stop playing
-	std::vector<float> velocities;
-	for (int slot : slots) velocities.push_back(getMode() == VELOCITY ? velocityOf(slot, getLayers(), softestVolts) : HARDEST_VOLTS);
 	recorder.prepare(velocities, left && right ? 2 : 1, APP->engine->getSampleRate(),
 		FULL_SCALE_VOLTS * std::pow(10.f, silenceDb / 20.f), longestSeconds);
 	recordingSlots = slots;
@@ -134,13 +132,17 @@ void CaptureModule::pressCapture() {
 		return;
 	}
 	std::vector<int> slots;
-	for (int i = 0; i < getLayers(); i++) slots.push_back(i);
-	startRecording(slots, true);
+	std::vector<float> velocities;
+	for (int i = 0; i < getLayers(); i++) {
+		slots.push_back(i);
+		velocities.push_back(getMode() == VELOCITY ? velocityOf(i, getLayers(), softestVolts) : HARDEST_VOLTS);
+	}
+	startRecording(slots, velocities, true);
 }
 
 void CaptureModule::retake(int slot) {
 	update();
-	if (!isRecording() && slot < getLayers()) startRecording({slot}, false);
+	if (!isRecording() && current.takes[slot]) startRecording({slot}, {current.takes[slot]->velocity}, false);
 }
 
 void CaptureModule::onSampleRateChange(const SampleRateChangeEvent& e) {
@@ -180,10 +182,10 @@ int CaptureModule::count(const TakeSet& set) {
 	return std::count_if(set.takes.begin(), set.takes.end(), [](const TakePtr& take) { return bool(take); });
 }
 
-std::vector<TakePtr> CaptureModule::usedTakes() {
+std::vector<TakePtr> CaptureModule::getTakes() {
 	std::vector<TakePtr> takes;
-	for (int i = 0; i < getLayers(); i++)
-		if (current.takes[i]) takes.push_back(current.takes[i]);
+	for (const TakePtr& take : current.takes)
+		if (take) takes.push_back(take);
 	return takes;
 }
 
@@ -214,7 +216,7 @@ bool CaptureModule::send(const Playlist& list) {
 }
 
 void CaptureModule::playTake(int slot) {
-	if (isRecording() || slot >= getLayers() || !current.takes[slot]) return;
+	if (isRecording() || !current.takes[slot]) return;
 	Playlist list;
 	list.add(current.takes[slot].get(), slot);
 	playingAll = false;
@@ -225,7 +227,7 @@ void CaptureModule::pressPlayAll() {
 	if (isRecording()) return;
 	Playlist list;
 	if (!isPlayingAll())
-		for (int i = 0; i < getLayers(); i++)
+		for (int i = 0; i < SLOTS; i++)
 			if (current.takes[i]) list.add(current.takes[i].get(), i);
 	if (send(list)) playingAll = list.count > 0;
 }
@@ -256,7 +258,7 @@ void CaptureModule::update() {
 SaveResult CaptureModule::save(bool replace) {
 	update();
 	if (isRecording()) return SaveResult::NO_TAKES;
-	std::vector<TakePtr> takes = usedTakes();
+	std::vector<TakePtr> takes = getTakes();
 	SaveResult result = saveSound(folder, getText(NAME_TEXT), takes, replace);
 	switch (result) {
 		case SaveResult::SAVED:
@@ -286,7 +288,7 @@ CaptureModule::StatusLine CaptureModule::getStatus() {
 		return {string::f("Recording %d of %d", recordingIndex + 1, (int) recordingSlots.size()), false};
 	}
 	if (!message.empty()) return {message, messageWarns};
-	int layers = getLayers(), takes = usedTakes().size();
+	int layers = getLayers(), takes = count(current);
 	if (takes == 0) return {string::f(layers == 1 ? "CAPTURE records %d take" : "CAPTURE records %d takes", layers), false};
 	return {string::f(takes == 1 ? "%d take" : "%d takes", takes) + (current.saved ? ", saved" : ", not saved yet"), false};
 }
@@ -314,6 +316,9 @@ json_t* CaptureModule::dataToJson() {
 	json_object_set_new(root, "silenceDb", json_integer(silenceDb));
 	json_object_set_new(root, "longestSeconds", json_integer(longestSeconds));
 	json_object_set_new(root, "softestVolts", json_real(softestVolts));
+	json_t* velocities = json_array();
+	for (const TakePtr& take : getTakes()) json_array_append_new(velocities, json_real(take->velocity));
+	json_object_set_new(root, "velocities", velocities);
 	json_object_set_new(root, "saved", json_boolean(current.saved));
 	return root;
 }
@@ -330,6 +335,9 @@ void CaptureModule::dataFromJson(json_t* root) {
 	float volts = json_number_value(json_object_get(root, "softestVolts"));
 	for (float choice : SOFTEST_VOLTS)
 		if (std::fabs(volts - choice) < 0.01f) softestVolts = choice;
+	savedVelocities.clear();
+	json_t* velocities = json_object_get(root, "velocities");
+	for (size_t i = 0; i < json_array_size(velocities); i++) savedVelocities.push_back(math::clamp((float) json_number_value(json_array_get(velocities, i)), 0.f, HARDEST_VOLTS));
 	// Of the takes that onAdd() is about to load. A preset has none.
 	if (!count(current)) current.saved = json_is_true(json_object_get(root, "saved"));
 }
@@ -353,9 +361,20 @@ void CaptureModule::onSave(const SaveEvent& e) {
 
 void CaptureModule::onAdd(const AddEvent& e) {
 	if (count(current)) return;
+	std::shared_ptr<Take> loaded[SLOTS];
+	int total = 0;
 	for (int i = 0; i < SLOTS; i++) {
-		if (!system::isFile(storagePath(i))) continue;
 		auto take = std::make_shared<Take>();
-		if (readWav(storagePath(i), *take)) current.takes[i] = take;
+		if (!system::isFile(storagePath(i)) || !readWav(storagePath(i), *take)) continue;
+		loaded[i] = take;
+		total++;
+	}
+	for (int i = 0, n = 0; i < SLOTS; i++) {
+		if (!loaded[i]) continue;
+		if (n < (int) savedVelocities.size()) loaded[i]->velocity = savedVelocities[n];
+		// Version 2.4.0 saved no velocities, and went from the hardest to the softest.
+		else if (getMode() == VELOCITY) loaded[i]->velocity = velocityOf(total - 1 - n, total, softestVolts);
+		current.takes[i] = loaded[i];
+		n++;
 	}
 }

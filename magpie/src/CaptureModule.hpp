@@ -46,7 +46,7 @@ struct CaptureModule : TextModule {
 
 	/** Records a new set, or cancels the recording that is going on. */
 	void pressCapture();
-	/** Records one take again, and leaves the others. */
+	/** Records one take again at its own velocity, and leaves the others. */
 	void retake(int slot);
 	bool isRecording() const { return job != IDLE; }
 	/** Whether the recording replaces all takes, and not only one. */
@@ -64,8 +64,8 @@ struct CaptureModule : TextModule {
 	bool hasPrevious() const { return count(previous) > 0; }
 
 	capture::TakePtr getTake(int slot) const { return current.takes[slot]; }
-	/** The takes of the chosen layers, which PLAY ALL and SAVE use. */
-	std::vector<capture::TakePtr> usedTakes();
+	/** All takes there are. The number of layers is only for the next recording. */
+	std::vector<capture::TakePtr> getTakes();
 	capture::SaveResult save(bool replace);
 
 	const std::string& getFolder() const { return folder; }
@@ -74,7 +74,7 @@ struct CaptureModule : TextModule {
 	void setSilenceDb(int db) { silenceDb = db; }
 	int getLongestSeconds() const { return longestSeconds; }
 	void setLongestSeconds(int seconds) { longestSeconds = seconds; }
-	/** What VEL sends for the last take in VELOCITY. */
+	/** What VEL sends for the first take in VELOCITY. */
 	float getSoftestVolts() const { return softestVolts; }
 	void setSoftestVolts(float volts) { softestVolts = volts; }
 
@@ -99,7 +99,7 @@ private:
 
 	static int count(const TakeSet& set);
 	void setParam(int param, float value, const std::string& name);
-	void startRecording(const std::vector<int>& slots, bool replacesAll);
+	void startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll);
 	void finishRecording();
 	void setTakes(const TakeSet& next);
 	/** Returns false if the audio thread isn't taking any. */
@@ -114,6 +114,8 @@ private:
 	std::string folder;
 	int silenceDb = -60, longestSeconds = 10;
 	float softestVolts = capture::SOFTEST_VOLTS;
+	/** From the patch, for the takes that onAdd() loads. */
+	std::vector<float> savedVelocities;
 	/** The current takes aren't in the patch's storage yet. */
 	bool storageDirty = false;
 

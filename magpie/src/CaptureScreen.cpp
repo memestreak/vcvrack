@@ -33,7 +33,7 @@ void drawWaveform(NVGcontext* vg, Rect slot, const Take& take, float loudest, NV
 } // namespace
 
 bool CaptureScreen::hasTakes() const {
-	return std::any_of(takes.begin(), takes.begin() + layers, [](const TakePtr& take) { return bool(take); });
+	return std::any_of(takes.begin(), takes.end(), [](const TakePtr& take) { return bool(take); });
 }
 
 void CaptureScreen::drawBody(NVGcontext* vg) const {
@@ -69,9 +69,9 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	nvgFontFaceId(vg, bold);
 	for (int i = 0; i < SLOTS; i++) {
 		Rect slot = layout::slot(i);
-		bool used = i < layers;
+		bool used = takes[i] || i < layers; // or about to be
 		text(vg, rack::string::f("%d", i + 1), slot.x + 5, slot.y + 8, layout::LABEL_TEXT, NVG_ALIGN_LEFT, faintUnless(used, INK));
-		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(used && !replacing, velocityMode ? LAVENDER : ORANGE));
+		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing, velocityMode ? LAVENDER : ORANGE));
 		if (i != active) continue;
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, slot.x + 0.75f, slot.y + 0.75f, slot.w - 1.5f, slot.h - 1.5f, 2.5f);

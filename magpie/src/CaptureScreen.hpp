@@ -9,6 +9,7 @@
 the module, so the drawing test can draw it too. */
 struct CaptureScreen {
 	bool showsNameHint = true;
+	/** For the next recording. */
 	int layers = capture::DEFAULT_LAYERS;
 	/** Whether takes differ by velocity. If not, by variation. */
 	bool velocityMode = false;

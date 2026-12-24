@@ -18,9 +18,9 @@ constexpr float HARDEST_VOLTS = 10.f;
 /** Next to Drum CV's softest hit, but not 0 V, which can mean no velocity at all. */
 constexpr float SOFTEST_VOLTS = 0.1f;
 
-/** Even steps down from 10 V for the first take to `softest` for the last. */
+/** Even steps up from `softest` for the first take to 10 V for the last. */
 inline float velocityOf(int take, int layers, float softest) {
-	return layers > 1 ? HARDEST_VOLTS + (softest - HARDEST_VOLTS) * take / (layers - 1) : HARDEST_VOLTS;
+	return layers > 1 ? softest + (HARDEST_VOLTS - softest) * take / (layers - 1) : HARDEST_VOLTS;
 }
 
 ////////////////////
@@ -168,6 +168,8 @@ struct Take {
 	int channels = 1;
 	float rate = 48000.f;
 	bool clipped = false, cut = false;
+	/** What VEL sent for it. */
+	float velocity = HARDEST_VOLTS;
 	/** The loudest voltage, and that of each part, for drawing. */
 	float peak = 0.f;
 	std::vector<float> bars;
@@ -195,6 +197,7 @@ inline Take makeTake(const Recording& r, int channels, float rate) {
 	take.rate = rate;
 	take.clipped = r.clipped;
 	take.cut = r.cut;
+	take.velocity = r.velocity;
 	take.samples.assign(r.samples.begin() + size_t(start) * channels, r.samples.begin() + size_t(end) * channels);
 	int frames = end - start, fade = std::min(int(FADE_SECONDS * rate), frames);
 	for (int i = 0; i < fade; i++) // the last frame is 0

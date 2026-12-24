@@ -63,12 +63,12 @@ struct Session {
 
 static void testVelocities() {
 	for (int layers = 2; layers <= SLOTS; layers++) {
-		CHECK(velocityOf(0, layers, SOFTEST_VOLTS) == 10 && near(velocityOf(layers - 1, layers, SOFTEST_VOLTS), 0.1f));
-		for (int i = 1; i < layers; i++) CHECK(near(velocityOf(i - 1, layers, 2) - velocityOf(i, layers, 2), 8.f / (layers - 1)));
+		CHECK(velocityOf(layers - 1, layers, SOFTEST_VOLTS) == 10 && near(velocityOf(0, layers, SOFTEST_VOLTS), 0.1f));
+		for (int i = 1; i < layers; i++) CHECK(near(velocityOf(i, layers, 2) - velocityOf(i - 1, layers, 2), 8.f / (layers - 1)));
 	}
 	CHECK(velocityOf(0, 1, SOFTEST_VOLTS) == 10);
 	// Eight layers are Drum CV's eight strengths, within its 1%.
-	for (int i = 0; i < 8; i++) CHECK(near(velocityOf(i, 8, SOFTEST_VOLTS) / 10, 1 - i / 7.f, 0.0101f));
+	for (int i = 0; i < 8; i++) CHECK(near(velocityOf(i, 8, SOFTEST_VOLTS) / 10, i / 7.f, 0.0101f));
 }
 
 static void testSequence() {
@@ -79,6 +79,7 @@ static void testSequence() {
 	CHECK(s.triggerFrames == 4 * 480); // 10 ms each
 	for (int i = 0; i < 4; i++) {
 		Take take = s.take(i);
+		CHECK(take.velocity == velocities[i]);
 		CHECK(take.channels == 2 && !take.clipped && !take.cut && near(take.peak, velocities[i] / 2, 0.02f));
 		// From 1 ms before the sound. The delay is gone.
 		int first = 0;

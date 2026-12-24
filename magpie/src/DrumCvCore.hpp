@@ -132,9 +132,9 @@ inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, 
 	return hit;
 }
 
-/** The buttons 1 to 8, from the hardest to the softest. */
+/** The buttons 1 to 8, from the softest to the hardest, as MIDI velocity goes up. */
 constexpr int STRENGTHS = 8;
-inline float hardnessOf(int strength) { return 1 - strength / float(STRENGTHS - 1); }
+inline float hardnessOf(int strength) { return strength / float(STRENGTHS - 1); }
 inline float hardnessFromVelocity(float volts) { return std::min(std::max(volts / 10.f, 0.f), 1.f); }
 
 /** Random numbers from -1 to 1, the same ones for the same seed. */

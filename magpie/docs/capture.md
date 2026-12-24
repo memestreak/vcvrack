@@ -16,9 +16,10 @@ sounds inside Rack.
 
 ## Recording
 
-- **LAYERS** is how many takes to record.
+- **LAYERS** is how many takes to record next. Changing it leaves the takes you
+  have.
 - **LAYERS DIFFER BY** says how. In **VARIATION** every hit is at 10 V. In
-  **VELOCITY** they go down in even steps from 10 V for take 1 to 0.1 V for the
+  **VELOCITY** they go up in even steps from 0.1 V for take 1 to 10 V for the
   last. Eight layers then match Drum CV's eight strength buttons. If the softest
   takes can't be heard, raise the softest voltage in the right-click menu.
 - **CAPTURE** listens to the noise for a moment, then plays and records each hit
@@ -39,14 +40,14 @@ length.
 ## Takes
 
 - Click a take to hear it. **PLAY ALL** plays them in order.
-- Right-click a take to record only that one again.
-- Takes past the number of layers are dim. They aren't played or saved.
+- Right-click a take to record only that one again, at the velocity it had.
+- All the takes are played and saved, whatever LAYERS says by then.
 
 ## Saving
 
 **SAVE** writes a folder named after the sound, in small letters and with
 underscores for spaces. "Low Tom" becomes `low_tom`, with `low_tom_1.wav`,
-`low_tom_2.wav` and so on in it. In VELOCITY, 1 is the hardest hit. The files are
+`low_tom_2.wav` and so on in it. In VELOCITY, 1 is the softest hit. The files are
 24-bit, at Rack's sample rate, and each is raised or lowered to a peak of -1 dB.
 
 The folder goes into `Music/Magpie/One-Shots` in your home folder, or another that

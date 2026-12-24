@@ -104,7 +104,7 @@ static void testRecording() {
 	std::vector<TakePtr> first = takesOf(m);
 	for (int i = 0; i < SLOTS; i++) CHECK(bool(first[i]) == (i < 4));
 	CHECK(first[0]->channels == 2 && near(first[0]->peak, 5) && near(first[0]->frames() / RATE, 0.111f, 0.001f));
-	CHECK(!m->hasPrevious() && m->usedTakes().size() == 4);
+	CHECK(!m->hasPrevious() && m->getTakes().size() == 4);
 
 	// VELOCITY steps down to the softest voltage.
 	m->setMode(M::VELOCITY);
@@ -113,8 +113,8 @@ static void testRecording() {
 	drum.velocities.clear();
 	connect(m, true, false);
 	drum.capture();
-	CHECK((drum.velocities == std::vector<float>{10, 6, 2}) && m->getTake(0)->channels == 1 && near(m->getTake(1)->peak, 3) && !m->getTake(3));
-	CHECK(m->outputs[M::VELOCITY_OUTPUT].getVoltage() == 2);
+	CHECK((drum.velocities == std::vector<float>{2, 6, 10}) && m->getTake(0)->channels == 1 && near(m->getTake(1)->peak, 3) && !m->getTake(3));
+	CHECK(m->outputs[M::VELOCITY_OUTPUT].getVoltage() == 10);
 
 	// The ones before come back, and then the new ones again.
 	std::vector<TakePtr> second = takesOf(m);
@@ -133,7 +133,10 @@ static void testRecording() {
 	CHECK(takesOf(m) == first);
 	m->bringBack();
 
-	// One take again, at its own velocity. Only R is recorded as mono.
+	// One take again, at its own velocity whatever is set for the next recording. Only
+	// R is recorded as mono.
+	m->setLayers(8);
+	m->setMode(M::VARIATION);
 	connect(m, false, true);
 	drum.velocities.clear();
 	m->retake(1);
@@ -145,8 +148,10 @@ static void testRecording() {
 	CHECK(m->getTake(1)->channels == 1 && near(m->getTake(1)->peak, 1.5f));
 	m->bringBack();
 	CHECK(takesOf(m) == second);
-	m->retake(3); // past the layers
+	m->retake(3); // never recorded
 	CHECK(!m->isRecording());
+	m->setLayers(3);
+	m->setMode(M::VELOCITY);
 
 	// No sound, and too much of it.
 	drum.gain = 0;
@@ -155,9 +160,10 @@ static void testRecording() {
 	drum.gain = 3;
 	connect(m, true, false);
 	drum.capture();
-	CHECK(m->getStatus().warns && m->getStatus().text == "Too loud, clipped: take 1 2");
+	CHECK(m->getStatus().warns && m->getStatus().text == "Too loud, clipped: take 2 3");
 	m->setLayers(2);
-	CHECK(m->getStatus().text == "2 takes, not saved yet" && m->usedTakes().size() == 2);
+	// That is only for the next recording. All takes stay.
+	CHECK(m->getStatus().text == "3 takes, not saved yet" && m->getTakes().size() == 3);
 	APP->history->undo();
 	CHECK(m->getLayers() == 3);
 	m->setLayers(99);
@@ -181,7 +187,7 @@ static void testRecording() {
 
 	std::vector<TakePtr> last = takesOf(m);
 	m->onReset(engine::Module::ResetEvent());
-	CHECK(m->usedTakes().empty() && m->getSoftestVolts() == 0.1f);
+	CHECK(m->getTakes().empty() && m->getSoftestVolts() == 0.1f);
 	m->bringBack();
 	CHECK(takesOf(m) == last);
 }
@@ -225,6 +231,7 @@ static void testPlaying() {
 	for (int i = 0; i < 4800; i++) process(0, 0);
 	CHECK(m->activeSlot() == -1);
 
+	m->setLayers(2);
 	m->pressPlayAll();
 	std::vector<int> order;
 	for (int i = 0; i < 3 * RATE; i++) {
@@ -345,7 +352,8 @@ static void testSaving(const std::string& folder) {
 	}
 	CHECK(m->save(false) == SaveResult::EXISTS && m->getStatus().warns && m->save(true) == SaveResult::SAVED);
 	m->setLayers(2);
-	CHECK(m->getStatus().text == "2 takes, saved");
+	CHECK(m->getStatus().text == "3 takes, saved");
+	CHECK(m->save(true) == SaveResult::SAVED && system::getEntries(folder + "/sounds/tom_low").size() == 3);
 	m->setLayers(3);
 	m->retake(0);
 	drum.finish();
@@ -365,7 +373,15 @@ static void testSaving(const std::string& folder) {
 	copy->onAdd(engine::Module::AddEvent());
 	CHECK(copy->getText(M::NAME_TEXT) == "Tom: low" && copy->getFolder() == m->getFolder() && copy->getLayers() == 3 && copy->getMode() == M::VELOCITY);
 	CHECK(copy->getSilenceDb() == -50 && copy->getLongestSeconds() == 20 && copy->getSoftestVolts() == 0.5f && copy->getStatus().text == "3 takes, not saved yet");
-	for (int i = 0; i < 3; i++) CHECK(copy->getTake(i)->samples == m->getTake(i)->samples && copy->getTake(i)->rate == m->getTake(i)->rate);
+	for (int i = 0; i < 3; i++) CHECK(copy->getTake(i)->samples == m->getTake(i)->samples && copy->getTake(i)->rate == m->getTake(i)->rate && near(copy->getTake(i)->velocity, 0.1f + 4.95f * i));
+	// 2.4.0 saved no velocities, and had the hardest hit first.
+	json_object_del(json_object_get(json, "data"), "velocities");
+	auto* old = new M;
+	old->id = 4;
+	old->model = modelCapture;
+	old->fromJson(json);
+	old->onAdd(engine::Module::AddEvent());
+	CHECK(old->getTake(0)->velocity == 10 && near(old->getTake(1)->velocity, 5.25f) && near(old->getTake(2)->velocity, 0.5f));
 	// Written only when something changed, and takes that are gone go there too.
 	std::string file = system::join(APP->patch->autosavePath, "modules/3/take-1.wav");
 	CHECK(system::remove(file));
@@ -411,7 +427,7 @@ static void testPanel() {
 	click(50, 252);
 	CHECK(m->isRecording());
 	drum.finish();
-	CHECK(m->usedTakes().size() == 3);
+	CHECK(m->getTakes().size() == 3);
 	click(91, 137);
 	drum.step();
 	CHECK(m->activeSlot() == 1);

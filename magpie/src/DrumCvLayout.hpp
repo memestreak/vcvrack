@@ -21,7 +21,7 @@ constexpr float DISPLAY_CAPTIONS = 27;
 constexpr Rect MODULE{8, 34, 282, 24}, SOUND{298, 34, 144, 24};
 
 constexpr float PLAY_HEADING = 76;
-/** The strengths, from the hardest. */
+/** The strengths, from the softest. */
 constexpr Point strengthButton(int strength) { return {20 + 25.f * strength, 102}; }
 constexpr float STRENGTH_RADIUS = 8;
 /** In the middle between the buttons and the keys. */

@@ -43,10 +43,10 @@ void chooseFolder(int64_t id) {
 
 void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	int64_t id = module->id;
-	bool used = slot < module->getLayers(), free = !module->isRecording();
+	bool usable = module->getTake(slot) && !module->isRecording();
 	menu->addChild(createMenuLabel(string::f("Take %d", slot + 1)));
-	menu->addChild(createMenuItem("Play", "", [=]() { if (M* m = findModule(id)) m->playTake(slot); }, !(used && free && module->getTake(slot))));
-	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !(used && free)));
+	menu->addChild(createMenuItem("Play", "", [=]() { if (M* m = findModule(id)) m->playTake(slot); }, !usable));
+	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
 struct CaptureWidget : app::ModuleWidget {
