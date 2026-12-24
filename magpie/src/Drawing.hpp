@@ -1,0 +1,43 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+#pragma once
+// What the screens of Drum CV and Capture draw with.
+#include <nanovg.h>
+#include <string>
+#include "Layout.hpp"
+
+namespace drawing {
+
+// NanoVG sizes a font by its full height, which in Manrope is 1.366 em.
+constexpr float EM = 1.366f;
+
+const NVGcolor INK = nvgRGB(0xe8, 0xe8, 0xe7), QUIET = nvgRGB(0xbb, 0xb8, 0xb6), ORANGE = nvgRGB(0xf0, 0x8a, 0x3c), LAVENDER = nvgRGB(0xb6, 0x9c, 0xf0), AMBER = nvgRGB(0xff, 0xc5, 0x31);
+const NVGcolor PANEL = nvgRGB(0x23, 0x20, 0x1e), PLATE = nvgRGB(0x40, 0x3c, 0x38), DARK = nvgRGB(0x09, 0x08, 0x07);
+
+inline standard::Point center(standard::Rect r) { return {r.x + r.w / 2, r.y + r.h / 2}; }
+
+/** One line, `size` em tall, in the font already chosen on `vg`. */
+inline void text(NVGcontext* vg, const std::string& s, float x, float y, float size, int align, NVGcolor color) {
+	nvgFontSize(vg, size * EM);
+	nvgTextLetterSpacing(vg, 0);
+	nvgTextAlign(vg, align | NVG_ALIGN_MIDDLE);
+	nvgFillColor(vg, color);
+	nvgText(vg, x, y, s.c_str(), NULL);
+}
+
+inline void box(NVGcontext* vg, standard::Rect r, NVGcolor color, float radius = 3) {
+	nvgBeginPath(vg);
+	nvgRoundedRect(vg, r.x, r.y, r.w, r.h, radius);
+	nvgFillColor(vg, color);
+	nvgFill(vg);
+}
+
+inline void dot(NVGcontext* vg, float x, float y, float radius, NVGcolor color) {
+	nvgBeginPath(vg);
+	nvgCircle(vg, x, y, radius);
+	nvgFillColor(vg, color);
+	nvgFill(vg);
+}
+
+} // namespace drawing

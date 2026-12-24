@@ -25,6 +25,7 @@ struct CaptureModule : TextModule {
 	enum Mode { VARIATION, VELOCITY };
 	static constexpr int SILENCE_DB[5] = {-80, -70, -60, -50, -40};
 	static constexpr int LONGEST_SECONDS[5] = {2, 5, 10, 20, 30};
+	static constexpr float SOFTEST_VOLTS[6] = {0.1f, 0.5f, 1.f, 2.f, 3.f, 5.f};
 
 	CaptureModule();
 	~CaptureModule();
@@ -48,6 +49,8 @@ struct CaptureModule : TextModule {
 	/** Records one take again, and leaves the others. */
 	void retake(int slot);
 	bool isRecording() const { return job != IDLE; }
+	/** Whether the recording replaces all takes, and not only one. */
+	bool isReplacingAll() const { return isRecording() && replacesAll; }
 	/** The slot being recorded or played, or -1. */
 	int activeSlot() const;
 
@@ -71,6 +74,9 @@ struct CaptureModule : TextModule {
 	void setSilenceDb(int db) { silenceDb = db; }
 	int getLongestSeconds() const { return longestSeconds; }
 	void setLongestSeconds(int seconds) { longestSeconds = seconds; }
+	/** What VEL sends for the last take in VELOCITY. */
+	float getSoftestVolts() const { return softestVolts; }
+	void setSoftestVolts(float volts) { softestVolts = volts; }
 
 	/** Takes in a finished recording, and frees what nothing uses any more. */
 	void update();
@@ -93,7 +99,7 @@ private:
 
 	static int count(const TakeSet& set);
 	void setParam(int param, float value, const std::string& name);
-	void startRecording(const std::vector<int>& slots);
+	void startRecording(const std::vector<int>& slots, bool replacesAll);
 	void finishRecording();
 	void setTakes(const TakeSet& next);
 	/** Returns false if the audio thread isn't taking any. */
@@ -107,11 +113,15 @@ private:
 	bool messageWarns = false;
 	std::string folder;
 	int silenceDb = -60, longestSeconds = 10;
+	float softestVolts = capture::SOFTEST_VOLTS;
 	/** The current takes aren't in the patch's storage yet. */
 	bool storageDirty = false;
 
 	capture::Recorder recorder;
 	std::vector<int> recordingSlots;
+	bool replacesAll = false;
+	/** VEL keeps the last hit's. */
+	float velocityOut = capture::HARDEST_VOLTS;
 	std::atomic<Job> job{IDLE};
 	std::atomic<bool> cancelRequested{false};
 	std::atomic<int> recordingIndex{0};

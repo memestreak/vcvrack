@@ -15,9 +15,13 @@ constexpr int SLOTS = 8, DEFAULT_LAYERS = 4;
 /** Digital full scale on an audio interface, as Rack has it. */
 constexpr float FULL_SCALE_VOLTS = 10.f;
 constexpr float HARDEST_VOLTS = 10.f;
+/** Next to Drum CV's softest hit, but not 0 V, which can mean no velocity at all. */
+constexpr float SOFTEST_VOLTS = 0.1f;
 
-/** Even steps down from 10 V. The last take is above 0 V, so that every take sounds. */
-inline float velocityOf(int take, int layers) { return HARDEST_VOLTS * (layers - take) / layers; }
+/** Even steps down from 10 V for the first take to `softest` for the last. */
+inline float velocityOf(int take, int layers, float softest) {
+	return layers > 1 ? HARDEST_VOLTS + (softest - HARDEST_VOLTS) * take / (layers - 1) : HARDEST_VOLTS;
+}
 
 ////////////////////
 // Recording

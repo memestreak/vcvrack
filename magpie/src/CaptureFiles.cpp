@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "CaptureFiles.hpp"
+#include <cstring>
 #include <rack.hpp>
 
 using namespace rack;

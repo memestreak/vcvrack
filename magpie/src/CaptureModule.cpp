@@ -9,6 +9,7 @@ using namespace capture;
 
 constexpr int CaptureModule::SILENCE_DB[5];
 constexpr int CaptureModule::LONGEST_SECONDS[5];
+constexpr float CaptureModule::SOFTEST_VOLTS[6];
 
 CaptureModule::CaptureModule() : TextModule(TEXTS_LEN), folder(defaultFolder()) {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
@@ -42,13 +43,14 @@ void CaptureModule::process(const ProcessArgs& args) {
 		else {
 			Recorder::Status status = recorder.process(in);
 			trigger = recorder.trigger;
-			outputs[VELOCITY_OUTPUT].setVoltage(recorder.velocity);
+			velocityOut = recorder.velocity;
 			recordingIndex = recorder.current;
 			// After this, the recorder is the main thread's.
 			if (status != Recorder::RUNNING) job = status == Recorder::DONE ? DONE : NO_SOUND;
 		}
 	}
 	outputs[TRIG_OUTPUT].setVoltage(trigger);
+	outputs[VELOCITY_OUTPUT].setVoltage(velocityOut);
 
 	while (!playlists.empty()) {
 		player.play(playlists.shift());
@@ -94,6 +96,7 @@ void CaptureModule::setParam(int param, float value, const std::string& name) {
 	action->paramId = param;
 	action->oldValue = old;
 	action->newValue = value;
+	say("");
 	APP->engine->setParamValue(this, param, value);
 	APP->history->push(action);
 }
@@ -104,7 +107,7 @@ void CaptureModule::setLayers(int layers) {
 
 void CaptureModule::setMode(Mode mode) { setParam(MODE_PARAM, mode, "change what layers differ by"); }
 
-void CaptureModule::startRecording(const std::vector<int>& slots) {
+void CaptureModule::startRecording(const std::vector<int>& slots, bool replacesAll) {
 	bool left = inputs[LEFT_INPUT].isConnected(), right = inputs[RIGHT_INPUT].isConnected();
 	if (isBypassed()) return;
 	if (!left && !right) {
@@ -113,10 +116,11 @@ void CaptureModule::startRecording(const std::vector<int>& slots) {
 	}
 	send(Playlist()); // stop playing
 	std::vector<float> velocities;
-	for (int slot : slots) velocities.push_back(getMode() == VELOCITY ? velocityOf(slot, getLayers()) : HARDEST_VOLTS);
+	for (int slot : slots) velocities.push_back(getMode() == VELOCITY ? velocityOf(slot, getLayers(), softestVolts) : HARDEST_VOLTS);
 	recorder.prepare(velocities, left && right ? 2 : 1, APP->engine->getSampleRate(),
 		FULL_SCALE_VOLTS * std::pow(10.f, silenceDb / 20.f), longestSeconds);
 	recordingSlots = slots;
+	this->replacesAll = replacesAll;
 	recordingIndex = 0;
 	cancelRequested = false;
 	say("");
@@ -131,12 +135,12 @@ void CaptureModule::pressCapture() {
 	}
 	std::vector<int> slots;
 	for (int i = 0; i < getLayers(); i++) slots.push_back(i);
-	startRecording(slots);
+	startRecording(slots, true);
 }
 
 void CaptureModule::retake(int slot) {
 	update();
-	if (!isRecording() && slot < getLayers()) startRecording({slot});
+	if (!isRecording() && slot < getLayers()) startRecording({slot}, false);
 }
 
 void CaptureModule::onSampleRateChange(const SampleRateChangeEvent& e) {
@@ -150,8 +154,7 @@ void CaptureModule::finishRecording() {
 		? string::f("No sound from hit %d. Nothing was changed", recorder.current + 1) : "No sound came in. Nothing was changed", true);
 	else {
 		TakeSet next;
-		bool all = recordingSlots.size() > 1 || getLayers() == 1;
-		if (!all) next = current;
+		if (!replacesAll) next = current;
 		std::string clipped, cut;
 		for (size_t i = 0; i < recordingSlots.size(); i++) {
 			auto take = std::make_shared<Take>(makeTake(recorder.recordings[i], recorder.channels, recorder.sampleRate()));
@@ -252,8 +255,9 @@ void CaptureModule::update() {
 
 SaveResult CaptureModule::save(bool replace) {
 	update();
+	if (isRecording()) return SaveResult::NO_TAKES;
 	std::vector<TakePtr> takes = usedTakes();
-	SaveResult result = isRecording() ? SaveResult::NO_TAKES : saveSound(folder, getText(NAME_TEXT), takes, replace);
+	SaveResult result = saveSound(folder, getText(NAME_TEXT), takes, replace);
 	switch (result) {
 		case SaveResult::SAVED:
 			current.saved = true;
@@ -277,15 +281,14 @@ void CaptureModule::say(const std::string& text, bool warns) {
 }
 
 CaptureModule::StatusLine CaptureModule::getStatus() {
-	int layers = getLayers(), takes = usedTakes().size();
 	if (job == RUNNING) {
-		if (recordingSlots.size() == 1 && layers > 1) return {string::f("Recording take %d again", recordingSlots[0] + 1), false};
+		if (!replacesAll) return {string::f("Recording take %d again", recordingSlots[0] + 1), false};
 		return {string::f("Recording %d of %d", recordingIndex + 1, (int) recordingSlots.size()), false};
 	}
 	if (!message.empty()) return {message, messageWarns};
-	std::string what = string::f(takes == 1 ? "%d take" : "%d takes", takes);
+	int layers = getLayers(), takes = usedTakes().size();
 	if (takes == 0) return {string::f(layers == 1 ? "CAPTURE records %d take" : "CAPTURE records %d takes", layers), false};
-	return {what + (current.saved ? ", saved" : ", not saved yet"), false};
+	return {string::f(takes == 1 ? "%d take" : "%d takes", takes) + (current.saved ? ", saved" : ", not saved yet"), false};
 }
 
 ////////////////////
@@ -300,6 +303,7 @@ void CaptureModule::onReset(const ResetEvent& e) {
 	folder = defaultFolder();
 	silenceDb = -60;
 	longestSeconds = 10;
+	softestVolts = capture::SOFTEST_VOLTS;
 	say("");
 }
 
@@ -309,6 +313,7 @@ json_t* CaptureModule::dataToJson() {
 	if (folder != defaultFolder()) json_object_set_new(root, "folder", json_string(folder.c_str()));
 	json_object_set_new(root, "silenceDb", json_integer(silenceDb));
 	json_object_set_new(root, "longestSeconds", json_integer(longestSeconds));
+	json_object_set_new(root, "softestVolts", json_real(softestVolts));
 	json_object_set_new(root, "saved", json_boolean(current.saved));
 	return root;
 }
@@ -322,7 +327,11 @@ void CaptureModule::dataFromJson(json_t* root) {
 		if (db == choice) silenceDb = db;
 	for (int choice : LONGEST_SECONDS)
 		if (seconds == choice) longestSeconds = seconds;
-	current.saved = json_is_true(json_object_get(root, "saved"));
+	float volts = json_number_value(json_object_get(root, "softestVolts"));
+	for (float choice : SOFTEST_VOLTS)
+		if (std::fabs(volts - choice) < 0.01f) softestVolts = choice;
+	// Of the takes that onAdd() is about to load. A preset has none.
+	if (!count(current)) current.saved = json_is_true(json_object_get(root, "saved"));
 }
 
 std::string CaptureModule::storagePath(int slot) {

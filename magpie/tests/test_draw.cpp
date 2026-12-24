@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Draws the panel with Rack's own SVG and text code in an unseen window, and
-// saves PNGs. Usage: test_draw <pads and CV 8.png> <Drum CV.png>
+// saves PNGs. Usage: test_draw <pads and CV 8.png> <Drum CV.png> <Capture.png>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <nanovg.h>
@@ -12,6 +12,8 @@
 #define STB_IMAGE_WRITE_STATIC
 #pragma clang diagnostic ignored "-Wunused-function"
 #include <stb_image_write.h>
+#include "CaptureLayout.hpp"
+#include "CaptureScreen.hpp"
 #include "Cv8Layout.hpp"
 #include "DrumCvLayout.hpp"
 #include "DrumCvPresets.hpp"
@@ -154,8 +156,80 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			mode ? "build/drum-cv-velocity.png" : "build/drum-cv-variation.png");
 }
 
+/** Capture with takes to save, while recording by velocity, while playing, and as
+it opens. The first is also saved alone, for the guide. */
+static void drawCapture(NVGcontext* vg, int medium, const char* path) {
+	namespace cl = capturelayout;
+	const int SCALE = 3, GAP = 20, SIDES = 4, W = (SIDES * cl::WIDTH + (SIDES - 1) * GAP) * SCALE, H = HEIGHT * SCALE;
+	int bold = nvgFindFont(vg, "bold");
+	CHECK(bold >= 0);
+	window::Svg panel, trigger, velocity, audio;
+	panel.loadFile("res/Capture.svg");
+	trigger.loadFile("res/JackTrigger.svg");
+	velocity.loadFile("res/JackVelocity.svg");
+	audio.loadFile("res/JackAudio.svg");
+	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
+	const std::pair<float, window::Svg*> jacks[] = {{cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}, {cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}};
+	for (int i = 1; i < 6; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
+
+	auto drum = [](float volts, float decay) {
+		auto take = std::make_shared<capture::Take>();
+		for (int i = 0; i < 12000; i++) take->samples.push_back(volts * std::exp(-i / decay) * std::sin(i * 0.05f + 20 * std::exp(-i / 800.f)));
+		take->measure();
+		return take;
+	};
+	beginPicture(vg, W, H, SCALE);
+	for (int side = 0; side < SIDES; side++) {
+		CaptureScreen screen;
+		screen.layers = side == 1 ? 8 : 4;
+		screen.velocityMode = side == 1;
+		if (side < 3)
+			for (int i = 0; i < screen.layers; i++) screen.takes[i] = drum(side == 1 ? capture::velocityOf(i, 8, 0.1f) : 8 - i % 3, 3000 + 400 * (i * 7 % 4));
+		screen.recording = screen.replacing = side == 1;
+		screen.playingAll = side == 2;
+		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;
+		const char* status[] = {"4 takes, not saved yet", "Recording 3 of 8", "Too loud, clipped: take 1 3", "CAPTURE records 4 takes"};
+		screen.status = status[side];
+		screen.warns = side == 2;
+		screen.showsNameHint = side == 3;
+
+		nvgSave(vg);
+		nvgTranslate(vg, side * (cl::WIDTH + GAP), 0);
+		window::svgDraw(vg, panel.handle);
+		screen.drawBody(vg);
+		for (auto& jack : jacks) {
+			nvgSave(vg);
+			nvgTranslate(vg, jack.first - JACK_SIZE / 2, cl::JACKS - JACK_SIZE / 2);
+			window::svgDraw(vg, jack.second->handle);
+			nvgRestore(vg);
+		}
+		screen.drawLit(vg, medium, bold);
+		TextBox name;
+		name.box.size = math::Vec(cl::NAME.w, cl::NAME.h);
+		name.padX = 6;
+		name.fontSize = cl::DISPLAY_TEXT;
+		name.smallestSize = cl::LABEL_TEXT;
+		if (side < 3) name.text = "Ultra-Perc Snare";
+		nvgTranslate(vg, cl::NAME.x, cl::NAME.y);
+		name.drawText(vg, medium, false);
+		nvgRestore(vg);
+	}
+	// Every status line fits, except where a long name is in it.
+	nvgFontFaceId(vg, medium);
+	nvgFontSize(vg, cl::STATUS_TEXT * TextLayout::NANOVG_SIZE);
+	for (const char* text : {"Patch the drum's sound to AUDIO IN first", "Canceled. The takes from before are still here", "No sound from hit 8. Nothing was changed",
+			"No sound came in. Nothing was changed", "Too loud, clipped: take 1 2 3 4 5 6 7 8", "Cut off at 30 s: take 1 2 3 4 5 6 7 8", "There is a sound with this name already",
+			"Couldn't save. Check the folder in the menu", "Couldn't keep the takes in the patch", "Records a drum's hits for a sampler"}) {
+		float width = nvgTextBounds(vg, 0, 0, text, NULL, NULL);
+		printf("  %-48s %.1f of %.0f px wide\n", text, width, cl::STATUS.w - 8);
+		CHECK(width <= cl::STATUS.w - 8);
+	}
+	savePicture(vg, W, H, path);
+	savePart(H, 0, 0, cl::WIDTH * SCALE, HEIGHT * SCALE, "build/capture-guide.png");
+}
+
 int main(int argc, char** argv) {
-	CHECK(argc == 3);
+	CHECK(argc == 4);
 	CHECK(glfwInit());
 	glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 	glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_FALSE);
@@ -339,7 +413,8 @@ int main(int argc, char** argv) {
 	savePicture(vg, W, H, argv[1]);
 
 	drawDrumCv(vg, font, argv[2]);
-	printf("draw: %d checks passed, wrote %s and %s\n", checks, argv[1], argv[2]);
+	drawCapture(vg, font, argv[3]);
+	printf("draw: %d checks passed, wrote %s, %s and %s\n", checks, argv[1], argv[2], argv[3]);
 	fflush(stdout);
 	_Exit(0);
 }
