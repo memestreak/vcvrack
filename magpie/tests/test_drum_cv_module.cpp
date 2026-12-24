@@ -101,7 +101,7 @@ static void testPlaying() {
 	run(m, 0.1f);
 	CHECK(near(cv(m, 0), 2) && near(cv(m, 9), 2.9f) && trigger(m) == 0 && m->lights[M::HIT_LIGHT].getBrightness() == 0);
 
-	// VARIATION: always the full strength, whatever VELOCITY IN says. The strength
+	// VARIATION: always the full strength, whatever the VELOCITY jack says. The strength
 	// buttons do nothing, not even later.
 	CHECK(nearAll(playJack(m, 8, 0), knob) && nearAll(playJack(m, 8, 5), knob));
 	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
@@ -113,7 +113,7 @@ static void testPlaying() {
 	CHECK(secondsToTrigger(m) == -1);
 
 	// VELOCITY: the hardest is the knob, the softest has all of the amount added,
-	// and the buttons and VELOCITY IN agree, both with TRIG IN and the trigger button.
+	// and the buttons and the VELOCITY jack agree, both with TRIG IN and the trigger button.
 	for (int strength = 0; strength < STRENGTHS; strength++) {
 		float softness = strength / 7.f, level = 8 - 3 * softness;
 		Numbers fromKey = play(m, level, [&]() {
@@ -128,7 +128,7 @@ static void testPlaying() {
 	}
 	run(m, 1);
 	CHECK(m->lights[M::STRENGTH_LIGHT + 7].getBrightness() < 0.01f);
-	// Without VELOCITY IN, TRIG IN and the trigger button play the hardest hit. The
+	// Without the VELOCITY jack, TRIG IN and the trigger button play the hardest hit. The
 	// button pressed last isn't remembered.
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
 	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(7); }), softest));

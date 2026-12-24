@@ -250,12 +250,12 @@ int main(int argc, char** argv) {
 	caption("HARD", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
 	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
 	caption("SOFT", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
-	label("VELOCITY IN", dr::VELOCITY_LABEL.x, dr::VELOCITY_LABEL.y);
+	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
 	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
 	label("TRIG", dr::columnX(0), dr::LABELS);
-	label("TRIG", dr::columnX(0), dr::TRIG_IN_LABEL);
+	label("TRIG IN", dr::columnX(0), dr::TRIG_IN_LABEL);
 	p += rect(dr::NOTE, 3, field) + semi.from("SET BY HAND", dr::NOTE_CAPTION, dr::NOTE.y + dr::NOTE.h / 2, dr::CAPTION_TEXT, soft);
-	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("OUT", dr::WIDTH / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
+	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::WIDTH / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
 		p += rect(dr::readout(i), 2, field);
 		label(i ? std::to_string(i).c_str() : "TRIG", dr::columnX(i), dr::OUT_LABELS);

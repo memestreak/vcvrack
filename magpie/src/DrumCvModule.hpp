@@ -85,7 +85,7 @@ private:
 	void setColumns(const drumcv::Columns& to);
 	void updateQuantities(int column);
 	drumcv::Hit hitNow(float hardness, const drumcv::Numbers& offsets);
-	/** Whether VELOCITY IN sets the strength. */
+	/** Whether the VELOCITY jack sets the strength. */
 	bool followsInput();
 	void processHits(float dt);
 
