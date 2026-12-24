@@ -256,7 +256,7 @@ struct AdatCv8Widget : app::ModuleWidget {
 
 		for (int i = 0; i < CHANNELS; i++) {
 			Point to = toJack(i), from = fromJack(i);
-			addInput(createInputCentered<TriggerJack>(at(to), module, AdatModule::TO_INPUT + i));
+			addInput(createInputCentered<SendingJack>(at(to), module, AdatModule::TO_INPUT + i));
 			addOutput(createOutputCentered<AudioJack>(at(from), module, AdatModule::FROM_OUTPUT + i));
 			addChild(createLightCentered<SignalLight>(Vec(to.x + adatlayout::TO_LIGHT, to.y - LABEL_UP), module, AdatModule::TO_LIGHT + 2 * i));
 			addChild(createLightCentered<SignalLight>(Vec(from.x + adatlayout::FROM_LIGHT, from.y - LABEL_UP), module, AdatModule::FROM_LIGHT + 2 * i));

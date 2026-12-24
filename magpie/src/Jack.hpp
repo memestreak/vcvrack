@@ -12,5 +12,6 @@ struct Jack : app::SvgPort {
 	}
 };
 struct TriggerJack : Jack { TriggerJack() : Jack("res/JackTrigger.svg") {} };
+struct SendingJack : Jack { SendingJack() : Jack("res/JackSending.svg") {} };
 struct VelocityJack : Jack { VelocityJack() : Jack("res/JackVelocity.svg") {} };
 struct AudioJack : Jack { AudioJack() : Jack("res/JackAudio.svg") {} };

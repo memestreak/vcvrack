@@ -157,6 +157,7 @@ int main(int argc, char** argv) {
 	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
 	Font wordmark(fonts + "/SpaceGrotesk-Medium.ttf"); // as in the Magpie logo
 	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#e4632d", *blue = "#7fb0e6", *lavender = "#b69cf0";
+	const char* sending = "#f08a3c"; // ADAT CV 8's way out: the palette orange looks red in thin letters
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
 	p += logo(ink);
@@ -185,7 +186,7 @@ int main(int argc, char** argv) {
 		label("R", AUDIO_IN[1].x, y);
 	}
 	write(res + "/PadStrip.svg", WIDTH, HEIGHT, p);
-	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Velocity", lavender), std::make_pair("Audio", blue)})
+	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Sending", sending), std::make_pair("Velocity", lavender), std::make_pair("Audio", blue)})
 		write(res + "/Jack" + jack.first + ".svg", JACK_SIZE, JACK_SIZE,
 			circle(11.9f, jack.second) + circle(10.5f, "#aab2ba") + circle(6.3f, "#0c0e10"));
 
@@ -204,8 +205,8 @@ int main(int argc, char** argv) {
 	p += rect(ad::AUDIO, 3, field) + rect(ad::RANGES, 3, field);
 	p += rect({8, ad::DEVICE.y - 0.25f, 164, 0.5f}, 0, line) + rect({8, ad::RATE.y - 0.25f, 164, 0.5f}, 0, line);
 	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW}, 0, line);
-	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, orange) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
-	wideHeading("TO ES-10", ad::TO_HEADING, orange);
+	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, sending) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
+	wideHeading("TO ES-10", ad::TO_HEADING, sending);
 	wideHeading("FROM ES-10", ad::FROM_HEADING, blue);
 	p += rect(ad::FROM_PLATE, 3, plate);
 	for (int i = 0; i < 8; i++) {
