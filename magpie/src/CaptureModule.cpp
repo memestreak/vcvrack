@@ -168,6 +168,7 @@ void CaptureModule::finishRecording() {
 			if (take->cut) cut += number;
 		}
 		next.saved = false;
+		next.savedIn = next.savedName = next.savedAs = "";
 		setTakes(next);
 		if (!clipped.empty()) say("Too loud, clipped: take" + clipped, true);
 		else if (!cut.empty()) say(string::f("Cut off at %d s: take", longestSeconds) + cut, true);
@@ -257,17 +258,26 @@ void CaptureModule::update() {
 	freeUnused();
 }
 
-SaveResult CaptureModule::save(bool replace) {
+bool CaptureModule::isAlreadySaved() {
+	return !current.savedAs.empty() && current.savedIn == folder && current.savedName == cleanName(getText(NAME_TEXT))
+		&& system::isDirectory(system::join(folder, current.savedAs));
+}
+
+SaveResult CaptureModule::save() {
 	update();
 	if (isRecording()) return SaveResult::NO_TAKES;
-	std::vector<TakePtr> takes = getTakes();
-	SaveResult result = saveSound(folder, getText(NAME_TEXT), takes, current.mode == VELOCITY, replace);
+	std::string savedAs = current.savedAs;
+	SaveResult result = isAlreadySaved() ? SaveResult::ALREADY_SAVED
+		: saveSound(folder, getText(NAME_TEXT), getTakes(), current.mode == VELOCITY, savedAs);
 	switch (result) {
 		case SaveResult::SAVED:
 			current.saved = true;
-			say(string::f(takes.size() == 1 ? "Saved %d take as " : "Saved %d takes as ", (int) takes.size()) + cleanName(getText(NAME_TEXT)));
+			current.savedIn = folder;
+			current.savedName = cleanName(getText(NAME_TEXT));
+			current.savedAs = savedAs;
+			say("Saved " + savedAs);
 			break;
-		case SaveResult::EXISTS: say("There is a sound with this name already", true); break;
+		case SaveResult::ALREADY_SAVED: say("Already saved as " + savedAs); break;
 		case SaveResult::NO_NAME: say("Type a name at the top first", true); break;
 		case SaveResult::NO_TAKES: say("There is nothing to save yet", true); break;
 		case SaveResult::FAILED: say("Couldn't save. Check the folder in the menu", true); break;
@@ -323,6 +333,9 @@ json_t* CaptureModule::dataToJson() {
 	json_object_set_new(root, "velocities", velocities);
 	json_object_set_new(root, "takesByVelocity", json_boolean(current.mode == VELOCITY));
 	json_object_set_new(root, "saved", json_boolean(current.saved));
+	json_object_set_new(root, "savedIn", json_string(current.savedIn.c_str()));
+	json_object_set_new(root, "savedName", json_string(current.savedName.c_str()));
+	json_object_set_new(root, "savedAs", json_string(current.savedAs.c_str()));
 	return root;
 }
 
@@ -344,6 +357,13 @@ void CaptureModule::dataFromJson(json_t* root) {
 	// Of the takes that onAdd() is about to load. A preset has none.
 	if (!count(current)) {
 		current.saved = json_is_true(json_object_get(root, "saved"));
+		auto getString = [&](const char* key) {
+			json_t* value = json_object_get(root, key);
+			return std::string(json_is_string(value) ? json_string_value(value) : "");
+		};
+		current.savedIn = getString("savedIn");
+		current.savedName = getString("savedName");
+		current.savedAs = getString("savedAs");
 		// Version 2.4.0 didn't save this. The panel's mode is the best guess.
 		json_t* byVelocity = json_object_get(root, "takesByVelocity");
 		current.mode = byVelocity ? (json_is_true(byVelocity) ? VELOCITY : VARIATION) : getMode();

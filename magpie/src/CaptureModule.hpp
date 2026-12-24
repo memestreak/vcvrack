@@ -66,7 +66,8 @@ struct CaptureModule : TextModule {
 	capture::TakePtr getTake(int slot) const { return current.takes[slot]; }
 	/** All takes there are. The number of layers is only for the next recording. */
 	std::vector<capture::TakePtr> getTakes();
-	capture::SaveResult save(bool replace);
+	/** Saves the takes as a new sound, unless they are saved with this name already. */
+	capture::SaveResult save();
 
 	const std::string& getFolder() const { return folder; }
 	void setFolder(const std::string& path) { folder = path; }
@@ -95,11 +96,16 @@ private:
 		/** What they differ by. The panel's mode is for the next recording. */
 		Mode mode = VARIATION;
 		bool saved = false;
+		/** Where they were saved last: the folder set in the menu then, the clean
+		name, and the sound's own folder. Empty in patches from before 2.4.8. */
+		std::string savedIn, savedName, savedAs;
 	};
 	/** Who may touch `recorder`: the audio thread while RUNNING, else the main one. */
 	enum Job { IDLE, RUNNING, DONE, NO_SOUND, CANCELED };
 
 	static int count(const TakeSet& set);
+	/** Whether saving would only make a copy of a sound that is still there. */
+	bool isAlreadySaved();
 	void setParam(int param, float value, const std::string& name);
 	void startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll);
 	void finishRecording();

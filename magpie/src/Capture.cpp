@@ -20,16 +20,6 @@ M* findModule(int64_t id) {
 	return dynamic_cast<M*>(APP->engine->getModule(id));
 }
 
-void pressSave(M* module) {
-	if (module->save(false) != SaveResult::EXISTS) return;
-	int64_t id = module->id;
-	ui::Menu* menu = createMenu();
-	menu->addChild(createMenuLabel("“" + cleanName(module->getText(M::NAME_TEXT)) + "” has been saved before"));
-	menu->addChild(createMenuItem("Replace it", "", [=]() {
-		if (M* m = findModule(id)) m->save(true);
-	}));
-}
-
 void chooseFolder(int64_t id) {
 	M* m = findModule(id);
 	if (!m) return;
@@ -82,7 +72,7 @@ struct CaptureWidget : app::ModuleWidget {
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
 			addClick(PLAY_ALL, [=]() { module->pressPlayAll(); });
-			addClick(SAVE, [=]() { pressSave(module); });
+			addClick(SAVE, [=]() { module->save(); });
 		}
 
 		name = addArea<TextBox>(NAME);

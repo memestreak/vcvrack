@@ -211,7 +211,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		screen.recording = screen.replacing = side == 1;
 		screen.playingAll = side == 2;
 		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;
-		const char* status[] = {"4 takes, not saved yet", "Recording 3 of 8", "Too loud, clipped: take 1 3", "CAPTURE records 4 takes"};
+		const char* status[] = {"Saved ultra-perc_snare-2", "Recording 3 of 8", "Too loud, clipped: take 1 3", "CAPTURE records 4 takes"};
 		screen.status = status[side];
 		screen.warns = side == 2;
 		screen.showsNameHint = side == 3;
@@ -241,11 +241,19 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	nvgFontFaceId(vg, medium);
 	nvgFontSize(vg, cl::STATUS_TEXT * TextLayout::NANOVG_SIZE);
 	for (const char* text : {"Patch the drum's sound to AUDIO IN first", "Canceled. The takes from before are still here", "No sound from hit 8. Nothing was changed",
-			"No sound came in. Nothing was changed", "Too loud, clipped: take 1 2 3 4 5 6 7 8", "Cut off at 30 s: take 1 2 3 4 5 6 7 8", "There is a sound with this name already",
+			"No sound came in. Nothing was changed", "Too loud, clipped: take 1 2 3 4 5 6 7 8", "Cut off at 30 s: take 1 2 3 4 5 6 7 8", "Already saved as bia-simple-snare-v-12",
 			"Couldn't save. Check the folder in the menu", "Couldn't keep the takes in the patch", "Records a drum's hits for a sampler"}) {
 		float width = nvgTextBounds(vg, 0, 0, text, NULL, NULL);
 		printf("  %-48s %.1f of %.0f px wide\n", text, width, cl::STATUS.w - 8);
-		CHECK(width <= cl::STATUS.w - 8);
+		CHECK(width <= cl::STATUS.w - 8 && CaptureScreen::fitStatus(vg, text) == text);
+	}
+	// A long name loses its middle, and keeps its number.
+	for (std::string letter : {"w", "i", "ö"}) {
+		std::string name;
+		for (int i = 0; i < 60; i++) name += letter;
+		std::string fitted = CaptureScreen::fitStatus(vg, "Already saved as " + name + "-v-12");
+		CHECK(nvgTextBounds(vg, 0, 0, fitted.c_str(), NULL, NULL) <= cl::STATUS.w - 8);
+		CHECK(fitted.substr(0, 8) == "Already " && fitted.substr(fitted.size() - 5) == "-v-12");
 	}
 	savePicture(vg, W, H, path);
 	savePart(H, 0, 0, cl::WIDTH * SCALE, HEIGHT * SCALE, "build/capture-guide.png");

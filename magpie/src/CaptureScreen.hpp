@@ -26,6 +26,9 @@ struct CaptureScreen {
 	void drawBody(NVGcontext* vg) const;
 	/** Texts and lit parts, which don't. */
 	void drawLit(NVGcontext* vg, int medium, int bold) const;
+	/** The status line, without its middle if a long name makes it too wide. The end
+	stays, since a saved sound's number is there. */
+	static std::string fitStatus(NVGcontext* vg, const std::string& status);
 
 private:
 	bool hasTakes() const;

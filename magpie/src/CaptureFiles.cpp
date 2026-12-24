@@ -3,6 +3,7 @@
 
 #include "CaptureFiles.hpp"
 #include <cstring>
+#include <set>
 #include <rack.hpp>
 
 using namespace rack;
@@ -126,64 +127,62 @@ std::string cleanName(const std::string& name) {
 	return clean;
 }
 
-/** What comes before a take's number. */
-static std::string takePrefix(const std::string& name, bool byVelocity) {
+/** What comes before a number, for each kind of takes. */
+static std::string numberPrefix(const std::string& name, bool byVelocity) {
 	return name + (byVelocity ? "-v-" : "-");
 }
 
-/** Whether a file is one that saveSound() writes for this clean name and kind. The
-names of version 2.4.0, with a space before the number, are not. */
-static bool isTakeOf(const std::string& path, const std::string& name, bool byVelocity) {
-	std::string file = string::lowercase(system::getFilename(path)), prefix = takePrefix(name, byVelocity);
-	if (file.compare(0, prefix.size(), prefix)) return false;
-	std::string rest = file.substr(prefix.size());
-	size_t digits = rest.find_first_not_of("0123456789");
-	return digits != std::string::npos && digits > 0 && rest.substr(digits) == ".wav";
+/** The number in a name that is only the prefix and digits, or 0. */
+static int numberAfter(const std::string& prefix, const std::string& name) {
+	const size_t MOST_DIGITS = 9; // more wouldn't fit in an int, and aren't ours
+	if (name.compare(0, prefix.size(), prefix)) return 0;
+	std::string digits = name.substr(prefix.size());
+	if (digits.empty() || digits.size() > MOST_DIGITS || digits.find_first_not_of("0123456789") != std::string::npos) return 0;
+	return std::atoi(digits.c_str());
 }
 
-SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, bool replace) {
+/** One more than the highest number of a folder with this prefix, or the next one
+that nothing else is in the way of. */
+static int nextNumber(const std::string& folder, const std::string& prefix) {
+	std::set<std::string> names;
+	int highest = 0;
+	for (const std::string& path : system::getEntries(folder)) {
+		std::string name = string::lowercase(system::getFilename(path));
+		names.insert(name);
+		if (system::isDirectory(path)) highest = std::max(highest, numberAfter(prefix, name));
+	}
+	int number = highest + 1;
+	while (names.count(prefix + std::to_string(number)) || system::exists(system::join(folder, prefix + std::to_string(number)))) number++;
+	return number;
+}
+
+SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
 	const float PEAK = std::pow(10.f, -1 / 20.f);
+	const int TRIES = 5;
 	std::string name = cleanName(rawName);
 	if (name.empty()) return SaveResult::NO_NAME;
 	if (takes.empty()) return SaveResult::NO_TAKES;
-	std::string target = system::join(folder, name), incoming = system::join(folder, "." + name + ".new"), outgoing = system::join(folder, "." + name + ".old");
-	// Left by a crash in the last lines below. It may be the only copy of a sound.
-	if (system::exists(outgoing)) {
-		if (system::exists(target)) system::removeRecursively(outgoing);
-		else if (!system::rename(outgoing, target)) return SaveResult::FAILED;
-	}
-	std::vector<std::string> others;
-	bool taken = false;
-	for (const std::string& path : system::getEntries(target)) {
-		if (isTakeOf(path, name, byVelocity)) taken = true;
-		else others.push_back(path);
-	}
-	if (taken && !replace) return SaveResult::EXISTS;
-	if (system::exists(target) && !system::isDirectory(target)) return SaveResult::FAILED;
-
-	system::removeRecursively(incoming);
-	auto giveUp = [&]() {
+	std::string prefix = numberPrefix(name, byVelocity), incoming = system::join(folder, "." + name + ".new");
+	for (int i = 0; i < TRIES; i++) {
+		int number = nextNumber(folder, prefix);
+		std::string set = prefix + std::to_string(number), target = system::join(folder, set);
+		std::string filePrefix = numberPrefix(name + "-" + std::to_string(number), byVelocity);
 		system::removeRecursively(incoming);
-		return SaveResult::FAILED;
-	};
-	if (!system::createDirectories(incoming)) return giveUp();
-	for (size_t i = 0; i < takes.size(); i++) {
-		const Take& take = *takes[i];
-		std::string path = system::join(incoming, takePrefix(name, byVelocity) + string::f("%d.wav", int(i) + 1));
-		if (!writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0)) return giveUp();
+		bool written = system::createDirectories(incoming);
+		for (size_t t = 0; written && t < takes.size(); t++) {
+			const Take& take = *takes[t];
+			std::string path = system::join(incoming, filePrefix + std::to_string(t + 1) + ".wav");
+			written = writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0);
+		}
+		// This fails if another program has put something there by now.
+		if (written && system::rename(incoming, target)) {
+			savedAs = set;
+			return SaveResult::SAVED;
+		}
+		system::removeRecursively(incoming);
+		if (!written || !system::exists(target)) break;
 	}
-	for (const std::string& path : others)
-		if (!system::copy(path, system::join(incoming, system::getFilename(path)))) return giveUp();
-
-	// Everything is written, so only the names are left to change.
-	bool existed = system::exists(target);
-	if (existed && !system::rename(target, outgoing)) return giveUp();
-	if (!system::rename(incoming, target)) {
-		if (existed) system::rename(outgoing, target);
-		return giveUp();
-	}
-	if (existed) system::removeRecursively(outgoing);
-	return SaveResult::SAVED;
+	return SaveResult::FAILED;
 }
 
 } // namespace capture

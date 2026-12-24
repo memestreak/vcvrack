@@ -36,6 +36,19 @@ bool CaptureScreen::hasTakes() const {
 	return std::any_of(takes.begin(), takes.end(), [](const TakePtr& take) { return bool(take); });
 }
 
+std::string CaptureScreen::fitStatus(NVGcontext* vg, const std::string& status) {
+	const float WIDTH = layout::STATUS.w - 8;
+	nvgFontSize(vg, layout::STATUS_TEXT * EM);
+	nvgTextLetterSpacing(vg, 0);
+	std::string fitted = status;
+	int length = rack::string::UTF8Length(status);
+	for (int kept = length - 1; kept > 0 && nvgTextBounds(vg, 0, 0, fitted.c_str(), NULL, NULL) > WIDTH; kept--) {
+		int tail = kept / 2, head = kept - tail;
+		fitted = status.substr(0, rack::string::UTF8CodepointPos(status, head)) + "…" + status.substr(rack::string::UTF8CodepointPos(status, length - tail));
+	}
+	return fitted;
+}
+
 void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
 	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY_ALL, layout::SAVE}) box(vg, key, drawing::PLATE);
@@ -47,7 +60,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	nvgFontFaceId(vg, medium);
 	if (showsNameHint) text(vg, "Name of the sound", layout::NAME.x + 6, center(layout::NAME).y, layout::DISPLAY_TEXT, NVG_ALIGN_LEFT, nvgTransRGBAf(QUIET, 0.6f));
 	Point status = center(layout::STATUS);
-	text(vg, this->status, status.x, status.y, layout::STATUS_TEXT, NVG_ALIGN_CENTER, warns ? AMBER : INK);
+	text(vg, fitStatus(vg, this->status), status.x, status.y, layout::STATUS_TEXT, NVG_ALIGN_CENTER, warns ? AMBER : INK);
 	Point count = center(layout::LAYERS);
 	text(vg, rack::string::f("%d", layers), count.x, count.y, layout::DISPLAY_TEXT, NVG_ALIGN_CENTER, INK);
 

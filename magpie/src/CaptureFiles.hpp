@@ -29,12 +29,13 @@ std::string defaultFolder();
 accepts for a file. Empty if nothing is left. */
 std::string cleanName(const std::string& name);
 
-enum class SaveResult { SAVED, EXISTS, NO_NAME, NO_TAKES, FAILED };
+enum class SaveResult { SAVED, ALREADY_SAVED, NO_NAME, NO_TAKES, FAILED };
 
-/** Writes <folder>/<name>/<name>-1.wav and so on, or <name>-v-1.wav for takes that
-differ by velocity, with the clean name, each at a peak of -1 dB. Older takes of
-this name and kind are replaced only if told to. Any other files in the folder are
-kept, such as the takes of the other kind. If something fails, the older sound stays as it was. */
-SaveResult saveSound(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity, bool replace);
+/** Writes the takes into a new folder in `folder`, each at a peak of -1 dB, and sets
+`savedAs` to that folder's name. With the clean name and the next number, that is
+kick-2 with kick-2-1.wav and so on, or kick-v-2 with kick-2-v-1.wav for takes that
+differ by velocity. Nothing that exists is changed, and a failure leaves nothing
+behind. */
+SaveResult saveSound(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs);
 
 } // namespace capture
