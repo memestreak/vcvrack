@@ -73,6 +73,19 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	velocityJack.loadFile("res/JackVelocity.svg");
 	CHECK(panel.getSize().x == dr::WIDTH && panel.getSize().y == HEIGHT);
 
+	// Nothing touches: neighboring rings, even with both dots between them, and what
+	// is above and below them.
+	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
+	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
+	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::readout(0).y + dr::READOUT_HEIGHT);
+	CHECK(dr::KNOBS + dr::KNOB_RADIUS < dr::readout(0).y);
+	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
+	CHECK(dr::columnX(0) + JACK_RADIUS < dr::NOTE.x && dr::TRIG_IN + JACK_RADIUS < dr::OUT_PLATE.y);
+	CHECK(dr::NOTE.y - (dr::readout(1).y + dr::READOUT_HEIGHT) == dr::OUT_PLATE.y - noteEnd);
+	CHECK(dr::TRIG_IN == dr::NOTE.y + dr::NOTE.h / 2);
+	CHECK(dr::TRIG_IN_LABEL - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::TRIG_IN_LABEL + dr::LABEL_TEXT / 2 < dr::TRIG_IN - JACK_RADIUS);
+	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS && dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+
 	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
 	CHECK(modules.size() == 9);
 	auto first = std::find_if(modules.begin(), modules.end(), [](const drumcv::ModulePreset& m) { return m.name == "SSF Entity Ultra-Perc"; });
@@ -107,7 +120,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		drawJack(dr::VELOCITY_IN.x, dr::VELOCITY_IN.y, velocityJack);
 		for (int c = 0; c <= drumcv::COLUMNS; c++) drawJack(dr::columnX(c), dr::OUT_JACKS, jack);
 		nvgBeginPath(vg);
-		nvgCircle(vg, dr::columnX(0), dr::TRIG_BUTTON, dr::KNOB_RADIUS);
+		nvgCircle(vg, dr::columnX(0), dr::KNOBS, dr::KNOB_RADIUS);
 		nvgFillColor(vg, nvgRGB(0xf0, 0x8a, 0x3c));
 		nvgFill(vg);
 		screen.drawShade(vg);

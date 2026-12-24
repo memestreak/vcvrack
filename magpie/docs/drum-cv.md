@@ -34,9 +34,9 @@ the number below is the ring's.
 ![Hits that change by velocity](drum-cv-velocity.png)
 
 In VELOCITY, the buttons **1** to **8** light up, and each plays a strength in even
-steps from hard to soft. The trigger button and the **TRIG** jack below it play
-the hardest hit, unless there is a cable at **VELOCITY IN**: then that sets their
-strength, from 10 V for the hardest to 0 V for the softest.
+steps from hard to soft. The trigger button and the **TRIG IN** jack play the
+hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
+their strength, from 10 V for the hardest to 0 V for the softest.
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
 
