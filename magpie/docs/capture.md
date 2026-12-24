@@ -1,0 +1,55 @@
+# Capture
+
+Records one to eight takes of a drum sound and saves them as one-shots for a
+sampler. It plays the drum itself, so it works with hardware as well as with
+sounds inside Rack.
+
+![Capture](capture.png)
+
+## Patching
+
+- **TRIG** and **VEL** go to the drum. For hardware, patch them to TRIG IN and
+  VELOCITY on [Drum CV](drum-cv.md), and set both modules to VARIATION or both to
+  VELOCITY.
+- **AUDIO IN** is the drum's sound. With one cable, in L or R, the takes are mono.
+- **AUDIO OUT** is that sound, and the takes when you play them.
+
+## Recording
+
+- **LAYERS** is how many takes to record.
+- **LAYERS DIFFER BY** says how. In **VARIATION** every hit is at 10 V. In
+  **VELOCITY** they go down in even steps from 10 V for take 1 to 0.1 V for the
+  last. Eight layers then match Drum CV's eight strength buttons. If the softest
+  takes can't be heard, raise the softest voltage in the right-click menu.
+- **CAPTURE** listens to the noise for a moment, then plays and records each hit
+  until it is silent. Pressing it again cancels.
+
+A new recording replaces the takes. **Bring back previous takes** in the
+right-click menu swaps them back, until the next recording. A recording that is
+canceled or hears nothing changes nothing.
+
+Every take starts 1 ms before its sound, however long the drum and the audio
+interface took to answer. It ends when the sound has been below the silence level,
+or close to the noise, for 0.3 seconds. The menu sets that level and the longest
+length.
+
+The line under the takes warns if one was clipped, or cut off at the longest
+length.
+
+## Takes
+
+- Click a take to hear it. **PLAY ALL** plays them in order.
+- Right-click a take to record only that one again.
+- Takes past the number of layers are dim. They aren't played or saved.
+
+## Saving
+
+**SAVE** writes a folder with the name at the top, such as `Snare`, with
+`Snare 1.wav`, `Snare 2.wav` and so on in it. They are 24-bit, at Rack's sample
+rate, and each is raised or lowered to a peak of -1 dB.
+
+The folder goes into `Music/Magpie/One-Shots` in your home folder, or another that
+you choose in the menu. Capture asks before it replaces a sound with the same name.
+It then removes that sound's old takes, and leaves any other files in the folder.
+
+The patch keeps the takes too, saved or not. It doesn't keep the previous ones.
