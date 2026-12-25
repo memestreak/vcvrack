@@ -298,9 +298,9 @@ std::vector<std::string> CaptureModule::savedFiles() {
 	return soundFiles(current.savedIn, current.savedName, current.savedAs, count(current), current.mode == VELOCITY);
 }
 
-std::vector<std::string> CaptureModule::getFiles(int slot, bool all) {
+std::vector<std::string> CaptureModule::getFiles(const std::vector<int>& slots) {
 	update();
-	if (isRecording() || !current.takes[slot]) return {};
+	if (isRecording() || std::none_of(slots.begin(), slots.end(), [&](int slot) { return bool(current.takes[slot]); })) return {};
 	std::string name = getText(NAME_TEXT);
 	if (cleanName(name).empty()) name = UNNAMED;
 	std::vector<std::string> files = savedFiles();
@@ -310,9 +310,11 @@ std::vector<std::string> CaptureModule::getFiles(int slot, bool all) {
 		if (saveNew(name) != SaveResult::SAVED) return {};
 		files = savedFiles();
 	}
-	if (all) return files;
-	// The files are numbered without gaps, even if a slot before this one is empty.
-	return {files[std::count_if(current.takes.begin(), current.takes.begin() + slot, [](const TakePtr& take) { return bool(take); })]};
+	std::vector<std::string> wanted;
+	// The files are numbered without gaps, even if a slot before one is empty.
+	for (int slot : slots)
+		if (current.takes[slot]) wanted.push_back(files[std::count_if(current.takes.begin(), current.takes.begin() + slot, [](const TakePtr& take) { return bool(take); })]);
+	return wanted;
 }
 
 ////////////////////

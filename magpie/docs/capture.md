@@ -42,7 +42,10 @@ length.
 - Click a take to hear it. **PLAY ALL** plays them in order.
 - Right-click a take to record only that one again, at the velocity it had.
 - Drag a take to another program to use it there, for example to Finder, Magpie or a
-  track in REAPER. **Shift**-drag takes all of them along. This works on a Mac.
+  track in REAPER. This works on a Mac.
+- To drag several, choose them first. **Control**-click or **Cmd**-click chooses a take
+  or leaves it out again, and **Shift**-click chooses everything from the take clicked
+  last. Neither plays anything. A plain click on a take ends the choice.
 - All the takes are played and saved, whatever LAYERS says by then.
 
 ## Saving

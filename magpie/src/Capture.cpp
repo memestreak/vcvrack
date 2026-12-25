@@ -40,24 +40,52 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
-/** A take: a click plays it, and a drag takes its file to another program. */
-struct TakeArea : ClickArea {
+/** A take. A click plays it. With Shift, Control or Cmd it chooses takes instead,
+silently. A drag takes the chosen files to another program, or this one alone. */
+struct TakeArea : widget::OpaqueWidget {
 	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
-	/** Gets whether Shift is down. */
-	std::function<void(bool shift)> drag;
+	int slot = 0;
+	M* module = nullptr;
+	Selection* selection = nullptr;
+	/** What the button that is down can still do. */
+	bool canPlay = false, canDrag = false;
 	math::Vec moved;
-	bool dragged = false;
 
-	void onDragStart(const DragStartEvent& e) override {
-		moved = math::Vec();
-		dragged = e.button != GLFW_MOUSE_BUTTON_LEFT;
+	void play() {
+		selection->clear(slot);
+		module->playTake(slot);
 	}
+	/** On a Mac, Rack makes a right-click of a Control-click and drops the key. */
+	static bool isControlDown() { return APP->window && (APP->window->getMods() & GLFW_MOD_CONTROL); }
+
+	void onButton(const ButtonEvent& e) override {
+		if (e.action != GLFW_PRESS || (e.button != GLFW_MOUSE_BUTTON_LEFT && e.button != GLFW_MOUSE_BUTTON_RIGHT)) return;
+		e.consume(this);
+		bool right = e.button == GLFW_MOUSE_BUTTON_RIGHT, usable = bool(module->getTake(slot));
+		bool toggles = right ? isControlDown() : (e.mods & (GLFW_MOD_CONTROL | RACK_MOD_CTRL)) != 0;
+		canPlay = canDrag = false;
+		if (right && !toggles) addSlotItems(createMenu(), module, slot);
+		else if (!usable) return;
+		else if (toggles) selection->toggle(slot);
+		else if (e.mods & GLFW_MOD_SHIFT) selection->chooseTo(slot);
+		// The start of a drag looks the same, so a chosen take waits for the release.
+		else if (selection->chosen[slot]) canPlay = true;
+		else play();
+		// Not the take that this click has just left out.
+		canDrag = !right && (!toggles || selection->chosen[slot]);
+	}
+	void onDragStart(const DragStartEvent& e) override { moved = math::Vec(); }
 	void onDragMove(const DragMoveEvent& e) override {
-		if (dragged) return;
 		moved = moved.plus(e.mouseDelta);
-		if (moved.norm() < CLICK_DISTANCE) return;
-		dragged = true; // only one try for each press
-		drag((APP->window->getMods() & RACK_MOD_MASK) == GLFW_MOD_SHIFT);
+		if (!canDrag || moved.norm() < CLICK_DISTANCE) return;
+		canPlay = canDrag = false; // only one try for each press
+		if (!dragout::isSupported()) return;
+		std::vector<std::string> files = module->getFiles(selection->chosen[slot] ? selection->slots() : std::vector<int>{slot});
+		if (!files.empty()) dragout::start(files);
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (canPlay) play();
+		canPlay = canDrag = false;
 	}
 };
 
@@ -90,13 +118,9 @@ struct CaptureWidget : app::ModuleWidget {
 			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
 			for (int i = 0; i < SLOTS; i++) {
 				auto* take = addArea<TakeArea>(slot(i));
-				take->click = [=]() { module->playTake(i); };
-				take->drag = [=](bool shift) {
-					if (!dragout::isSupported()) return;
-					std::vector<std::string> files = module->getFiles(i, shift);
-					if (!files.empty()) dragout::start(files);
-				};
-				addClick(slot(i), [=]() { addSlotItems(createMenu(), module, i); }, GLFW_MOUSE_BUTTON_RIGHT);
+				take->slot = i;
+				take->module = module;
+				take->selection = &display->screen.selection;
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
 			addClick(PLAY_ALL, [=]() { module->pressPlayAll(); });
@@ -126,7 +150,10 @@ struct CaptureWidget : app::ModuleWidget {
 			s.showsNameHint = name->text.empty() && APP->event->getSelectedWidget() != name;
 			s.layers = m->getLayers();
 			s.velocityMode = m->getMode() == M::VELOCITY;
-			for (int i = 0; i < SLOTS; i++) s.takes[i] = m->getTake(i);
+			for (int i = 0; i < SLOTS; i++) {
+				if (s.takes[i] != m->getTake(i)) s.selection.drop(i);
+				s.takes[i] = m->getTake(i);
+			}
 			s.active = m->activeSlot();
 			s.recording = m->isRecording();
 			s.replacing = m->isReplacingAll();

@@ -69,10 +69,10 @@ struct CaptureModule : TextModule {
 	std::vector<capture::TakePtr> getTakes();
 	/** Saves the takes as a new sound, unless they are saved with this name already. */
 	capture::SaveResult save();
-	/** The files of one take, or of all, for dragging them to another program. They
-	are saved first if they aren't yet, since that program may use the files where they
-	are. A sound without a name is called UNNAMED. Empty if there are none. */
-	std::vector<std::string> getFiles(int slot, bool all);
+	/** The files of the takes in these slots, for dragging them to another program.
+	The sound is saved first if it isn't yet, since that program may use the files where
+	they are. Without a name it is called UNNAMED. Empty if there are none. */
+	std::vector<std::string> getFiles(const std::vector<int>& slots);
 
 	const std::string& getFolder() const { return folder; }
 	void setFolder(const std::string& path) { folder = path; }
