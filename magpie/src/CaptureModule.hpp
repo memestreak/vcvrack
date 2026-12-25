@@ -16,7 +16,12 @@ never change. Everything else happens on Rack's main thread: the public function
 below are for that thread, and update() has to be called there now and then. */
 struct CaptureModule : TextModule {
 	// Patches save knobs and cables by these numbers, so new ones go at the end.
-	enum ParamId { LAYERS_PARAM, MODE_PARAM, PARAMS_LEN };
+	enum ParamId {
+		LAYERS_PARAM, MODE_PARAM,
+		/** One for each pad. The mouse doesn't use them: they are for mapping to MIDI. */
+		PAD_PARAM,
+		PARAMS_LEN = PAD_PARAM + capture::SLOTS
+	};
 	enum InputId { LEFT_INPUT, RIGHT_INPUT, TRIG_INPUT, INPUTS_LEN };
 	enum OutputId { TRIG_OUTPUT, VELOCITY_OUTPUT, LEFT_OUTPUT, RIGHT_OUTPUT, OUTPUTS_LEN };
 	enum LightId { LIGHTS_LEN };
@@ -62,7 +67,7 @@ struct CaptureModule : TextModule {
 	/** Selects a pad and plays its take, or hits the drum if it is empty. Does nothing
 	for an empty one that the next recording leaves empty. */
 	void clickPad(int slot);
-	/** The pad that TRIG IN plays. */
+	/** The pad clicked or played last, which TRIG IN plays. */
 	int getSelectedPad() const { return selectedPad; }
 	/** Plays all takes in order, or stops that. */
 	void pressPlayAll();
@@ -131,23 +136,24 @@ private:
 	std::vector<std::string> savedFiles();
 	/** Saves a new copy, whether there is one or not. */
 	capture::SaveResult saveNew(const std::string& name);
-	/** What TRIG IN plays, as the audio thread knows it: a take, or a hit without one. */
+	/** What a pad plays, as the audio thread knows it: a take, or a hit without one. */
 	struct Pad {
-		int slot = -1; // none
+		bool used = false; // see isPadUsed()
 		const capture::Take* take = nullptr;
 		float velocity = capture::HARDEST_VOLTS;
-		bool operator==(const Pad& other) const { return slot == other.slot && take == other.take && velocity == other.velocity; }
+		bool operator==(const Pad& other) const { return used == other.used && take == other.take && velocity == other.velocity; }
 	};
-	/** For the audio thread: something to play now, or what TRIG IN plays from now on. */
+	/** For the audio thread: something to play now, or what a pad plays from now on. */
 	struct Message {
 		capture::Playlist list;
-		bool setsPad;
+		int slot; // the pad's, or -1
 		Pad pad;
 	};
 
 	// The audio thread's.
 	void receiveMessages();
-	void playPad();
+	/** Does what clickPad() does. */
+	void playPad(int slot);
 	void run(const ProcessArgs& args);
 
 	void setParam(int param, float value, const std::string& name);
@@ -163,9 +169,9 @@ private:
 	bool send(const Message& message);
 	/** Whether a click on this pad does something. */
 	bool isPadUsed(int slot) { return current.takes[slot] || slot < getLayers(); }
-	/** Tells the audio thread what TRIG IN plays, if that changed. Returns false if it
-	isn't taking any messages. */
-	bool sendPad();
+	/** Tells the audio thread what the pads play, where that changed. Returns false if it
+	isn't taking all the messages. */
+	bool sendPads();
 	void freeUnused();
 	void say(const std::string& text, bool warns = false);
 	std::string storagePath(int slot);
@@ -175,7 +181,8 @@ private:
 	void loadTakes();
 
 	TakeSet current, previous;
-	int selectedPad = 0;
+	/** Both threads select pads. */
+	std::atomic<int> selectedPad{0};
 	std::string message;
 	bool messageWarns = false;
 	std::string folder;
@@ -205,10 +212,10 @@ private:
 	std::atomic<float> requestedVelocity{capture::HARDEST_VOLTS};
 
 	capture::TakePlayer player;
-	rack::dsp::SchmittTrigger padTrigger;
+	rack::dsp::SchmittTrigger padTrigger, padButtons[capture::SLOTS];
 	/** The audio thread's, and what was sent to it last. */
-	Pad pad, sentPad;
-	rack::dsp::RingBuffer<Message, 16> messages;
+	Pad pads[capture::SLOTS], sentPads[capture::SLOTS];
+	rack::dsp::RingBuffer<Message, 64> messages;
 	/** Messages sent, and picked up by the audio thread. */
 	int sent = 0;
 	std::atomic<int> received{0};
