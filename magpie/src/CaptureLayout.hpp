@@ -3,6 +3,7 @@
 
 #pragma once
 // Where everything sits on Capture, which is 16 HP. Used like Layout.hpp.
+#include "DrumCvLayout.hpp"
 #include "Layout.hpp"
 
 namespace capturelayout {
@@ -29,8 +30,13 @@ constexpr Rect slot(int i) { return {8 + 57.f * (i % 4), i < 4 ? 114.f : 164.f, 
 constexpr Rect STATUS{8, 216, 224, 18};
 constexpr Rect CAPTURE{8, 238, 62, 28}, PLAY{74, 238, 50, 28}, CLEAR{128, 238, 50, 28}, SAVE{182, 238, 50, 28};
 
-constexpr Rect PLATE{8, 280, 224, 90};
-constexpr float GROUP_CAPTIONS = 292, JACKS = 319, JACK_LABELS = 342;
-constexpr float TRIG_IN = 27, OUT_LEFT = 61, OUT_RIGHT = 89, TRIG = 123, VELOCITY = 151, IN_LEFT = 185, IN_RIGHT = 213;
+/** The jacks are in line with Drum CV's CV OUT, since the two often sit side by side. */
+constexpr Rect PLATE{8, drumcvlayout::OUT_PLATE.y, 224, drumcvlayout::OUT_PLATE.h};
+constexpr float GROUP_CAPTIONS = drumcvlayout::OUT_HEADING, JACKS = drumcvlayout::OUT_JACKS, JACK_LABELS = drumcvlayout::OUT_LABELS;
+constexpr float OUT_LEFT = 32, OUT_RIGHT = 66, TRIG = 102, VELOCITY = 138, IN_LEFT = 174, IN_RIGHT = 208;
+
+/** Halfway between the keys and the plate, with its label beside it. */
+constexpr Point TRIG_IN{OUT_LEFT, (CAPTURE.y + CAPTURE.h + PLATE.y) / 2};
+constexpr float TRIG_IN_LABEL = 49;
 
 } // namespace capturelayout

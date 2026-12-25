@@ -219,8 +219,9 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	velocity.loadFile("res/JackVelocity.svg");
 	audio.loadFile("res/JackAudio.svg");
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
-	const std::pair<float, window::Svg*> jacks[] = {{cl::TRIG_IN, &trigger}, {cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
-	for (int i = 1; i < 7; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
+	const std::pair<float, window::Svg*> jacks[] = {{cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
+	for (int i = 1; i < 6; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
+	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
 
 	auto drum = [](float volts, float decay) {
 		auto take = std::make_shared<capture::Take>();
@@ -249,12 +250,14 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		nvgTranslate(vg, side * (cl::WIDTH + GAP), 0);
 		window::svgDraw(vg, panel.handle);
 		screen.drawBody(vg);
-		for (auto& jack : jacks) {
+		auto drawJack = [&](float x, float y, window::Svg& jack) {
 			nvgSave(vg);
-			nvgTranslate(vg, jack.first - JACK_SIZE / 2, cl::JACKS - JACK_SIZE / 2);
-			window::svgDraw(vg, jack.second->handle);
+			nvgTranslate(vg, x - JACK_SIZE / 2, y - JACK_SIZE / 2);
+			window::svgDraw(vg, jack.handle);
 			nvgRestore(vg);
-		}
+		};
+		for (auto& jack : jacks) drawJack(jack.first, cl::JACKS, *jack.second);
+		drawJack(cl::TRIG_IN.x, cl::TRIG_IN.y, trigger);
 		screen.drawLit(vg, medium, bold);
 		TextBox name;
 		name.box.size = math::Vec(cl::NAME.w, cl::NAME.h);

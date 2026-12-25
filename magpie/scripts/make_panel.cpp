@@ -276,11 +276,10 @@ int main(int argc, char** argv) {
 	rules(cl::TAKES_HEADING, 48, cl::WIDTH);
 	for (int i = 0; i < 8; i++) p += rect(cl::slot(i), 3, field);
 	p += rect(cl::PLATE, 3, plate);
-	caption("TRIG IN", cl::TRIG_IN, cl::GROUP_CAPTIONS);
 	caption("TO DRUM", (cl::TRIG + cl::VELOCITY) / 2, cl::GROUP_CAPTIONS);
 	caption("AUDIO IN", (cl::IN_LEFT + cl::IN_RIGHT) / 2, cl::GROUP_CAPTIONS);
 	caption("AUDIO OUT", (cl::OUT_LEFT + cl::OUT_RIGHT) / 2, cl::GROUP_CAPTIONS);
-	label("PAD", cl::TRIG_IN, cl::JACK_LABELS);
+	p += semi.from("TRIG IN", cl::TRIG_IN_LABEL, cl::TRIG_IN.y, cl::LABEL_TEXT, ink);
 	label("TRIG", cl::TRIG, cl::JACK_LABELS);
 	label("VEL", cl::VELOCITY, cl::JACK_LABELS);
 	label("L", cl::IN_LEFT, cl::JACK_LABELS);

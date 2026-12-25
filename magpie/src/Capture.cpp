@@ -136,7 +136,7 @@ struct CaptureWidget : app::ModuleWidget {
 		name->fontSize = DISPLAY_TEXT;
 		name->smallestSize = LABEL_TEXT;
 
-		addInput(createInputCentered<TriggerJack>(Vec(TRIG_IN, JACKS), module, M::TRIG_INPUT));
+		addInput(createInputCentered<TriggerJack>(Vec(TRIG_IN.x, TRIG_IN.y), module, M::TRIG_INPUT));
 		addOutput(createOutputCentered<TriggerJack>(Vec(TRIG, JACKS), module, M::TRIG_OUTPUT));
 		addOutput(createOutputCentered<VelocityJack>(Vec(VELOCITY, JACKS), module, M::VELOCITY_OUTPUT));
 		addInput(createInputCentered<AudioJack>(Vec(IN_LEFT, JACKS), module, M::LEFT_INPUT));
