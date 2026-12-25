@@ -898,7 +898,7 @@ static void redo(M* m) {
 	APP->history->redo();
 	m->saveLabels();
 }
-/** What a patch from before version 2.5.2 has. */
+/** What a patch from before version 2.5.1 has. */
 static json_t* oldPatch(M* m) {
 	json_t* root = m->toJson();
 	CHECK(json_object_del(json_object_get(root, "data"), "labelsFollowModule") == 0);

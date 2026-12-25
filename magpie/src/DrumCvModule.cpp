@@ -395,7 +395,7 @@ void DrumCvModule::dataFromJson(json_t* root) {
 	after.sound = text("sound", before.sound);
 	after.note = text("note", before.note);
 	columnsFromJson(json_object_get(root, "columns"), after.columns);
-	// Before version 2.5.2 labels were only in the patch, so any that aren't the drum module's
+	// Before version 2.5.1 labels were only in the patch, so any that aren't the drum module's
 	// were typed there.
 	after.ownLabels = !json_is_true(json_object_get(root, "labelsFollowModule"));
 	Library library = Library::load();

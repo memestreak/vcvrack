@@ -114,7 +114,7 @@ module came with, in one undo step. It is gray when there is nothing to restore.
 
 - Without a module, or with one that isn't on this computer, a name stays in the
   patch.
-- Before version 2.5.2 names were only in the patch. A patch in which you had
+- Before version 2.5.1 names were only in the patch. A patch in which you had
   renamed a label keeps its names, until you choose the module again. Rename a
   label there, and all the names you see become the module's.
 - If the names can't be saved, the MODULE menu says so. They stay in the patch, and
