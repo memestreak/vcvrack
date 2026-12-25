@@ -11,6 +11,14 @@ namespace drawing {
 
 // NanoVG sizes a font by its full height, which in Manrope is 1.366 em.
 constexpr float EM = 1.366f;
+/** Times a size meant for Manrope, this makes Space Mono's capitals as tall. */
+constexpr float MONO_SCALE = (1.481f / 1.366f) * (0.72f / 0.70f);
+
+/** NanoVG's handles of the fonts, or -1. */
+struct Fonts {
+	int medium, bold; // Manrope
+	int mono; // Space Mono
+};
 
 const NVGcolor INK = nvgRGB(0xe8, 0xe8, 0xe7), QUIET = nvgRGB(0xbb, 0xb8, 0xb6), ORANGE = nvgRGB(0xf0, 0x8a, 0x3c), LAVENDER = nvgRGB(0xb6, 0x9c, 0xf0), BLUE = nvgRGB(0x7f, 0xb0, 0xe6), AMBER = nvgRGB(0xff, 0xc5, 0x31);
 // Magpie's own Play and Stop symbols.

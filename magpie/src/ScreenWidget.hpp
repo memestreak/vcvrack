@@ -3,6 +3,7 @@
 
 #pragma once
 #include "plugin.hpp"
+#include "Drawing.hpp"
 
 /** Shows a screen such as DrumCvScreen, which does the drawing. */
 template <class Screen>
@@ -15,8 +16,8 @@ struct ScreenWidget : widget::TransparentWidget {
 			std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, file));
 			return font ? font->handle : -1;
 		};
-		int medium = font("res/fonts/Manrope-Medium.ttf"), bold = font("res/fonts/Manrope-Bold.ttf");
-		if (medium >= 0 && bold >= 0) screen.drawLit(args.vg, medium, bold);
+		drawing::Fonts fonts{font("res/fonts/Manrope-Medium.ttf"), font("res/fonts/Manrope-Bold.ttf"), font("res/fonts/SpaceMono-Regular.ttf")};
+		if (fonts.medium >= 0 && fonts.bold >= 0 && fonts.mono >= 0) screen.drawLit(args.vg, fonts);
 	}
 };
 

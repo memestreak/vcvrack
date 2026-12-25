@@ -75,7 +75,7 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 	float y = r.y + r.h / 2, right = r.x + r.w - PAD;
 	nvgSave(vg);
 	nvgIntersectScissor(vg, r.x, r.y, r.w - 3 * PAD, r.h);
-	text(vg, name.empty() ? otherwise : name, r.x + PAD, y, DISPLAY_TEXT, NVG_ALIGN_LEFT, name.empty() ? QUIET : INK);
+	text(vg, name.empty() ? otherwise : name, r.x + PAD, y, DISPLAY_TEXT * MONO_SCALE, NVG_ALIGN_LEFT, name.empty() ? QUIET : INK);
 	nvgRestore(vg);
 	nvgBeginPath(vg);
 	nvgMoveTo(vg, right - 7, y - 2);
@@ -133,13 +133,14 @@ std::string DrumCvScreen::readoutText(int column) const {
 	return voltsText("±%.2f V", settings.variation[column - 1]);
 }
 
-void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
+void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	const bool showsCv = ringInUse > 0 && patched[ringInUse - 1];
 	const NVGcolor amount = showsCv ? BLUE : velocityMode ? LAVENDER : ORANGE;
 	nvgSave(vg);
-	nvgFontFaceId(vg, medium);
+	nvgFontFaceId(vg, fonts.mono);
 	drawDisplay(vg, MODULE, module, "Choose a module");
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
+	nvgFontFaceId(vg, fonts.medium);
 	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT, NVG_ALIGN_LEFT, QUIET);
 	for (int c = 1; c <= COLUMNS; c++) {
 		bool used = columns[c - 1].used;
@@ -147,7 +148,7 @@ void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 		text(vg, readoutText(c), p.x, p.y, LABEL_TEXT, NVG_ALIGN_CENTER, nvgTransRGBAf(c == ringInUse ? amount : INK, used ? 1 : FAINT));
 	}
 
-	nvgFontFaceId(vg, bold);
+	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < STRENGTHS; i++) {
 		Point p = strengthButton(i);
 		if (velocityMode) dot(vg, p.x, p.y, STRENGTH_RADIUS, nvgLerpRGBA(LAVENDER, nvgRGB(0xff, 0xff, 0xff), pressed[i]));

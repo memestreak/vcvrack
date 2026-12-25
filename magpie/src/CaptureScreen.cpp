@@ -55,9 +55,9 @@ void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgRestore(vg);
 }
 
-void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
+void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	nvgSave(vg);
-	nvgFontFaceId(vg, medium);
+	nvgFontFaceId(vg, fonts.medium);
 	if (showsNameHint) text(vg, "Name of the sound", layout::NAME.x + 6, center(layout::NAME).y, layout::DISPLAY_TEXT, NVG_ALIGN_LEFT, nvgTransRGBAf(QUIET, 0.6f));
 	Point status = center(layout::STATUS);
 	text(vg, fitStatus(vg, this->status), status.x, status.y, layout::STATUS_TEXT, NVG_ALIGN_CENTER, warns ? AMBER : INK);
@@ -79,7 +79,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	float loudest = 0;
 	for (const TakePtr& take : takes)
 		if (take) loudest = std::max(loudest, take->peak);
-	nvgFontFaceId(vg, bold);
+	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < SLOTS; i++) {
 		Rect slot = layout::slot(i);
 		bool used = takes[i] || i < layers; // or about to be

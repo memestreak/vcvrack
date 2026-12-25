@@ -3,6 +3,7 @@
 
 #pragma once
 #include <rack.hpp>
+#include "Drawing.hpp"
 #include "DrumCvCore.hpp"
 #include "Layout.hpp"
 
@@ -33,7 +34,7 @@ struct DrumCvScreen {
 	/** Knobs and buttons, which get dark with the room. */
 	void drawBody(NVGcontext* vg) const;
 	/** Texts and lit parts, which don't. */
-	void drawLit(NVGcontext* vg, int medium, int bold) const;
+	void drawLit(NVGcontext* vg, const drawing::Fonts& fonts) const;
 	/** Over the jacks and lettering: fades what isn't used. */
 	void drawShade(NVGcontext* vg) const;
 
