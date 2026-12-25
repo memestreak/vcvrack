@@ -8,6 +8,7 @@
 #include "DrumCvScreen.hpp"
 #include "HitButton.hpp"
 #include "Jack.hpp"
+#include "ScreenWidget.hpp"
 #include "TextBox.hpp"
 
 using namespace drumcv;
@@ -251,17 +252,6 @@ void addVariesItem(ui::Menu* menu, M* module) {
 // Controls, which DrumCvScreen draws
 ////////////////////
 
-/** Does something on a click with one mouse button. */
-struct ClickArea : widget::OpaqueWidget {
-	int mouseButton = GLFW_MOUSE_BUTTON_LEFT;
-	std::function<void()> click;
-	void onButton(const ButtonEvent& e) override {
-		if (e.action != GLFW_PRESS || e.button != mouseButton) return;
-		click();
-		e.consume(this);
-	}
-};
-
 /** A click area that says what it does while the mouse is on it. It can also do
 something on a right-click. */
 struct HintArea : ClickArea {
@@ -384,22 +374,10 @@ struct LabelBox : TextBox {
 	}
 };
 
-struct ScreenWidget : widget::TransparentWidget {
-	DrumCvScreen screen;
-	void draw(const DrawArgs& args) override { screen.drawBody(args.vg); }
-	void drawLayer(const DrawArgs& args, int layer) override {
-		if (layer != 1) return;
-		auto font = [](const char* file) {
-			std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, file));
-			return font ? font->handle : -1;
-		};
-		int medium = font("res/fonts/Manrope-Medium.ttf"), bold = font("res/fonts/Manrope-Bold.ttf");
-		if (medium >= 0 && bold >= 0) screen.drawLit(args.vg, medium, bold);
-	}
-};
+typedef ScreenWidget<DrumCvScreen> Display;
 
 struct Shade : widget::TransparentWidget {
-	ScreenWidget* display = nullptr;
+	Display* display = nullptr;
 	void draw(const DrawArgs& args) override { display->screen.drawShade(args.vg); }
 };
 
@@ -408,7 +386,7 @@ struct Shade : widget::TransparentWidget {
 ////////////////////
 
 struct DrumCvWidget : app::ModuleWidget {
-	ScreenWidget* display;
+	Display* display;
 	/** For each mode. In VARIATION the trigger, column 0, has none. */
 	std::vector<VoltsControl*> rings[2];
 	LabelBox* labels[COLUMNS];
@@ -447,7 +425,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		using namespace drumcvlayout;
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/DrumCv.svg")));
-		display = addArea<ScreenWidget>({0, 0, WIDTH, HEIGHT});
+		display = addArea<Display>({0, 0, WIDTH, HEIGHT});
 
 		if (module) {
 			addClick(MODULE, [=]() { addModuleItems(createMenu(), module); });

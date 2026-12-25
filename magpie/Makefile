@@ -20,7 +20,7 @@ art: build/make_panel
 	build/make_panel scripts res
 
 # The core logic builds without Rack at all.
-build/test_core build/test_cv8_core build/test_drum_cv_core: build/%: tests/%.cpp tests/check.hpp $(wildcard src/*Core.hpp)
+build/test_core build/test_cv8_core build/test_drum_cv_core build/test_capture_core: build/%: tests/%.cpp tests/check.hpp $(wildcard src/*Core.hpp)
 	@mkdir -p build
 	$(CXX) -std=c++17 -O1 -g $(EXTRA_FLAGS) -Isrc $< -o $@
 
@@ -30,13 +30,15 @@ build/test_%: tests/test_%.cpp $(wildcard src/*)
 	install_name_tool -change libRack.dylib $(abspath $(RACK_DIR))/libRack.dylib $@
 	codesign -f -s - $@
 
-test: build/test_core build/test_cv8_core build/test_drum_cv_core build/test_module build/test_cv8_module build/test_drum_cv_module build/test_draw
+test: build/test_core build/test_cv8_core build/test_drum_cv_core build/test_capture_core build/test_module build/test_cv8_module build/test_drum_cv_module build/test_capture_module build/test_draw
 	build/test_core
 	build/test_cv8_core
 	build/test_drum_cv_core
+	build/test_capture_core
 	build/test_module
 	build/test_cv8_module
 	build/test_drum_cv_module
-	build/test_draw build/panel.png build/drum-cv.png
+	build/test_capture_module
+	build/test_draw build/panel.png build/drum-cv.png build/capture.png
 
 .PHONY: art test

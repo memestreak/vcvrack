@@ -16,6 +16,7 @@
 #include "Layout.hpp"
 #include "Cv8Layout.hpp"
 #include "DrumCvLayout.hpp"
+#include "CaptureLayout.hpp"
 
 using namespace standard;
 
@@ -233,9 +234,9 @@ int main(int argc, char** argv) {
 
 	// Drum CV. DrumCvScreen draws the rest.
 	namespace dr = drumcvlayout;
-	auto rules = [&](float y, float gap) { // beside a heading `gap` wide
-		float w = (dr::WIDTH - gap) / 2 - 8;
-		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({dr::WIDTH - 8 - w, y - 0.5f, w, 1}, 0, orange);
+	auto rules = [&](float y, float gap, float width) { // beside a heading `gap` wide
+		float w = (width - gap) / 2 - 8;
+		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({width - 8 - w, y - 0.5f, w, 1}, 0, orange);
 	};
 	auto caption = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, dr::CAPTION_TEXT, soft); };
 	p = rect({0, 0, dr::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
@@ -244,8 +245,8 @@ int main(int argc, char** argv) {
 	p += semi.from("SOUND", dr::SOUND.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + rect(dr::SOUND, 3, field);
 	p += bold.centered("PLAY", dr::WIDTH / 2, dr::PLAY_HEADING, dr::HEADING_TEXT, orange);
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
-	rules(dr::PLAY_HEADING, 44);
-	rules(dr::SOUND_HEADING, 52);
+	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
+	rules(dr::SOUND_HEADING, 52, dr::WIDTH);
 	caption("SOFT", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
 	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
 	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
@@ -261,4 +262,26 @@ int main(int argc, char** argv) {
 		label(i ? std::to_string(i).c_str() : "TRIG", dr::columnX(i), dr::OUT_LABELS);
 	}
 	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);
+
+	// Capture. CaptureScreen draws the rest.
+	namespace cl = capturelayout;
+	p = rect({0, 0, cl::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
+	p += wordmark.centered("CAPTURE", cl::WIDTH / 2, LOGO.y + LOGO.h / 2, 9, soft);
+	p += rect(cl::NAME, 3, field) + rect(cl::LAYERS, 3, field) + rect(cl::STATUS, 3, field);
+	caption("LAYERS", cl::LAYERS.x + cl::LAYERS.w / 2, cl::SETTING_CAPTIONS);
+	caption("LAYERS DIFFER BY", (cl::VARIATION_MODE.x + cl::VELOCITY_MODE.x + cl::VELOCITY_MODE.w) / 2, cl::SETTING_CAPTIONS);
+	p += bold.centered("TAKES", cl::WIDTH / 2, cl::TAKES_HEADING, cl::HEADING_TEXT, orange);
+	rules(cl::TAKES_HEADING, 48, cl::WIDTH);
+	for (int i = 0; i < 8; i++) p += rect(cl::slot(i), 3, field);
+	p += rect(cl::PLATE, 3, plate);
+	caption("TO DRUM", (cl::TRIG + cl::VELOCITY) / 2, cl::GROUP_CAPTIONS);
+	caption("AUDIO IN", (cl::IN_LEFT + cl::IN_RIGHT) / 2, cl::GROUP_CAPTIONS);
+	caption("AUDIO OUT", (cl::OUT_LEFT + cl::OUT_RIGHT) / 2, cl::GROUP_CAPTIONS);
+	label("TRIG", cl::TRIG, cl::JACK_LABELS);
+	label("VEL", cl::VELOCITY, cl::JACK_LABELS);
+	label("L", cl::IN_LEFT, cl::JACK_LABELS);
+	label("R", cl::IN_RIGHT, cl::JACK_LABELS);
+	label("L", cl::OUT_LEFT, cl::JACK_LABELS);
+	label("R", cl::OUT_RIGHT, cl::JACK_LABELS);
+	write(res + "/Capture.svg", cl::WIDTH, HEIGHT, p);
 }

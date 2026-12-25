@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "DrumCvScreen.hpp"
+#include "Drawing.hpp"
 #include "DrumCvLayout.hpp"
 
+using namespace drawing;
 using namespace drumcvlayout;
 using drumcv::COLUMNS;
 using drumcv::Range;
@@ -11,31 +13,9 @@ using drumcv::STRENGTHS;
 
 namespace {
 
-// NanoVG sizes a font by its full height, which in Manrope is 1.366 em.
-constexpr float EM = 1.366f;
 constexpr float PAD = 6;
 // Knobs turn from seven o'clock to five o'clock. NanoVG's angles start at three.
 constexpr float KNOB_START = 0.75f * M_PI, KNOB_SWEEP = 1.5f * M_PI;
-
-const NVGcolor INK = nvgRGB(0xe8, 0xe8, 0xe7), QUIET = nvgRGB(0xbb, 0xb8, 0xb6), ORANGE = nvgRGB(0xf0, 0x8a, 0x3c), LAVENDER = nvgRGB(0xb6, 0x9c, 0xf0);
-const NVGcolor PANEL = nvgRGB(0x23, 0x20, 0x1e), PLATE = nvgRGB(0x40, 0x3c, 0x38), DARK = nvgRGB(0x09, 0x08, 0x07);
-
-void text(NVGcontext* vg, const std::string& s, float x, float y, float size, int align, NVGcolor color) {
-	nvgFontSize(vg, size * EM);
-	nvgTextLetterSpacing(vg, 0);
-	nvgTextAlign(vg, align | NVG_ALIGN_MIDDLE);
-	nvgFillColor(vg, color);
-	nvgText(vg, x, y, s.c_str(), NULL);
-}
-
-void box(NVGcontext* vg, Rect r, NVGcolor color) {
-	nvgBeginPath(vg);
-	nvgRoundedRect(vg, r.x, r.y, r.w, r.h, 3);
-	nvgFillColor(vg, color);
-	nvgFill(vg);
-}
-
-Point center(Rect r) { return {r.x + r.w / 2, r.y + r.h / 2}; }
 
 float angleAt(float position) { return KNOB_START + KNOB_SWEEP * position; }
 
@@ -46,13 +26,6 @@ void arc(NVGcontext* vg, Point c, float from, float to, NVGcolor color) {
 	nvgStrokeWidth(vg, RING_WIDTH);
 	nvgStrokeColor(vg, color);
 	nvgStroke(vg);
-}
-
-void dot(NVGcontext* vg, float x, float y, float radius, NVGcolor color) {
-	nvgBeginPath(vg);
-	nvgCircle(vg, x, y, radius);
-	nvgFillColor(vg, color);
-	nvgFill(vg);
 }
 
 /** From the knob's voltage to where the hardest hit lands, with a dot there. */

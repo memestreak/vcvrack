@@ -10,4 +10,5 @@ void init(Plugin* p) {
 	p->addModel(modelPadStrip);
 	p->addModel(modelCv8);
 	p->addModel(modelDrumCv);
+	p->addModel(modelCapture);
 }

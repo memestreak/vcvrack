@@ -1,0 +1,69 @@
+# Capture
+
+Records one to eight takes of a drum sound and saves them as one-shots for a
+sampler. It plays the drum itself, so it works with hardware as well as with
+sounds inside Rack.
+
+![Capture](capture.png)
+
+## Patching
+
+- **TRIG** and **VEL** go to the drum. For hardware, patch them to TRIG IN and
+  VELOCITY on [Drum CV](drum-cv.md), and set both modules to VARIATION or both to
+  VELOCITY.
+- **AUDIO IN** is the drum's sound. With one cable, in L or R, the takes are mono.
+- **AUDIO OUT** is that sound, and the takes when you play them.
+
+## Recording
+
+- **LAYERS** is how many takes to record next. Changing it leaves the takes you
+  have.
+- **LAYERS DIFFER BY** says how. In **VARIATION** every hit is at 10 V. In
+  **VELOCITY** they go up in even steps from 0.1 V for take 1 to 10 V for the
+  last. Eight layers then match Drum CV's eight strength buttons. If the softest
+  takes can't be heard, raise the softest voltage in the right-click menu.
+- **CAPTURE** listens to the noise for a moment, then plays and records each hit
+  until it is silent. Pressing it again cancels.
+
+A new recording replaces the takes. **Bring back previous takes** in the
+right-click menu swaps them back, until the next recording. A recording that is
+canceled or hears nothing changes nothing.
+
+Every take starts 1 ms before its sound, however long the drum and the audio
+interface took to answer. It ends when the sound has been below the silence level,
+or close to the noise, for 0.3 seconds. The menu sets that level and the longest
+length.
+
+The line under the takes warns if one was clipped, or cut off at the longest
+length.
+
+## Takes
+
+- Click a take to hear it. **PLAY ALL** plays them in order.
+- Right-click a take to record only that one again, at the velocity it had.
+- All the takes are played and saved, whatever LAYERS says by then.
+
+## Saving
+
+**SAVE** makes a new folder with the sound's name and the next free number, so there
+is no need to type one. The name gets small letters, and underscores for spaces.
+How the takes were recorded shows in the names too:
+
+| Takes differ by | Folder | Files |
+| --- | --- | --- |
+| **VARIATION** | `low_tom-2` | `low_tom-2-1.wav`, `low_tom-2-2.wav` and so on |
+| **VELOCITY** | `low_tom-v-2` | `low_tom-2-v-1.wav` (the softest hit), `low_tom-2-v-2.wav` and so on |
+
+The number is one more than the highest that this name has so far, counted
+separately for the two kinds. Saving never replaces or removes anything. The line
+under the takes shows the new folder's name.
+
+Pressing **SAVE** again doesn't make a copy, as long as the takes, the name and the
+folder to save in are the same and the saved folder is still there.
+
+The files are 24-bit, at Rack's sample rate, and each is raised or lowered to a peak
+of -1 dB. The folders go into `Music/Magpie/one-shots` in your home folder, or
+another that you choose in the menu.
+
+The patch keeps the takes too, saved or not, and so does Rack's autosave. It doesn't
+keep the previous ones.
