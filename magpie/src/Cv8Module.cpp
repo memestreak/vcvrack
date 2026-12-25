@@ -72,17 +72,19 @@ void Cv8Module::send(const ProcessArgs& args, bool bypassed) {
 	int active = port.activeOut;
 	int rawTo = bypassed ? -1 : rawChannel.load();
 	bool testRunning = !bypassed && testing;
+	// The rest send digital silence, without the calibration's offset.
+	auto inUse = [&](int i) { return inputs[TO_INPUT + i].isConnected() || (testRunning && i == test.channel); };
 	Cv8Port::Frame frame = {};
 	for (int i = 0; i < CHANNELS; i++) {
 		float volts = bypassed ? 0.f : inputs[TO_INPUT + i].getVoltageSum();
 		if (testRunning && i == test.channel)
 			volts = test.test == Test::CALIBRATE ? calibrator.volts() : latency.volts();
-		bool clipped;
+		bool clipped = false;
 		if (i == rawTo) {
 			volts = rawVolts;
 			frame.samples[i] = rawToSample(volts, clipped);
 		}
-		else
+		else if (inUse(i))
 			frame.samples[i] = voltsToSample(volts, calibration[TO][i].load(), clipped);
 		if (clipped && i < active) clipTime[i] = CLIP_SECONDS;
 		lastTo[i] = i < active ? volts : 0.f;
@@ -97,6 +99,8 @@ void Cv8Module::send(const ProcessArgs& args, bool bypassed) {
 			setLights(FROM_LIGHT + 2 * i, lastFrom[i], dt);
 			lights[CLIP_LIGHT + i].setBrightness(clipTime[i] > 0.f);
 			clipTime[i] = std::max(clipTime[i] - dt, 0.f);
+			bool clipped;
+			port.idle[i] = inUse(i) ? voltsToSample(0.f, calibration[TO][i].load(), clipped) : 0.f;
 		}
 	}
 }
@@ -139,10 +143,6 @@ void Cv8Module::onSampleRateChange(const SampleRateChangeEvent& e) {
 
 void Cv8Module::setCalibration(Direction direction, int channel, Calibration c) {
 	calibration[direction][channel] = c;
-	if (direction == TO) {
-		bool clipped;
-		port.idle[channel] = voltsToSample(0.f, c, clipped);
-	}
 }
 
 void Cv8Module::resetCalibration() {

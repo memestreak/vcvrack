@@ -25,7 +25,7 @@ struct Cv8Port : rack::audio::Port {
 	Buffer toDevice, fromDevice;
 	/** How many channels the device has for us now. 0 without a device. */
 	std::atomic<int> activeOut{0}, activeIn{0};
-	/** What to send when the engine has nothing: 0 V at each jack. */
+	/** What to send when the engine has nothing: 0 V at each jack in use. */
 	std::atomic<float> idle[cv8::CHANNELS];
 
 	Cv8Port(rack::engine::Module* module);
