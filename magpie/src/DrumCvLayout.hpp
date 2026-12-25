@@ -45,8 +45,8 @@ constexpr Rect OUT_PLATE{47.4f, 304, 394.6f, 68};
 constexpr Rect NOTE{OUT_PLATE.x, 278.5f, OUT_PLATE.w, 20};
 constexpr float NOTE_PAD = 6;
 
-/** The CVs' numbers are below their jacks. The trigger's label is above, as TRIG IN's is. */
-constexpr float OUT_HEADING = 314, OUT_JACKS = 336, OUT_LABELS = 357, TRIG_OUT_LABEL = OUT_JACKS - (IN_JACKS - IN_LABELS);
+/** The CVs' numbers are below their jacks. The trigger's label is above, in line with the heading. */
+constexpr float OUT_HEADING = 314, OUT_JACKS = 336, OUT_LABELS = 357, TRIG_OUT_LABEL = OUT_HEADING;
 
 /** A box of this size around a center. */
 constexpr Rect around(float x, float y, float w, float h) { return {x - w / 2, y - h / 2, w, h}; }
