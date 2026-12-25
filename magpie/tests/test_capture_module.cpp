@@ -7,6 +7,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "CaptureModule.hpp"
+#include "CaptureScreen.hpp"
+#include "ScreenWidget.hpp"
 #include "check.hpp"
 
 using namespace rack;
@@ -497,6 +499,49 @@ static void testSaving(const std::string& folder) {
 	CHECK(copy->getText(M::NAME_TEXT) == "Tom: low" && copy->getSilenceDb() == -50 && copy->getLongestSeconds() == 20 && copy->getSoftestVolts() == 0.5f);
 }
 
+static void testDraggingOut(const std::string& folder) {
+	typedef std::vector<std::string> Paths;
+	M* m = newModule(6);
+	Drum drum{m};
+	connect(m, true, false);
+	const std::string SOUNDS = folder + "/dragged";
+	m->setFolder(SOUNDS);
+	CHECK(m->getFiles({0}).empty() && (m->getFiles({0, 1, 2}).empty()) && !system::exists(SOUNDS));
+	m->setLayers(3);
+	m->setMode(M::VELOCITY);
+	m->pressCapture();
+	CHECK(m->getFiles({0}).empty());
+	drum.finish();
+
+	// It saves first, even without a name, and then only once.
+	Paths all = {SOUNDS + "/untitled-v-1/untitled-1-v-1.wav", SOUNDS + "/untitled-v-1/untitled-1-v-2.wav", SOUNDS + "/untitled-v-1/untitled-1-v-3.wav"};
+	CHECK(m->getFiles({1}) == Paths{all[1]} && m->getStatus().text == "Saved untitled-v-1");
+	CHECK((m->getFiles({0, 1, 2}) == all) && (m->getFiles({0, 2, 5}) == Paths{all[0], all[2]}) && m->getFiles({2}) == Paths{all[2]} && m->getFiles({3}).empty());
+	for (int i = 0; i < 3; i++) CHECK(readTake(all[i]).frames() == m->getTake(i)->frames());
+	CHECK(system::getEntries(SOUNDS).size() == 1 && m->save() == SaveResult::NO_NAME);
+
+	// A name makes it a new sound, which SAVE and dragging share.
+	m->editText(M::NAME_TEXT, "Low Tom");
+	CHECK(m->save() == SaveResult::SAVED && m->getFiles({0}) == Paths{SOUNDS + "/low_tom-v-1/low_tom-1-v-1.wav"});
+	CHECK(m->save() == SaveResult::ALREADY_SAVED && system::getEntries(SOUNDS).size() == 2);
+	// A file that is gone, although its folder isn't.
+	CHECK(system::remove(SOUNDS + "/low_tom-v-1/low_tom-1-v-2.wav"));
+	CHECK(m->getFiles({1}) == Paths{SOUNDS + "/low_tom-v-2/low_tom-2-v-2.wav"} && system::isFile(SOUNDS + "/low_tom-v-2/low_tom-2-v-2.wav"));
+	// Variations, and a new take.
+	m->setMode(M::VARIATION);
+	drum.capture();
+	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-1/low_tom-1-3.wav"});
+	m->retake(2);
+	drum.finish();
+	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-2/low_tom-2-3.wav"});
+
+	// A save that fails gives nothing to drag.
+	drum.capture();
+	CHECK(chmod(SOUNDS.c_str(), 0555) == 0);
+	CHECK((m->getFiles({0, 1, 2}).empty()) && m->getStatus().warns);
+	CHECK(chmod(SOUNDS.c_str(), 0755) == 0);
+}
+
 static void testPanel() {
 	delete modelCapture->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(5);
@@ -507,14 +552,18 @@ static void testPanel() {
 		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
 	Drum drum{m};
 	connect(m, true, false);
-	auto click = [&](float x, float y) {
+	auto click = [&](float x, float y, int mods = 0) {
 		widget::EventContext context;
 		widget::Widget::ButtonEvent e;
 		e.context = &context;
 		e.pos = math::Vec(x, y);
 		e.button = GLFW_MOUSE_BUTTON_LEFT;
 		e.action = GLFW_PRESS;
+		e.mods = mods;
 		widget->Widget::onButton(e); // ModuleWidget's own needs a rack
+		// The release, as Rack tells it to what was pressed.
+		if (context.target) context.target->onDragStart(widget::Widget::DragStartEvent());
+		if (context.target) context.target->onDragEnd(widget::Widget::DragEndEvent());
 		widget->step();
 	};
 	click(20, 67);
@@ -539,13 +588,49 @@ static void testPanel() {
 	click(136, 252);
 	drum.step();
 	CHECK(!m->isPlayingAll());
+
+	// Choosing takes plays nothing.
+	CaptureScreen* screen = nullptr;
+	for (widget::Widget* child : widget->children)
+		if (auto* display = dynamic_cast<ScreenWidget<CaptureScreen>*>(child)) screen = &display->screen;
+	CHECK(screen);
+	typedef std::vector<int> Slots;
+	auto chosen = [&]() { return screen->selection.slots(); };
+	auto silent = [&]() { drum.step(); return m->activeSlot() == -1; };
+	auto slotX = [](int slot) { return 34 + 57.f * slot; };
+	click(slotX(0), 137, RACK_MOD_CTRL);
+	click(slotX(2), 137, RACK_MOD_CTRL);
+	CHECK(chosen() == (Slots{0, 2}) && silent());
+	click(slotX(0), 137, RACK_MOD_CTRL);
+	CHECK(chosen() == Slots{2} && silent());
+	click(slotX(2), 137, RACK_MOD_CTRL);
+	CHECK(chosen().empty() && silent());
+	click(slotX(3), 137, GLFW_MOD_SHIFT); // there is no take
+	CHECK(chosen().empty() && silent());
+	click(slotX(2), 137, GLFW_MOD_SHIFT);
+	click(slotX(0), 137, GLFW_MOD_SHIFT);
+	CHECK(chosen() == (Slots{0, 1, 2}) && silent());
+	// A plain click plays, also a chosen take, and ends the choice. It starts a range.
+	click(slotX(1), 137);
+	drum.step();
+	CHECK(chosen().empty() && m->activeSlot() == 1);
+	drum.run(0.3f);
+	click(slotX(2), 137, GLFW_MOD_SHIFT);
+	CHECK(chosen() == (Slots{1, 2}) && silent());
+	// A new take isn't the one that was chosen.
+	m->retake(1);
+	drum.finish();
+	widget->step();
+	CHECK(chosen() == Slots{2});
 	click(206, 252);
 	CHECK(m->getStatus().text == "Type a name at the top first");
 }
 
 int main() {
 	const char* temp = getenv("TMPDIR");
-	std::string base = std::string(temp ? temp : "/tmp") + "/capture-test-XXXXXX";
+	std::string base = temp ? temp : "/tmp";
+	if (base.back() == '/') base.pop_back(); // as macOS sets it
+	base += "/capture-test-XXXXXX";
 	CHECK(mkdtemp(&base[0]));
 	asset::userDir = base;
 
@@ -566,6 +651,7 @@ int main() {
 	testPlaying();
 	testFiles(base);
 	testSaving(base);
+	testDraggingOut(base);
 	testPanel();
 	system::removeRecursively(base);
 	printf("capture module: %d checks passed\n", checks);

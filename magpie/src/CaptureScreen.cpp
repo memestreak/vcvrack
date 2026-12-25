@@ -83,13 +83,15 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	for (int i = 0; i < SLOTS; i++) {
 		Rect slot = layout::slot(i);
 		bool used = takes[i] || i < layers; // or about to be
+		bool chosen = takes[i] && selection.chosen[i];
+		if (chosen) box(vg, slot, nvgTransRGBAf(INK, 0.2f));
 		text(vg, rack::string::f("%d", i + 1), slot.x + 5, slot.y + 8, layout::LABEL_TEXT, NVG_ALIGN_LEFT, faintUnless(used, INK));
 		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing, velocityMode ? LAVENDER : ORANGE));
-		if (i != active) continue;
+		if (i != active && !chosen) continue;
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, slot.x + 0.75f, slot.y + 0.75f, slot.w - 1.5f, slot.h - 1.5f, 2.5f);
 		nvgStrokeWidth(vg, 1.5f);
-		nvgStrokeColor(vg, ORANGE);
+		nvgStrokeColor(vg, i == active ? ORANGE : INK);
 		nvgStroke(vg);
 	}
 

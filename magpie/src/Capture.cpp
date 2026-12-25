@@ -6,6 +6,7 @@
 #include "CaptureLayout.hpp"
 #include "CaptureModule.hpp"
 #include "CaptureScreen.hpp"
+#include "DragOut.hpp"
 #include "Jack.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
@@ -39,6 +40,53 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
+/** A take. A click plays it. With Shift or Cmd (Ctrl on Windows and Linux) it
+chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone. */
+struct TakeArea : widget::OpaqueWidget {
+	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
+	int slot = 0;
+	M* module = nullptr;
+	Selection* selection = nullptr;
+	/** What the button that is down can still do. */
+	bool canPlay = false, canDrag = false;
+	math::Vec moved;
+
+	void play() {
+		selection->clear(slot);
+		module->playTake(slot);
+	}
+
+	void onButton(const ButtonEvent& e) override {
+		if (e.action != GLFW_PRESS || (e.button != GLFW_MOUSE_BUTTON_LEFT && e.button != GLFW_MOUSE_BUTTON_RIGHT)) return;
+		e.consume(this);
+		bool right = e.button == GLFW_MOUSE_BUTTON_RIGHT, usable = bool(module->getTake(slot));
+		bool toggles = !right && (e.mods & RACK_MOD_CTRL);
+		canPlay = canDrag = false;
+		if (right) addSlotItems(createMenu(), module, slot);
+		else if (!usable) return;
+		else if (toggles) selection->toggle(slot);
+		else if (e.mods & GLFW_MOD_SHIFT) selection->chooseTo(slot);
+		// The start of a drag looks the same, so a chosen take waits for the release.
+		else if (selection->chosen[slot]) canPlay = true;
+		else play();
+		// Not the take that this click has just left out.
+		canDrag = !right && (!toggles || selection->chosen[slot]);
+	}
+	void onDragStart(const DragStartEvent& e) override { moved = math::Vec(); }
+	void onDragMove(const DragMoveEvent& e) override {
+		moved = moved.plus(e.mouseDelta);
+		if (!canDrag || moved.norm() < CLICK_DISTANCE) return;
+		canPlay = canDrag = false; // only one try for each press
+		if (!dragout::isSupported()) return;
+		std::vector<std::string> files = module->getFiles(selection->chosen[slot] ? selection->slots() : std::vector<int>{slot});
+		if (!files.empty()) dragout::start(files);
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (canPlay) play();
+		canPlay = canDrag = false;
+	}
+};
+
 struct CaptureWidget : app::ModuleWidget {
 	ScreenWidget<CaptureScreen>* display;
 	TextBox* name;
@@ -67,8 +115,10 @@ struct CaptureWidget : app::ModuleWidget {
 			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
 			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
 			for (int i = 0; i < SLOTS; i++) {
-				addClick(slot(i), [=]() { module->playTake(i); });
-				addClick(slot(i), [=]() { addSlotItems(createMenu(), module, i); }, GLFW_MOUSE_BUTTON_RIGHT);
+				auto* take = addArea<TakeArea>(slot(i));
+				take->slot = i;
+				take->module = module;
+				take->selection = &display->screen.selection;
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
 			addClick(PLAY_ALL, [=]() { module->pressPlayAll(); });
@@ -98,7 +148,10 @@ struct CaptureWidget : app::ModuleWidget {
 			s.showsNameHint = name->text.empty() && APP->event->getSelectedWidget() != name;
 			s.layers = m->getLayers();
 			s.velocityMode = m->getMode() == M::VELOCITY;
-			for (int i = 0; i < SLOTS; i++) s.takes[i] = m->getTake(i);
+			for (int i = 0; i < SLOTS; i++) {
+				if (s.takes[i] != m->getTake(i)) s.selection.drop(i);
+				s.takes[i] = m->getTake(i);
+			}
 			s.active = m->activeSlot();
 			s.recording = m->isRecording();
 			s.replacing = m->isReplacingAll();
