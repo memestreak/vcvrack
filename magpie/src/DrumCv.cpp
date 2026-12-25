@@ -388,9 +388,8 @@ adjustment, so the control only hears of the click once the mouse has moved. */
 template <class Control>
 struct ResetsAmount : Control {
 	static constexpr float CLICK_DISTANCE = 3; // the mouse may move this much in a click
-	/** 0 for the trigger, or a CV from 1 to 10. */
+	/** The CV, from 1 to 10. */
 	int column = 0;
-	bool canDrag = true;
 
 	void onButton(const widget::Widget::ButtonEvent& e) override {
 		if (e.action == GLFW_PRESS)
@@ -407,7 +406,7 @@ struct ResetsAmount : Control {
 	void onDragMove(const widget::Widget::DragMoveEvent& e) override {
 		if (maybeClick) {
 			moved = moved.plus(e.mouseDelta);
-			if (!canDrag || moved.norm() <= CLICK_DISTANCE) return;
+			if (moved.norm() <= CLICK_DISTANCE) return;
 			maybeClick = false;
 			widget::Widget::DragStartEvent start;
 			start.context = e.context;
@@ -423,16 +422,12 @@ struct ResetsAmount : Control {
 		}
 		maybeClick = false;
 		M* m = static_cast<M*>(this->module);
-		if (m && moved.norm() <= CLICK_DISTANCE) m->resetRing(column);
+		if (m && moved.norm() <= CLICK_DISTANCE) m->resetRing(column - 1);
 	}
 
 private:
 	bool withCommand = false, maybeClick = false;
 	Vec moved;
-};
-
-struct TriggerButton : ResetsAmount<HitButton> {
-	TriggerButton() { canDrag = false; }
 };
 
 /** A knob, a ring, or a voltage to drag. */
@@ -449,7 +444,7 @@ struct VoltsControl : ResetsAmount<app::Knob> {
 	void onHoverScroll(const HoverScrollEvent& e) override { if (covers(e.pos)) Knob::onHoverScroll(e); }
 	void onButton(const ButtonEvent& e) override { if (covers(e.pos)) ResetsAmount::onButton(e); }
 	void appendContextMenu(ui::Menu* menu) override {
-		if (!module || column == 0) return;
+		if (!module) return;
 		menu->addChild(new ui::MenuSeparator);
 		addColumnItems(menu, static_cast<M*>(module), column - 1);
 	}
@@ -481,7 +476,7 @@ struct Shade : widget::TransparentWidget {
 
 struct DrumCvWidget : app::ModuleWidget {
 	Display* display;
-	/** For each mode. In VARIATION the trigger, column 0, has none. */
+	/** For each CV, by mode. */
 	std::vector<VoltsControl*> rings[2];
 	/** For each CV, the amount of its input. */
 	std::vector<VoltsControl*> cvRings;
@@ -509,7 +504,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		addParam(control);
 		return control;
 	}
-	/** Around the knob, or the trigger button. */
+	/** Around the knob. */
 	void addRing(M* module, std::vector<VoltsControl*>& group, int column, int param) {
 		using namespace drumcvlayout;
 		VoltsControl* ring = addControl(module, column, param, around(knob(column).x, knob(column).y, COLUMN_WIDTH, COLUMN_WIDTH));
@@ -554,8 +549,6 @@ struct DrumCvWidget : app::ModuleWidget {
 		}
 
 		// Of each column's rings, only one can be seen and used, see update().
-		addRing(module, rings[M::VELOCITY], 0, M::TRIGGER_VELOCITY_PARAM);
-		addControl(module, 0, M::TRIGGER_PARAM, readout(0));
 		for (int c = 0; c < COLUMNS; c++) {
 			addRing(module, rings[M::VARIATION], c + 1, M::VARIATION_PARAM + c);
 			addRing(module, rings[M::VELOCITY], c + 1, M::VELOCITY_PARAM + c);
@@ -565,7 +558,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		}
 		addTexts(module);
 
-		TriggerButton* button = createParamCentered<TriggerButton>(Vec(), module, M::PLAY_PARAM);
+		HitButton* button = createParamCentered<HitButton>(Vec(), module, M::PLAY_PARAM);
 		button->lightId = M::HIT_LIGHT;
 		button->setRadius(KNOB_RADIUS);
 		button->box.pos = Vec(knob(0).x, knob(0).y).minus(button->box.size.div(2));
@@ -628,7 +621,7 @@ struct DrumCvWidget : app::ModuleWidget {
 			if (ring->isInUse()) s.ringInUse = ring->column;
 		};
 		for (int mode : {M::VARIATION, M::VELOCITY})
-			for (VoltsControl* ring : rings[mode]) show(ring, mode == s.velocityMode && !(ring->column > 0 && s.patched[ring->column - 1]));
+			for (VoltsControl* ring : rings[mode]) show(ring, mode == s.velocityMode && !s.patched[ring->column - 1]);
 		for (VoltsControl* ring : cvRings) show(ring, s.patched[ring->column - 1]);
 		for (int c = 0; c < COLUMNS; c++) labels[c]->color.a = s.columns[c].used ? 1.f : DrumCvScreen::FAINT;
 	}

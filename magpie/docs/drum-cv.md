@@ -22,8 +22,6 @@ sampling it. It is meant for hardware: patch its outputs to
   [below](#cv-inputs).
 - The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
   over the module, unless you are typing in a label or the note.
-- The number under **TRIG** is the trigger's height, for drums that play harder
-  with a higher one. Drag it.
 
 ## Basimilus Iteritas sounds
 
@@ -63,15 +61,12 @@ double-click it to reset it, or right-click it to type. While the mouse is on it
 the number below is the ring's.
 
 **Cmd-click** a knob or its ring (Ctrl-click on Windows and Linux) to set the
-amount that shows, variation or velocity, to 0. The knob stays where it is. On the
-trigger button this resets the trigger's velocity amount, without playing a hit.
-Cmd-drag is still Rack's fine adjustment.
+amount that shows, variation or velocity, to 0. The knob stays where it is. Cmd-drag is still Rack's fine adjustment.
 
 - **VARIATION**, the default. Every hit is off by a random part of this amount, up
   or down. The velocity amounts wait unused.
 - **VELOCITY**. The knob is the softest hit, and the dot on the ring is where the
-  hardest one lands. Strengths in between are in proportion, and the trigger has a
-  ring of its own. The same strength always gives the same voltages. To add the
+  hardest one lands. Strengths in between are in proportion. The same strength always gives the same voltages. To add the
   random variation here as well, right-click **VELOCITY** or the panel and turn on
   **Add variation in velocity mode**.
 
@@ -82,8 +77,12 @@ steps from soft to hard. The trigger button and the **TRIG IN** jack play the
 hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
 their strength, from 10 V for the hardest to 0 V for the softest.
 
+The trigger rises with the strength too, from 4 V to 8 V, because some drums play
+harder for a higher trigger, such as SSF's Metalloid. The others need no more than
+that it is high enough. In VARIATION the trigger is always 5 V.
+
 **RESET** sets all the rings you see to zero, in one undo step: the variation, or
-the velocity with the trigger's. The knobs and the other mode's amounts stay.
+the velocity. The knobs and the other mode's amounts stay.
 To reset either one in any mode, right-click its button, **VARIATION** or
 **VELOCITY**, or the panel.
 
@@ -114,7 +113,7 @@ voltages are steady until the trigger ends.
 
 At any other time a knob you turn, or a CV input, changes its voltage at once, without waiting for a
 hit, so you hear it while a sound still rings. What the last hit added for velocity
-or variation stays added. Rings and the trigger's height count from the next hit.
+or variation stays added. Rings count from the next hit.
 
 - A hit during the trigger ends it and starts over.
 - A hit during the wait replaces the one that was waiting, and the wait starts

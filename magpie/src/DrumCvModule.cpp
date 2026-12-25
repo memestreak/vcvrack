@@ -35,10 +35,8 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 	for (int first : {VOLTS_PARAM, VELOCITY_PARAM, VARIATION_PARAM})
 		for (int c = 0; c < COLUMNS; c++)
 			configParam(first + c, 0.f, 1.f, 0.f, "", " V"); // see updateQuantities()
-	configParam(TRIGGER_PARAM, 0.f, HIGHEST_TRIGGER, DEFAULT_TRIGGER, "Trigger", " V");
-	configParam(TRIGGER_VELOCITY_PARAM, -TRIGGER_RANGE.mostVelocity(), TRIGGER_RANGE.mostVelocity(), 0.f, "Trigger velocity amount", " V");
 	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Hits change by", {"Variation", "Velocity"});
-	for (int param : {TRIGGER_PARAM, TRIGGER_VELOCITY_PARAM, MODE_PARAM}) paramQuantities[param]->randomizeEnabled = false;
+	paramQuantities[MODE_PARAM]->randomizeEnabled = false;
 	configButton(PLAY_PARAM, "Play a hit");
 	for (int c = 0; c < COLUMNS; c++) configParam(CV_AMOUNT_PARAM + c, -1.f, 1.f, 0.f, "", "%", 0.f, 100.f)->randomizeEnabled = false;
 	// What a Cmd-click does, for the tooltips.
@@ -47,8 +45,7 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 		paramQuantities[VOLTS_PARAM + c]->description = click + " resets the amount that its ring shows";
 		for (int first : {VELOCITY_PARAM, VARIATION_PARAM, CV_AMOUNT_PARAM}) paramQuantities[first + c]->description = click + " resets it";
 	}
-	paramQuantities[TRIGGER_VELOCITY_PARAM]->description = click + " resets it";
-	paramQuantities[PLAY_PARAM]->description = "Space plays a hit too, with the mouse anywhere over the module\n" + click + " resets the trigger's velocity amount if it shows";
+	paramQuantities[PLAY_PARAM]->description = "Space plays a hit too, with the mouse anywhere over the module";
 	configInput(TRIG_INPUT, "Trigger");
 	configInput(VELOCITY_INPUT, "Velocity");
 	configOutput(TRIG_OUTPUT, "Trigger");
@@ -89,7 +86,8 @@ void DrumCvModule::processHits(float dt) {
 		CvInputs noCv = getCvInputs();
 		noCv.volts = {};
 		const auto limits = getLimits();
-		player.hit(makeHit(withInputs(getSettings(), noCv, {}), limits, hardness, {}), makeHit(getPlayed(), limits, hardness, offsets));
+		const float trigger = getMode() == VELOCITY ? triggerFor(hardness) : STEADY_TRIGGER;
+		player.hit(makeHit(withInputs(getSettings(), noCv, {}), limits, hardness, {}, trigger), makeHit(getPlayed(), limits, hardness, offsets, trigger));
 	};
 	auto start = [&](float hardness, float followSeconds) {
 		offsets = getMode() == VARIATION || velocityVaries ? random.nextOffsets() : Numbers{};
@@ -193,8 +191,6 @@ Settings DrumCvModule::getSettings() {
 		s.velocity[c] = params[VELOCITY_PARAM + c].getValue();
 		s.variation[c] = params[VARIATION_PARAM + c].getValue();
 	}
-	s.trigger = params[TRIGGER_PARAM].getValue();
-	s.triggerVelocity = params[TRIGGER_VELOCITY_PARAM].getValue();
 	return s;
 }
 
@@ -305,8 +301,6 @@ void DrumCvModule::changeProgram(const Program& from, const Program& to) {
 		change(VARIATION_PARAM + c, a.variation[c], b.variation[c]);
 		change(CV_AMOUNT_PARAM + c, from.cvAmounts[c], to.cvAmounts[c]);
 	}
-	change(TRIGGER_PARAM, a.trigger, b.trigger);
-	change(TRIGGER_VELOCITY_PARAM, a.triggerVelocity, b.triggerVelocity);
 }
 
 void DrumCvModule::edit(const std::string& name, const Program& to, bool editsLabels, bool editsNote) {
@@ -358,11 +352,7 @@ void DrumCvModule::loadSound(const SoundPreset& sound) {
 }
 
 static Settings withoutAmounts(Settings s, DrumCvModule::Mode mode) {
-	if (mode == DrumCvModule::VARIATION) s.variation = {};
-	else {
-		s.velocity = {};
-		s.triggerVelocity = 0;
-	}
+	(mode == DrumCvModule::VARIATION ? s.variation : s.velocity) = {};
 	return s;
 }
 
@@ -380,23 +370,21 @@ void DrumCvModule::resetAmounts(Mode mode) {
 
 /** Sets the amount that a ring shows to 0. Returns whether it wasn't yet. */
 static bool clearRing(Program& p, DrumCvModule::Mode mode, bool patched, int column) {
-	if (column == 0 && mode == DrumCvModule::VARIATION) return false; // the trigger doesn't vary
 	Numbers& amounts = patched ? p.cvAmounts : mode == DrumCvModule::VARIATION ? p.settings.variation : p.settings.velocity;
-	float& amount = column == 0 ? p.settings.triggerVelocity : amounts[column - 1];
-	if (amount == 0) return false;
-	amount = 0;
+	if (amounts[column] == 0) return false;
+	amounts[column] = 0;
 	return true;
 }
 
 void DrumCvModule::resetRings() {
 	Program p = getProgram();
 	bool changed = false;
-	for (int column = 0; column <= COLUMNS; column++) changed |= clearRing(p, getMode(), column > 0 && isPatched(column - 1), column);
+	for (int c = 0; c < COLUMNS; c++) changed |= clearRing(p, getMode(), isPatched(c), c);
 	if (changed) edit("reset rings", p); // no empty undo step
 }
 
 void DrumCvModule::resetRing(int column) {
-	const bool patched = column > 0 && isPatched(column - 1);
+	const bool patched = isPatched(column);
 	Program p = getProgram();
 	if (clearRing(p, getMode(), patched, column))
 		edit(patched ? "reset CV amount" : getMode() == VARIATION ? "reset variation" : "reset velocity", p);

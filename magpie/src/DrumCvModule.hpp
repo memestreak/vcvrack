@@ -15,9 +15,9 @@ struct DrumCvModule : TextModule {
 		VOLTS_PARAM,
 		VELOCITY_PARAM = VOLTS_PARAM + drumcv::COLUMNS,
 		VARIATION_PARAM = VELOCITY_PARAM + drumcv::COLUMNS,
-		TRIGGER_PARAM = VARIATION_PARAM + drumcv::COLUMNS,
-		TRIGGER_VELOCITY_PARAM,
-		MODE_PARAM,
+		/** The trigger's height and velocity amount, up to version 2.5.4. Unused now. */
+		OLD_TRIGGER_PARAMS = VARIATION_PARAM + drumcv::COLUMNS,
+		MODE_PARAM = OLD_TRIGGER_PARAMS + 2,
 		PLAY_PARAM,
 		CV_AMOUNT_PARAM,
 		PARAMS_LEN = CV_AMOUNT_PARAM + drumcv::COLUMNS
@@ -78,12 +78,11 @@ struct DrumCvModule : TextModule {
 	as far as the new ranges allow. */
 	void loadModule(const drumcv::ModulePreset& preset);
 	void loadSound(const drumcv::SoundPreset& sound);
-	/** Sets all variation amounts to 0, or all velocity amounts with the trigger's. */
+	/** Sets all variation amounts to 0, or all velocity amounts. */
 	void resetAmounts(Mode mode);
 	/** Sets the amounts that the rings show to 0, and leaves those that wait unused. */
 	void resetRings();
-	/** Sets the amount that one ring shows to 0. Column 0 is the trigger, 1 to 10 are the
-	CVs. */
+	/** Sets the amount that a CV's ring shows to 0. */
 	void resetRing(int column);
 	/** Whether there is anything for resetAmounts() to do. */
 	bool hasAmounts(Mode mode);

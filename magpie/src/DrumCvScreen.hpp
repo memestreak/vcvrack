@@ -20,8 +20,8 @@ struct DrumCvScreen {
 	drumcv::Numbers cvAmounts = {};
 	/** How bright each strength button still is from being pressed, from 0 to 1. */
 	std::array<float, drumcv::STRENGTHS> pressed = {};
-	/** The column whose ring is in use, so that its amount shows, or -1. Column 0 is
-	the trigger, and the CVs are 1 to 10. */
+	/** The column whose ring is in use, so that its amount shows, or -1.
+	The CVs are 1 to 10. */
 	int ringInUse = -1;
 
 	/** How strong something that isn't used is drawn. */

@@ -19,8 +19,10 @@ namespace drumcv {
 
 constexpr int COLUMNS = 10;
 constexpr float LIMIT_VOLTS = 10.f, SMALLEST_RANGE = 0.1f;
-/** The trigger's height goes from 0 V to HIGHEST_TRIGGER. Some drums play harder for a higher one. */
-constexpr float DEFAULT_TRIGGER = 5.f, HIGHEST_TRIGGER = 10.f;
+/** The trigger's height. By velocity it goes from SOFTEST_TRIGGER to HARDEST_TRIGGER,
+because some drums play harder for a higher one. SSF's Metalloid is loudest from 8 V
+up. The rest only need it to be high enough, up to 2.5 V. */
+constexpr float STEADY_TRIGGER = 5.f, SOFTEST_TRIGGER = 4.f, HARDEST_TRIGGER = 8.f;
 /** The most characters in a column's label. */
 constexpr int LABEL_LENGTH = 8;
 
@@ -47,8 +49,6 @@ struct Range {
 	float mostVelocity() const { return size(); }
 	float mostVariation() const { return size() / 2; }
 };
-
-constexpr Range TRIGGER_RANGE(0.f, HIGHEST_TRIGGER);
 
 /** One CV: its name, its range, and whether the drum has it at all. */
 struct Column {
@@ -90,11 +90,9 @@ struct Settings {
 	Numbers velocity = {};
 	/** Each hit is off by a random part of this, up or down. */
 	Numbers variation = {};
-	float trigger = DEFAULT_TRIGGER, triggerVelocity = 0.f;
 
 	bool operator==(const Settings& other) const {
-		return volts == other.volts && velocity == other.velocity && variation == other.variation
-			&& trigger == other.trigger && triggerVelocity == other.triggerVelocity;
+		return volts == other.volts && velocity == other.velocity && variation == other.variation;
 	}
 };
 
@@ -106,8 +104,6 @@ inline void clampSettings(Settings& s, const Columns& columns) {
 		s.velocity[c] = within(s.velocity[c], range.mostVelocity());
 		s.variation[c] = std::max(within(s.variation[c], range.mostVariation()), 0.f);
 	}
-	s.trigger = TRIGGER_RANGE.clamp(s.trigger);
-	s.triggerVelocity = within(s.triggerVelocity, TRIGGER_RANGE.mostVelocity());
 }
 
 /** Everything that a preset or an edit can change. */
@@ -142,13 +138,13 @@ struct Hit {
 
 /** `hardness` is 1 for the hardest hit and 0 for the softest, which is the knobs
 alone. `offsets` are random, from -1 to 1, or all 0 for no variation. */
-inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, float hardness, const Numbers& offsets) {
+inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, float hardness, const Numbers& offsets, float trigger = STEADY_TRIGGER) {
 	Hit hit;
+	hit.trigger = trigger;
 	for (int c = 0; c < COLUMNS; c++) {
 		hit.shifts[c] = s.velocity[c] * hardness + s.variation[c] * offsets[c];
 		hit.volts[c] = limits[c].clamp(s.volts[c] + hit.shifts[c]);
 	}
-	hit.trigger = TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity * hardness);
 	return hit;
 }
 
@@ -172,6 +168,7 @@ inline Settings withInputs(Settings s, const CvInputs& inputs, const Numbers& cv
 /** The buttons 1 to 8, from the softest to the hardest, as MIDI velocity goes up. */
 constexpr int STRENGTHS = 8;
 inline float hardnessOf(int strength) { return strength / float(STRENGTHS - 1); }
+inline float triggerFor(float hardness) { return SOFTEST_TRIGGER + (HARDEST_TRIGGER - SOFTEST_TRIGGER) * hardness; }
 inline float hardnessFromVelocity(float volts) { return std::min(std::max(volts / 10.f, 0.f), 1.f); }
 
 /** Random numbers from -1 to 1, the same ones for the same seed. */

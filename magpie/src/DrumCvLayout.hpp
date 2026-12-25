@@ -48,7 +48,7 @@ constexpr float OUT_HEADING = 314, OUT_LABELS = 328, OUT_JACKS = 348;
 /** A box of this size around a center. */
 constexpr Rect around(float x, float y, float w, float h) { return {x - w / 2, y - h / 2, w, h}; }
 constexpr Rect labelBox(int column) { return around(columnX(column), LABELS, COLUMN_WIDTH, LABEL_HEIGHT); }
-/** The knob, or in column 0 the trigger button. Both have a ring. */
+/** The knob, or in column 0 the trigger button. */
 constexpr Point knob(int column) { return {columnX(column), KNOBS}; }
 constexpr Rect readout(int column) { return around(columnX(column), READOUTS, READOUT_WIDTH, READOUT_HEIGHT); }
 constexpr Rect NOTE_BOX{NOTE_TEXT, NOTE.y, NOTE.x + NOTE.w - NOTE_TEXT, NOTE.h};

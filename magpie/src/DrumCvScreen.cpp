@@ -94,8 +94,6 @@ void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	box(vg, RESET, PLATE);
 	box(vg, VARIATION_MODE, PLATE);
 	box(vg, VELOCITY_MODE, PLATE);
-	arc(vg, knob(0), 0, 1, DARK);
-	if (velocityMode) drawVelocityRing(vg, knob(0), drumcv::TRIGGER_RANGE, settings.trigger, settings.triggerVelocity);
 	for (int c = 0; c < COLUMNS; c++) {
 		const Range& range = columns[c].range;
 		Point center = knob(c + 1);
@@ -127,13 +125,12 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 }
 
 std::string DrumCvScreen::readoutText(int column) const {
-	bool isTrigger = column == 0;
-	if (column != ringInUse) return voltsText("%.2f V", isTrigger ? settings.trigger : settings.volts[column - 1]);
-	if (!isTrigger && patched[column - 1]) {
+	if (column != ringInUse) return voltsText("%.2f V", settings.volts[column - 1]);
+	if (patched[column - 1]) {
 		int percent = std::round(100 * cvAmounts[column - 1]);
 		return rack::string::f(percent ? "%+d%%" : "%d%%", percent);
 	}
-	if (velocityMode) return voltsText("%+.2f V", isTrigger ? settings.triggerVelocity : settings.velocity[column - 1]);
+	if (velocityMode) return voltsText("%+.2f V", settings.velocity[column - 1]);
 	return voltsText("±%.2f V", settings.variation[column - 1]);
 }
 
@@ -144,8 +141,8 @@ void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	nvgFontFaceId(vg, medium);
 	drawDisplay(vg, MODULE, module, "Choose a module");
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
-	for (int c = 0; c <= COLUMNS; c++) {
-		bool used = c == 0 || columns[c - 1].used;
+	for (int c = 1; c <= COLUMNS; c++) {
+		bool used = columns[c - 1].used;
 		Point p = center(readout(c));
 		text(vg, readoutText(c), p.x, p.y, LABEL_TEXT, NVG_ALIGN_CENTER, nvgTransRGBAf(c == ringInUse ? amount : INK, used ? 1 : FAINT));
 	}
