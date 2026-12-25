@@ -15,6 +15,8 @@ struct CaptureScreen {
 	bool velocityMode = false;
 	std::array<capture::TakePtr, capture::SLOTS> takes;
 	capture::Selection selection;
+	/** The pad that TRIG IN plays. */
+	int selectedPad = 0;
 	/** The slot being recorded, played or hit, or -1. */
 	int active = -1;
 	bool recording = false, playingAll = false;

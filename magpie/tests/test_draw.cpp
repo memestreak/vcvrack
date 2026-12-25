@@ -219,8 +219,8 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	velocity.loadFile("res/JackVelocity.svg");
 	audio.loadFile("res/JackAudio.svg");
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
-	const std::pair<float, window::Svg*> jacks[] = {{cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
-	for (int i = 1; i < 6; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
+	const std::pair<float, window::Svg*> jacks[] = {{cl::TRIG_IN, &trigger}, {cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
+	for (int i = 1; i < 7; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
 
 	auto drum = [](float volts, float decay) {
 		auto take = std::make_shared<capture::Take>();
@@ -237,6 +237,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 			for (int i = 0; i < screen.layers; i++) screen.takes[i] = drum(side == 1 ? capture::velocityOf(i, 8, 0.1f) : 8 - i % 3, 3000 + 400 * (i * 7 % 4));
 		screen.recording = screen.replacing = side == 1;
 		screen.playingAll = side == 2;
+		screen.selectedPad = side;
 		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;
 		const char* status[] = {"Saved ultra-perc_snare-2", "Recording 3 of 8", "Too loud, clipped: take 1 3", "CAPTURE records 4 takes"};
 		screen.status = status[side];
