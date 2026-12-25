@@ -42,7 +42,8 @@ constexpr float IN_LABELS = 242, IN_JACKS = 261;
 constexpr Rect NOTE{8, 278.5f, 434, 20};
 constexpr float NOTE_CAPTION = 14, NOTE_TEXT = 66; // left edges
 
-constexpr Rect OUT_PLATE{8, 304, 434, 68};
+/** Behind the CVs' jacks, not the trigger's. */
+constexpr Rect OUT_PLATE{47.4f, 304, 394.6f, 68};
 constexpr float OUT_HEADING = 314, OUT_LABELS = 328, OUT_JACKS = 348;
 
 /** A box of this size around a center. */

@@ -92,6 +92,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
 	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
 	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS && dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+	// The plate is behind the CVs' jacks, and clear of the trigger's.
+	CHECK(dr::columnX(0) + JACK_RADIUS + 5 < dr::OUT_PLATE.x && dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
 
 	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
 	CHECK(modules.size() == 9);
