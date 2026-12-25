@@ -68,8 +68,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	namespace dr = drumcvlayout;
 	const int SCALE = 3, W = (2 * dr::WIDTH + 20) * SCALE;
 	const float ROW = HEIGHT + 20;
-	int bold = nvgCreateFont(vg, "bold", "res/fonts/Manrope-Bold.ttf");
-	CHECK(bold >= 0);
+	int bold = nvgCreateFont(vg, "bold", "res/fonts/Manrope-Bold.ttf"), mono = nvgCreateFont(vg, "mono", "res/fonts/SpaceMono-Regular.ttf");
+	CHECK(bold >= 0 && mono >= 0);
 	window::Svg panel, jack, velocityJack, cvJack;
 	panel.loadFile("res/DrumCv.svg");
 	jack.loadFile("res/JackTrigger.svg");
@@ -153,7 +153,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		nvgFillColor(vg, nvgRGB(0xf0, 0x8a, 0x3c));
 		nvgFill(vg);
 		screen.drawShade(vg);
-		screen.drawLit(vg, medium, bold);
+		screen.drawLit(vg, {medium, bold, mono});
 
 		auto drawText = [&](TextBox& box, dr::Rect r, const std::string& text, float smallest) {
 			box.box.size = math::Vec(r.w, r.h);
@@ -190,9 +190,11 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			nvgFontSize(vg, size * TextLayout::NANOVG_SIZE);
 			return nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
 		};
+		nvgFontFaceId(vg, mono);
+		const float NAMES = dr::DISPLAY_TEXT * drawing::MONO_SCALE;
+		CHECK(width(preset.name, NAMES) <= dr::MODULE.w - 24);
+		for (const drumcv::SoundPreset& any : preset.sounds) CHECK(width(any.name, NAMES) <= dr::SOUND.w - 24);
 		nvgFontFaceId(vg, medium);
-		CHECK(width(preset.name, dr::DISPLAY_TEXT) <= dr::MODULE.w - 24);
-		for (const drumcv::SoundPreset& any : preset.sounds) CHECK(width(any.name, dr::DISPLAY_TEXT) <= dr::SOUND.w - 24);
 		CHECK(width("-10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH && width("±10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH);
 		CHECK(width("+20.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH + 2);
 		CHECK(width("WWWWWWWW", 4.5f) <= dr::COLUMN_WIDTH - 2);
@@ -211,8 +213,8 @@ it opens. The first is also saved alone, for the guide. */
 static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	namespace cl = capturelayout;
 	const int SCALE = 3, GAP = 20, SIDES = 4, W = (SIDES * cl::WIDTH + (SIDES - 1) * GAP) * SCALE, H = HEIGHT * SCALE;
-	int bold = nvgFindFont(vg, "bold");
-	CHECK(bold >= 0);
+	int bold = nvgFindFont(vg, "bold"), mono = nvgFindFont(vg, "mono");
+	CHECK(bold >= 0 && mono >= 0);
 	window::Svg panel, trigger, velocity, audio;
 	panel.loadFile("res/Capture.svg");
 	trigger.loadFile("res/JackTrigger.svg");
@@ -221,6 +223,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
 	const std::pair<float, window::Svg*> jacks[] = {{cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
+	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
 
 	auto drum = [](float volts, float decay) {
 		auto take = std::make_shared<capture::Take>();
@@ -236,7 +239,9 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		if (side < 3)
 			for (int i = 0; i < screen.layers; i++) screen.takes[i] = drum(side == 1 ? capture::velocityOf(i, 8, 0.1f) : 8 - i % 3, 3000 + 400 * (i * 7 % 4));
 		screen.recording = screen.replacing = side == 1;
+		screen.newTakes = side == 1 ? 2 : 0;
 		screen.playingAll = side == 2;
+		screen.selectedPad = side;
 		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;
 		const char* status[] = {"Saved ultra-perc_snare-2", "Recording 3 of 8", "Too loud, clipped: take 1 3", "CAPTURE records 4 takes"};
 		screen.status = status[side];
@@ -248,13 +253,15 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		nvgTranslate(vg, side * (cl::WIDTH + GAP), 0);
 		window::svgDraw(vg, panel.handle);
 		screen.drawBody(vg);
-		for (auto& jack : jacks) {
+		auto drawJack = [&](float x, float y, window::Svg& jack) {
 			nvgSave(vg);
-			nvgTranslate(vg, jack.first - JACK_SIZE / 2, cl::JACKS - JACK_SIZE / 2);
-			window::svgDraw(vg, jack.second->handle);
+			nvgTranslate(vg, x - JACK_SIZE / 2, y - JACK_SIZE / 2);
+			window::svgDraw(vg, jack.handle);
 			nvgRestore(vg);
-		}
-		screen.drawLit(vg, medium, bold);
+		};
+		for (auto& jack : jacks) drawJack(jack.first, cl::JACKS, *jack.second);
+		drawJack(cl::TRIG_IN.x, cl::TRIG_IN.y, trigger);
+		screen.drawLit(vg, {medium, bold, mono});
 		TextBox name;
 		name.box.size = math::Vec(cl::NAME.w, cl::NAME.h);
 		name.padX = 6;

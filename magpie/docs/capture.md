@@ -8,6 +8,7 @@ sounds inside Rack.
 
 ## Patching
 
+- **TRIG IN** plays the selected pad, see [below](#playing-a-pad).
 - **TRIG** and **VEL** go to the drum. For hardware, patch them to the
   trigger's IN and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to VARIATION or both to
   VELOCITY.
@@ -23,7 +24,8 @@ sounds inside Rack.
   last. Eight layers then match Drum CV's eight strength buttons. If the softest
   takes can't be heard, raise the softest voltage in the right-click menu.
 - **CAPTURE** listens to the noise for a moment, then plays and records each hit
-  until it is silent. Pressing it again cancels.
+  until it is silent. Pressing it again cancels. Each new take shows as soon as it is
+  recorded. The ones from before are dim until then.
 
 Click an empty slot to hear its hit before you record. It sends the same trigger and
 velocity that **CAPTURE** would for that slot, and records nothing. Slots past the
@@ -44,9 +46,17 @@ length.
 The line under the takes warns if one was clipped, or cut off at the longest
 length.
 
+## Playing a pad
+
+- Click a pad to select it, which gives it a blue frame, and to play it. That plays
+  its take, or hits the drum if it is empty.
+- A trigger at **TRIG IN** plays the selected pad the same way. During a recording it
+  does nothing.
+- The patch keeps the selected pad. It is pad 1 at first.
+
 ## Takes
 
-- Click a take to hear it. **PLAY** plays them all in order.
+- **PLAY** plays all takes in order.
 - Right-click a take to record only that one again, at the velocity it had.
 - Drag a take to another program to use it there, for example to Finder, Magpie or a
   track in REAPER. This works on a Mac.

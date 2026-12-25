@@ -19,6 +19,7 @@ CaptureModule::CaptureModule() : TextModule(TEXTS_LEN), folder(defaultFolder()) 
 	for (engine::ParamQuantity* quantity : paramQuantities) quantity->randomizeEnabled = false;
 	configInput(LEFT_INPUT, "Left/mono audio");
 	configInput(RIGHT_INPUT, "Right audio");
+	configInput(TRIG_INPUT, "Selected pad trigger");
 	configOutput(TRIG_OUTPUT, "Trigger");
 	configOutput(VELOCITY_OUTPUT, "Velocity");
 	configOutput(LEFT_OUTPUT, "Left/mono audio");
@@ -31,7 +32,32 @@ CaptureModule::~CaptureModule() {}
 // The audio thread
 ////////////////////
 
+void CaptureModule::receiveMessages() {
+	while (!messages.empty()) {
+		Message message = messages.shift();
+		if (message.setsPad) pad = message.pad;
+		else player.play(message.list);
+		received++;
+	}
+}
+
+void CaptureModule::playPad() {
+	if (pad.slot < 0) return;
+	Playlist list;
+	if (pad.take) list.add(pad.take, pad.slot);
+	else testHit.start(pad.slot, pad.velocity);
+	playingAll = false;
+	player.play(list);
+}
+
 void CaptureModule::process(const ProcessArgs& args) {
+	receiveMessages();
+	bool triggered = padTrigger.process(inputs[TRIG_INPUT].getVoltageSum(), 0.1f, 1.f);
+	if (triggered && job != RUNNING) playPad();
+	run(args);
+}
+
+void CaptureModule::run(const ProcessArgs& args) {
 	Input &inL = inputs[LEFT_INPUT], &inR = inputs[RIGHT_INPUT];
 	// One cable is mono, on whichever side it is.
 	bool stereo = inL.isConnected() && inR.isConnected();
@@ -61,10 +87,6 @@ void CaptureModule::process(const ProcessArgs& args) {
 	outputs[TRIG_OUTPUT].setVoltage(trigger);
 	outputs[VELOCITY_OUTPUT].setVoltage(velocityOut);
 
-	while (!playlists.empty()) {
-		player.play(playlists.shift());
-		received++;
-	}
 	float left, right;
 	player.process(args.sampleRate, left, right);
 	playingSlot = player.slot() >= 0 ? player.slot() : testHit.slot;
@@ -78,12 +100,10 @@ void CaptureModule::processBypass(const ProcessArgs& args) {
 	if (job == RUNNING) cancelRequested = true;
 	requestedHit = -1;
 	testHit = TestHit();
-	while (!playlists.empty()) {
-		playlists.shift();
-		received++;
-	}
+	receiveMessages();
+	padTrigger.process(inputs[TRIG_INPUT].getVoltageSum(), 0.1f, 1.f);
 	player.play(Playlist());
-	process(args);
+	run(args);
 }
 
 ////////////////////
@@ -174,6 +194,17 @@ void CaptureModule::onSampleRateChange(const SampleRateChangeEvent& e) {
 	if (job == RUNNING) cancelRequested = true;
 }
 
+void CaptureModule::takeInHits(int end) {
+	for (int i = newTakes.size(); i < end; i++)
+		newTakes.push_back(std::make_shared<Take>(makeTake(recorder.recordings[i], recorder.channels, recorder.sampleRate())));
+}
+
+TakePtr CaptureModule::getShownTake(int slot) const {
+	for (size_t i = 0; i < newTakes.size(); i++)
+		if (recordingSlots[i] == slot) return newTakes[i];
+	return current.takes[slot];
+}
+
 void CaptureModule::finishRecording() {
 	if (job == CANCELED) say(count(current) ? "Canceled. The takes from before are still here" : "Canceled");
 	else if (job == NO_SOUND) say(recorder.recordings.size() > 1 && recorder.current > 0
@@ -183,8 +214,9 @@ void CaptureModule::finishRecording() {
 		next.mode = recordingMode;
 		if (!replacesAll) next = current;
 		std::string clipped, cut;
+		takeInHits(recordingSlots.size());
 		for (size_t i = 0; i < recordingSlots.size(); i++) {
-			auto take = std::make_shared<Take>(makeTake(recorder.recordings[i], recorder.channels, recorder.sampleRate()));
+			TakePtr take = newTakes[i];
 			next.takes[recordingSlots[i]] = take;
 			std::string number = string::f(" %d", recordingSlots[i] + 1);
 			if (take->clipped) clipped += number;
@@ -196,6 +228,7 @@ void CaptureModule::finishRecording() {
 		if (!clipped.empty()) say("Too loud, clipped: take" + clipped, true);
 		else if (!cut.empty()) say(string::f("Cut off at %d s: take", longestSeconds) + cut, true);
 	}
+	newTakes.clear();
 	recorder = Recorder(); // frees its memory
 	job = IDLE;
 }
@@ -244,10 +277,34 @@ void CaptureModule::bringBack() {
 }
 
 bool CaptureModule::send(const Playlist& list) {
-	if (playlists.full()) return false;
-	playlists.push(list);
+	return send(Message{list, false, Pad()});
+}
+
+bool CaptureModule::send(const Message& message) {
+	if (messages.full()) return false;
+	messages.push(message);
 	sent++;
 	return true;
+}
+
+bool CaptureModule::sendPad() {
+	Pad next;
+	if (isPadUsed(selectedPad)) {
+		next.slot = selectedPad;
+		next.take = current.takes[selectedPad].get();
+		if (!next.take) next.velocity = nextVelocity(selectedPad);
+	}
+	if (next == sentPad) return true;
+	if (!send(Message{Playlist(), true, next})) return false;
+	sentPad = next;
+	return true;
+}
+
+void CaptureModule::clickPad(int slot) {
+	if (isRecording() || !isPadUsed(slot)) return;
+	selectedPad = slot;
+	if (current.takes[slot]) playTake(slot);
+	else hitSlot(slot);
 }
 
 void CaptureModule::playTake(int slot) {
@@ -275,7 +332,7 @@ int CaptureModule::activeSlot() const {
 void CaptureModule::freeUnused() {
 	for (Unused& u : unused)
 		if (u.until < 0) {
-			// Any playlist with it comes before this one, which stops them.
+			// Any message with it comes before this one, which stops them.
 			if (!send(Playlist())) break;
 			for (Unused& each : unused)
 				if (each.until < 0) each.until = sent;
@@ -286,11 +343,13 @@ void CaptureModule::freeUnused() {
 }
 
 void CaptureModule::update() {
-	if (job != IDLE && job != RUNNING) finishRecording();
+	if (job == RUNNING) takeInHits(recordingIndex);
+	else if (job != IDLE) finishRecording();
 	// Rack's autosave keeps dataToJson() but doesn't call onSave(). Waiting for that
 	// could leave older takes under these ones' name after a restart.
 	if (storageDirty && !storageFailed) storeTakes();
-	freeUnused();
+	// TRIG IN has to let go of a take before that is freed.
+	if (sendPad()) freeUnused();
 }
 
 bool CaptureModule::isAlreadySaved(const std::string& name) {
@@ -377,6 +436,7 @@ void CaptureModule::onReset(const ResetEvent& e) {
 	if (job == RUNNING) cancelRequested = true;
 	setText(NAME_TEXT, "");
 	setTakes(TakeSet()); // the menu can bring them back
+	selectedPad = 0;
 	folder = defaultFolder();
 	silenceDb = -60;
 	longestSeconds = 10;
@@ -388,6 +448,7 @@ json_t* CaptureModule::dataToJson() {
 	json_t* root = json_object();
 	json_object_set_new(root, "name", json_string(getText(NAME_TEXT).c_str()));
 	if (folder != defaultFolder()) json_object_set_new(root, "folder", json_string(folder.c_str()));
+	json_object_set_new(root, "selectedPad", json_integer(selectedPad));
 	json_object_set_new(root, "silenceDb", json_integer(silenceDb));
 	json_object_set_new(root, "longestSeconds", json_integer(longestSeconds));
 	json_object_set_new(root, "softestVolts", json_real(softestVolts));
@@ -406,6 +467,8 @@ void CaptureModule::dataFromJson(json_t* root) {
 	json_t *name = json_object_get(root, "name"), *path = json_object_get(root, "folder");
 	if (json_is_string(name)) setText(NAME_TEXT, json_string_value(name));
 	folder = json_is_string(path) ? json_string_value(path) : defaultFolder();
+	int pad = json_integer_value(json_object_get(root, "selectedPad"));
+	selectedPad = pad >= 0 && pad < SLOTS ? pad : 0;
 	int db = json_integer_value(json_object_get(root, "silenceDb")), seconds = json_integer_value(json_object_get(root, "longestSeconds"));
 	for (int choice : SILENCE_DB)
 		if (db == choice) silenceDb = db;
@@ -453,7 +516,11 @@ void CaptureModule::onSave(const SaveEvent& e) {
 }
 
 void CaptureModule::onAdd(const AddEvent& e) {
-	if (count(current)) return;
+	if (!count(current)) loadTakes();
+	sendPad(); // TRIG IN has to work even if the panel is never shown
+}
+
+void CaptureModule::loadTakes() {
 	std::shared_ptr<Take> loaded[SLOTS];
 	int total = 0;
 	for (int i = 0; i < SLOTS; i++) {

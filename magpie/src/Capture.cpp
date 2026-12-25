@@ -40,7 +40,7 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
-/** A take. A click plays it, or hits the drum if the slot is empty. With Shift or Cmd (Ctrl on Windows and Linux) it
+/** A pad. A click selects it, and plays its take or hits the drum if it is empty. With Shift or Cmd (Ctrl on Windows and Linux) it
 chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone. */
 struct TakeArea : widget::OpaqueWidget {
 	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
@@ -53,7 +53,7 @@ struct TakeArea : widget::OpaqueWidget {
 
 	void play() {
 		selection->clear(slot);
-		module->playTake(slot);
+		module->clickPad(slot);
 	}
 
 	void onButton(const ButtonEvent& e) override {
@@ -64,7 +64,7 @@ struct TakeArea : widget::OpaqueWidget {
 		canPlay = canDrag = false;
 		if (right) addSlotItems(createMenu(), module, slot);
 		else if (!usable) {
-			if (!toggles && !(e.mods & GLFW_MOD_SHIFT)) module->hitSlot(slot);
+			if (!toggles && !(e.mods & GLFW_MOD_SHIFT)) module->clickPad(slot);
 			return;
 		}
 		else if (toggles) selection->toggle(slot);
@@ -136,6 +136,7 @@ struct CaptureWidget : app::ModuleWidget {
 		name->fontSize = DISPLAY_TEXT;
 		name->smallestSize = LABEL_TEXT;
 
+		addInput(createInputCentered<TriggerJack>(Vec(TRIG_IN.x, TRIG_IN.y), module, M::TRIG_INPUT));
 		addOutput(createOutputCentered<TriggerJack>(Vec(TRIG, JACKS), module, M::TRIG_OUTPUT));
 		addOutput(createOutputCentered<VelocityJack>(Vec(VELOCITY, JACKS), module, M::VELOCITY_OUTPUT));
 		addInput(createInputCentered<AudioJack>(Vec(IN_LEFT, JACKS), module, M::LEFT_INPUT));
@@ -153,12 +154,15 @@ struct CaptureWidget : app::ModuleWidget {
 			s.layers = m->getLayers();
 			s.velocityMode = m->getMode() == M::VELOCITY;
 			for (int i = 0; i < SLOTS; i++) {
-				if (s.takes[i] != m->getTake(i)) s.selection.drop(i);
-				s.takes[i] = m->getTake(i);
+				capture::TakePtr take = m->getShownTake(i);
+				if (s.takes[i] != take) s.selection.drop(i);
+				s.takes[i] = take;
 			}
+			s.selectedPad = m->getSelectedPad();
 			s.active = m->activeSlot();
 			s.recording = m->isRecording();
 			s.replacing = m->isReplacingAll();
+			s.newTakes = m->countNewTakes();
 			s.playingAll = m->isPlayingAll();
 			M::StatusLine status = m->getStatus();
 			s.status = status.text;

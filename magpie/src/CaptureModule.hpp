@@ -17,7 +17,7 @@ below are for that thread, and update() has to be called there now and then. */
 struct CaptureModule : TextModule {
 	// Patches save knobs and cables by these numbers, so new ones go at the end.
 	enum ParamId { LAYERS_PARAM, MODE_PARAM, PARAMS_LEN };
-	enum InputId { LEFT_INPUT, RIGHT_INPUT, INPUTS_LEN };
+	enum InputId { LEFT_INPUT, RIGHT_INPUT, TRIG_INPUT, INPUTS_LEN };
 	enum OutputId { TRIG_OUTPUT, VELOCITY_OUTPUT, LEFT_OUTPUT, RIGHT_OUTPUT, OUTPUTS_LEN };
 	enum LightId { LIGHTS_LEN };
 	enum TextId { NAME_TEXT, TEXTS_LEN };
@@ -59,6 +59,11 @@ struct CaptureModule : TextModule {
 	int activeSlot() const;
 
 	void playTake(int slot);
+	/** Selects a pad and plays its take, or hits the drum if it is empty. Does nothing
+	for an empty one that the next recording leaves empty. */
+	void clickPad(int slot);
+	/** The pad that TRIG IN plays. */
+	int getSelectedPad() const { return selectedPad; }
 	/** Plays all takes in order, or stops that. */
 	void pressPlayAll();
 	bool isPlayingAll() const { return playingAll && playingSlot >= 0; }
@@ -70,6 +75,11 @@ struct CaptureModule : TextModule {
 	bool hasPrevious() const { return count(previous) > 0; }
 
 	capture::TakePtr getTake(int slot) const { return current.takes[slot]; }
+	/** The take to show in this slot: during a recording, the new one as soon as it is
+	there. The others are still the ones from before. */
+	capture::TakePtr getShownTake(int slot) const;
+	/** How many slots, from the first, show a take of the recording that is going on. */
+	int countNewTakes() const { return isReplacingAll() ? newTakes.size() : 0; }
 	/** All takes there are. The number of layers is only for the next recording. */
 	std::vector<capture::TakePtr> getTakes();
 	/** Saves the takes as a new sound, unless they are saved with this name already. */
@@ -89,7 +99,7 @@ struct CaptureModule : TextModule {
 	float getSoftestVolts() const { return softestVolts; }
 	void setSoftestVolts(float volts) { softestVolts = volts; }
 
-	/** Takes in a finished recording, puts new takes into the patch's storage, and
+	/** Takes in finished recordings, puts new takes into the patch's storage, and
 	frees what nothing uses any more. */
 	void update();
 	struct StatusLine {
@@ -121,22 +131,51 @@ private:
 	std::vector<std::string> savedFiles();
 	/** Saves a new copy, whether there is one or not. */
 	capture::SaveResult saveNew(const std::string& name);
+	/** What TRIG IN plays, as the audio thread knows it: a take, or a hit without one. */
+	struct Pad {
+		int slot = -1; // none
+		const capture::Take* take = nullptr;
+		float velocity = capture::HARDEST_VOLTS;
+		bool operator==(const Pad& other) const { return slot == other.slot && take == other.take && velocity == other.velocity; }
+	};
+	/** For the audio thread: something to play now, or what TRIG IN plays from now on. */
+	struct Message {
+		capture::Playlist list;
+		bool setsPad;
+		Pad pad;
+	};
+
+	// The audio thread's.
+	void receiveMessages();
+	void playPad();
+	void run(const ProcessArgs& args);
+
 	void setParam(int param, float value, const std::string& name);
 	/** What VEL sends for this slot in the next recording. */
 	float nextVelocity(int slot);
 	void startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll);
+	/** Takes in the hits up to this one. The audio thread must be done with them. */
+	void takeInHits(int end);
 	void finishRecording();
 	void setTakes(const TakeSet& next);
 	/** Returns false if the audio thread isn't taking any. */
 	bool send(const capture::Playlist& list);
+	bool send(const Message& message);
+	/** Whether a click on this pad does something. */
+	bool isPadUsed(int slot) { return current.takes[slot] || slot < getLayers(); }
+	/** Tells the audio thread what TRIG IN plays, if that changed. Returns false if it
+	isn't taking any messages. */
+	bool sendPad();
 	void freeUnused();
 	void say(const std::string& text, bool warns = false);
 	std::string storagePath(int slot);
 	/** The patch's storage has to get these takes. */
 	void markForStorage() { storageDirty = true, storageFailed = false; }
 	void storeTakes();
+	void loadTakes();
 
 	TakeSet current, previous;
+	int selectedPad = 0;
 	std::string message;
 	bool messageWarns = false;
 	std::string folder;
@@ -149,12 +188,15 @@ private:
 
 	capture::Recorder recorder;
 	std::vector<int> recordingSlots;
+	/** Finished takes of the recording that is going on, in the order of recordingSlots. */
+	std::vector<capture::TakePtr> newTakes;
 	bool replacesAll = false;
 	Mode recordingMode = VARIATION;
 	/** VEL keeps the last hit's. */
 	float velocityOut = capture::HARDEST_VOLTS;
 	std::atomic<Job> job{IDLE};
 	std::atomic<bool> cancelRequested{false};
+	/** The hit being recorded. The recordings before it are the main thread's already. */
 	std::atomic<int> recordingIndex{0};
 
 	capture::TestHit testHit;
@@ -163,14 +205,17 @@ private:
 	std::atomic<float> requestedVelocity{capture::HARDEST_VOLTS};
 
 	capture::TakePlayer player;
-	rack::dsp::RingBuffer<capture::Playlist, 16> playlists;
-	/** Playlists sent, and picked up by the audio thread. */
+	rack::dsp::SchmittTrigger padTrigger;
+	/** The audio thread's, and what was sent to it last. */
+	Pad pad, sentPad;
+	rack::dsp::RingBuffer<Message, 16> messages;
+	/** Messages sent, and picked up by the audio thread. */
 	int sent = 0;
 	std::atomic<int> received{0};
 	/** The slot being played or hit, or -1. */
 	std::atomic<int> playingSlot{-1};
-	bool playingAll = false;
-	/** Takes that a playlist may still point to, until the audio thread has picked
+	std::atomic<bool> playingAll{false};
+	/** Takes that a message may still point to, until the audio thread has picked
 	up the one numbered `until`. */
 	struct Unused {
 		capture::TakePtr take;

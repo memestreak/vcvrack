@@ -55,9 +55,9 @@ void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgRestore(vg);
 }
 
-void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
+void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	nvgSave(vg);
-	nvgFontFaceId(vg, medium);
+	nvgFontFaceId(vg, fonts.medium);
 	if (showsNameHint) text(vg, "Name of the sound", layout::NAME.x + 6, center(layout::NAME).y, layout::DISPLAY_TEXT, NVG_ALIGN_LEFT, nvgTransRGBAf(QUIET, 0.6f));
 	Point status = center(layout::STATUS);
 	text(vg, fitStatus(vg, this->status), status.x, status.y, layout::STATUS_TEXT, NVG_ALIGN_CENTER, warns ? AMBER : INK);
@@ -79,19 +79,19 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	float loudest = 0;
 	for (const TakePtr& take : takes)
 		if (take) loudest = std::max(loudest, take->peak);
-	nvgFontFaceId(vg, bold);
+	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < SLOTS; i++) {
 		Rect slot = layout::slot(i);
 		bool used = takes[i] || i < layers; // or about to be
 		bool chosen = takes[i] && selection.chosen[i];
 		if (chosen) box(vg, slot, nvgTransRGBAf(INK, 0.2f));
-		text(vg, rack::string::f("%d", i + 1), slot.x + 5, slot.y + 8, layout::LABEL_TEXT, NVG_ALIGN_LEFT, faintUnless(used, INK));
-		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing, velocityMode ? LAVENDER : ORANGE));
-		if (i != active && !chosen) continue;
+		text(vg, rack::string::f("%d", i + 1), slot.x + 5, slot.y + 8, layout::LABEL_TEXT, NVG_ALIGN_LEFT, faintUnless(used, i == selectedPad ? BLUE : INK));
+		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing || i < newTakes, velocityMode ? LAVENDER : ORANGE));
+		if (i != active && !chosen && i != selectedPad) continue;
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, slot.x + 0.75f, slot.y + 0.75f, slot.w - 1.5f, slot.h - 1.5f, 2.5f);
 		nvgStrokeWidth(vg, 1.5f);
-		nvgStrokeColor(vg, i == active ? ORANGE : INK);
+		nvgStrokeColor(vg, i == active ? ORANGE : chosen ? INK : faintUnless(used, BLUE));
 		nvgStroke(vg);
 	}
 

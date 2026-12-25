@@ -325,6 +325,158 @@ static void testHittingAndClearing() {
 	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 0 && m->activeSlot() == -1);
 }
 
+static void testShowingWhileRecording() {
+	M* m = newModule(10);
+	Drum drum{m};
+	connect(m, true, false);
+	m->setLayers(3);
+	auto shown = [&]() {
+		std::vector<TakePtr> takes;
+		for (int i = 0; i < SLOTS; i++) takes.push_back(m->getShownTake(i));
+		return takes;
+	};
+	/** Records until this hit has started. */
+	auto runToHit = [&](int hit) {
+		drum.hits = 0;
+		for (int i = 0; drum.hits < hit; i++) {
+			CHECK(i < 1000);
+			drum.run(0.01f);
+		}
+		m->update();
+	};
+	m->pressCapture();
+	runToHit(1);
+	CHECK(m->countNewTakes() == 0 && !m->getShownTake(0));
+	runToHit(1);
+	TakePtr first = m->getShownTake(0);
+	CHECK(m->countNewTakes() == 1 && first && near(first->peak, 5) && !m->getShownTake(1));
+	CHECK(m->getTakes().empty()); // none are kept before the recording is done
+	drum.finish();
+	CHECK(m->getTakes().size() == 3 && m->getTake(0) == first && shown() == takesOf(m) && m->countNewTakes() == 0);
+
+	// The ones from before stay until theirs is there, and all come back after canceling.
+	std::vector<TakePtr> before = takesOf(m);
+	m->pressCapture();
+	runToHit(3);
+	CHECK(m->countNewTakes() == 2 && m->getShownTake(0) != before[0] && m->getShownTake(1) != before[1] && m->getShownTake(2) == before[2]);
+	m->pressCapture();
+	drum.finish();
+	CHECK(shown() == before && takesOf(m) == before && m->countNewTakes() == 0);
+
+	// So they do if a later hit makes no sound.
+	m->pressCapture();
+	runToHit(2);
+	drum.gain = 0;
+	drum.volts = 0;
+	drum.finish();
+	CHECK(m->getStatus().warns && shown() == before);
+
+	// One take again dims nothing.
+	drum.gain = 0.5f;
+	m->retake(1);
+	runToHit(1);
+	CHECK(m->countNewTakes() == 0 && shown() == before);
+	drum.finish();
+	CHECK(m->getTake(1) != before[1] && shown() == takesOf(m));
+}
+
+static void testTriggerInput() {
+	M* m = newModule(8);
+	Drum drum{m};
+	typedef std::vector<float> Volts;
+	connect(m, true, false);
+	m->inputs[M::TRIG_INPUT].channels = 1;
+	auto setTrigger = [&](float volts) { m->inputs[M::TRIG_INPUT].voltages[0] = volts; };
+	/** Sends a trigger, and returns the pad it plays. */
+	auto trigger = [&]() {
+		m->update();
+		drum.velocities.clear();
+		drum.step();
+		setTrigger(5);
+		drum.step();
+		int slot = m->activeSlot();
+		drum.run(0.3f); // held, but it is only one trigger
+		CHECK(m->activeSlot() == -1 && drum.velocities.size() <= 1);
+		setTrigger(0);
+		drum.step();
+		return slot;
+	};
+	// Empty pads hit the drum. The first one is selected at first.
+	CHECK(m->getSelectedPad() == 0 && trigger() == 0 && drum.velocities == Volts{10});
+	m->setMode(M::VELOCITY);
+	m->setLayers(3);
+	m->setSoftestVolts(2);
+	CHECK(trigger() == 0 && drum.velocities == Volts{2});
+	m->clickPad(1);
+	drum.run(0.3f);
+	CHECK(m->getSelectedPad() == 1 && trigger() == 1 && drum.velocities == Volts{6});
+	m->clickPad(5); // not used, so it can't be selected
+	CHECK(m->getSelectedPad() == 1);
+	m->clickPad(2);
+	drum.run(0.3f);
+	m->setLayers(2);
+	CHECK(m->getSelectedPad() == 2 && trigger() == -1 && drum.velocities.empty());
+	m->setLayers(3);
+	CHECK(trigger() == 2 && drum.velocities == Volts{10});
+
+	// A recording has the drum for itself.
+	drum.velocities.clear();
+	m->pressCapture();
+	drum.run(0.1f);
+	setTrigger(5);
+	m->clickPad(0);
+	drum.finish();
+	setTrigger(0);
+	CHECK((drum.velocities == Volts{2, 6, 10}) && m->getSelectedPad() == 2);
+
+	// Now it plays the takes, the newest one, and the drum stays silent.
+	CHECK(trigger() == 2 && drum.velocities.empty());
+	std::weak_ptr<const Take> oldest = m->getTake(2);
+	m->pressPlayAll();
+	drum.step();
+	CHECK(m->isPlayingAll());
+	setTrigger(5);
+	drum.step();
+	CHECK(!m->isPlayingAll() && m->activeSlot() == 2);
+	setTrigger(0);
+	drum.capture();
+	drum.capture();
+	for (int i = 0; i < 2; i++) {
+		m->update();
+		drum.step();
+	}
+	m->update();
+	CHECK(oldest.expired() && trigger() == 2 && drum.velocities.empty());
+	m->clear();
+	CHECK(trigger() == 2 && drum.velocities == Volts{10});
+	m->bringBack();
+	CHECK(trigger() == 2 && drum.velocities.empty());
+
+	// Nothing plays while bypassed, or because the cable is high afterwards.
+	setTrigger(5);
+	m->processBypass(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	CHECK(m->activeSlot() == -1);
+	drum.step();
+	CHECK(m->activeSlot() == -1);
+
+	// The patch keeps the selected pad, and it plays before the panel is shown.
+	json_t* json = m->dataToJson();
+	auto* copy = new M;
+	copy->id = 9;
+	copy->model = modelCapture;
+	copy->dataFromJson(json);
+	copy->onAdd(engine::Module::AddEvent());
+	copy->inputs[M::TRIG_INPUT].channels = 1;
+	copy->process(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	copy->inputs[M::TRIG_INPUT].voltages[0] = 5;
+	copy->process(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	CHECK(copy->getSelectedPad() == 2 && copy->activeSlot() == 2);
+	copy->dataFromJson(json_loads("{\"selectedPad\": 8}", 0, NULL));
+	CHECK(copy->getSelectedPad() == 0);
+	m->onReset(engine::Module::ResetEvent());
+	CHECK(m->getSelectedPad() == 0);
+}
+
 static Take readTake(const std::string& path) {
 	Take take;
 	CHECK(readWav(path, take));
@@ -609,7 +761,7 @@ static void testPanel() {
 	delete modelCapture->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(5);
 	app::ModuleWidget* widget = modelCapture->createModuleWidget(m);
-	CHECK(widget->box.size.x == 240 && widget->getInputs().size() == 2 && widget->getOutputs().size() == 4);
+	CHECK(widget->box.size.x == 240 && widget->getInputs().size() == 3 && widget->getOutputs().size() == 4);
 	// These need Rack's window in every step.
 	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
 		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
@@ -693,8 +845,10 @@ static void testPanel() {
 	click(slotX(1), 137, GLFW_MOD_SHIFT);
 	drum.run(0.2f);
 	CHECK(drum.hits == 0);
-	click(slotX(1), 137);
+	CHECK(m->getSelectedPad() == 1 && screen->selectedPad == 1);
+	click(slotX(0), 137);
 	drum.run(0.2f);
+	CHECK(m->getSelectedPad() == 0 && screen->selectedPad == 0);
 	CHECK(drum.hits == 1 && !m->isRecording() && chosen().empty());
 	m->bringBack();
 	click(206, 252);
@@ -725,6 +879,8 @@ int main() {
 	testRecording();
 	testPlaying();
 	testHittingAndClearing();
+	testShowingWhileRecording();
+	testTriggerInput();
 	testFiles(base);
 	testSaving(base);
 	testDraggingOut(base);

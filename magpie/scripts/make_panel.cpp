@@ -279,6 +279,7 @@ int main(int argc, char** argv) {
 	caption("TO DRUM", (cl::TRIG + cl::VELOCITY) / 2, cl::GROUP_CAPTIONS);
 	caption("AUDIO IN", (cl::IN_LEFT + cl::IN_RIGHT) / 2, cl::GROUP_CAPTIONS);
 	caption("AUDIO OUT", (cl::OUT_LEFT + cl::OUT_RIGHT) / 2, cl::GROUP_CAPTIONS);
+	p += semi.from("TRIG IN", cl::TRIG_IN_LABEL, cl::TRIG_IN.y, cl::LABEL_TEXT, ink);
 	label("TRIG", cl::TRIG, cl::JACK_LABELS);
 	label("VEL", cl::VELOCITY, cl::JACK_LABELS);
 	label("L", cl::IN_LEFT, cl::JACK_LABELS);
