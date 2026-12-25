@@ -1,10 +1,14 @@
 # Magpie Utilities for VCV Rack
 
-A VCV Rack 2 plugin with two modules:
+A VCV Rack 2 plugin with four modules:
 
 - **Pad Strip**, below: one strip at the start of a drum's row.
 - **[CV 8](docs/cv-8.md)**: eight channels of CV each way through any
   channels of an audio device.
+- **[Drum CV](docs/drum-cv.md)**: a trigger and ten named CVs for a hardware
+  drum, with velocity, variation and presets.
+- **[Capture](docs/capture.md)**: records a drum's hits, trims them and saves
+  them as one-shots for a sampler.
 
 ## Pad Strip
 
@@ -37,9 +41,19 @@ CV 8 is split the same way: `src/Cv8Core.hpp` has the voltage, calibration
 and channel maths without Rack, `src/Cv8Port.*` the audio device,
 `src/Cv8Module.*` the engine side and `src/Cv8.cpp` the panel.
 
+So is Drum CV: `src/DrumCvCore.hpp` has the voltages and trigger timing without
+Rack, `src/DrumCvPresets.*` the preset files, `src/DrumCvModule.*` the engine
+side, `src/DrumCvScreen.*` the drawing and `src/DrumCv.cpp` the panel. Its
+factory presets are in `res/drum-cv`.
+
+And Capture: `src/CaptureCore.hpp` has the recording, trimming and playing without
+Rack, `src/CaptureFiles.*` the WAV files, `src/CaptureModule.*` the engine side,
+`src/CaptureScreen.*` the drawing and `src/Capture.cpp` the panel. `src/DragOut*`
+drags files to other programs, so far only on macOS.
+
 The package is called Magpie Utilities, but its slug is just `Magpie`. Never
-change the slugs `Magpie`, `PadStrip` and `CV8`: saved patches find the
-modules by them.
+change the slugs `Magpie`, `PadStrip`, `CV8`, `DrumCV` and `Capture`: saved
+patches find the modules by them.
 
 ## License
 

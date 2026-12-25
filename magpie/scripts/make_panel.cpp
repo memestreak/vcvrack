@@ -15,6 +15,8 @@
 #include <stb_truetype.h>
 #include "Layout.hpp"
 #include "Cv8Layout.hpp"
+#include "DrumCvLayout.hpp"
+#include "CaptureLayout.hpp"
 
 using namespace standard;
 
@@ -83,6 +85,16 @@ struct Font {
 	}
 	/** Text centered on (cx, cy), as a browser centers a line of it. */
 	std::string centered(const std::string& text, float cx, float cy, float size, const char* color) const {
+		return line(text, cx, 0.5f, cy, size, color);
+	}
+	/** Text that starts at x. */
+	std::string from(const std::string& text, float x, float cy, float size, const char* color) const {
+		return line(text, x, 0.f, cy, size, color);
+	}
+
+private:
+	/** `align` is the part of the width that goes to the left of `atX`. */
+	std::string line(const std::string& text, float atX, float align, float cy, float size, const char* color) const {
 		float scale = stbtt_ScaleForMappingEmToPixels(&info, size);
 		int ascent, descent, gap, advance, bearing;
 		stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
@@ -91,7 +103,7 @@ struct Font {
 			stbtt_GetCodepointHMetrics(&info, text[i], &advance, &bearing);
 			width += advance + (i + 1 < text.size() ? stbtt_GetCodepointKernAdvance(&info, text[i], text[i + 1]) : 0);
 		}
-		float x = cx - width * scale / 2, y = cy + (ascent + descent) * scale / 2;
+		float x = atX - width * scale * align, y = cy + (ascent + descent) * scale / 2;
 		std::string paths;
 		for (size_t i = 0; i < text.size(); i++) {
 			stbtt_vertex* v;
@@ -154,7 +166,7 @@ static std::string logo(const char* color) {
 int main(int argc, char** argv) {
 	if (argc != 3) return 2;
 	std::string fonts = argv[1], res = argv[2];
-	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(fonts + "/Manrope-Bold.ttf");
+	Font semi(fonts + "/Manrope-SemiBold.ttf"), bold(res + "/fonts/Manrope-Bold.ttf");
 	Font wordmark(fonts + "/SpaceGrotesk-Medium.ttf"); // as in the Magpie logo
 	// The sampler's own orange, #e4632d, looks red in thin letters on these panels.
 	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#f08a3c", *blue = "#7fb0e6", *lavender = "#b69cf0";
@@ -219,4 +231,57 @@ int main(int argc, char** argv) {
 	p += dot(69, ad::LEGEND, 3, "#4a7dff") + semi.centered("NEGATIVE", 93, ad::LEGEND, 6.5f, soft);
 	p += rect({126, ad::LEGEND - 1.75f, 9, 3.5f}, 1.2f, "#ffc531") + semi.centered("CLIP", 147, ad::LEGEND, 6.5f, soft);
 	write(res + "/Cv8.svg", ad::WIDTH, HEIGHT, p);
+
+	// Drum CV. DrumCvScreen draws the rest.
+	namespace dr = drumcvlayout;
+	auto rules = [&](float y, float gap, float width) { // beside a heading `gap` wide
+		float w = (width - gap) / 2 - 8;
+		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({width - 8 - w, y - 0.5f, w, 1}, 0, orange);
+	};
+	auto caption = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, dr::CAPTION_TEXT, soft); };
+	p = rect({0, 0, dr::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
+	p += wordmark.centered("DRUM CV", dr::WIDTH / 2, LOGO.y + LOGO.h / 2, 9, soft);
+	p += semi.from("MODULE", dr::MODULE.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + rect(dr::MODULE, 3, field);
+	p += semi.from("SOUND", dr::SOUND.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + rect(dr::SOUND, 3, field);
+	p += bold.centered("PLAY", dr::WIDTH / 2, dr::PLAY_HEADING, dr::HEADING_TEXT, orange);
+	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
+	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
+	rules(dr::SOUND_HEADING, 52, dr::WIDTH);
+	caption("SOFT", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
+	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
+	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
+	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
+	caption("RINGS", dr::RESET.x + dr::RESET.w / 2, dr::PLAY_CAPTIONS);
+	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
+	label("TRIG", dr::columnX(0), dr::LABELS);
+	label("TRIG IN", dr::columnX(0), dr::TRIG_IN_LABEL);
+	p += rect(dr::NOTE, 3, field) + semi.from("SET BY HAND", dr::NOTE_CAPTION, dr::NOTE.y + dr::NOTE.h / 2, dr::CAPTION_TEXT, soft);
+	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::WIDTH / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
+	for (int i = 0; i <= 10; i++) {
+		p += rect(dr::readout(i), 2, field);
+		label(i ? std::to_string(i).c_str() : "TRIG", dr::columnX(i), dr::OUT_LABELS);
+	}
+	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);
+
+	// Capture. CaptureScreen draws the rest.
+	namespace cl = capturelayout;
+	p = rect({0, 0, cl::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
+	p += wordmark.centered("CAPTURE", cl::WIDTH / 2, LOGO.y + LOGO.h / 2, 9, soft);
+	p += rect(cl::NAME, 3, field) + rect(cl::LAYERS, 3, field) + rect(cl::STATUS, 3, field);
+	caption("LAYERS", cl::LAYERS.x + cl::LAYERS.w / 2, cl::SETTING_CAPTIONS);
+	caption("LAYERS DIFFER BY", (cl::VARIATION_MODE.x + cl::VELOCITY_MODE.x + cl::VELOCITY_MODE.w) / 2, cl::SETTING_CAPTIONS);
+	p += bold.centered("TAKES", cl::WIDTH / 2, cl::TAKES_HEADING, cl::HEADING_TEXT, orange);
+	rules(cl::TAKES_HEADING, 48, cl::WIDTH);
+	for (int i = 0; i < 8; i++) p += rect(cl::slot(i), 3, field);
+	p += rect(cl::PLATE, 3, plate);
+	caption("TO DRUM", (cl::TRIG + cl::VELOCITY) / 2, cl::GROUP_CAPTIONS);
+	caption("AUDIO IN", (cl::IN_LEFT + cl::IN_RIGHT) / 2, cl::GROUP_CAPTIONS);
+	caption("AUDIO OUT", (cl::OUT_LEFT + cl::OUT_RIGHT) / 2, cl::GROUP_CAPTIONS);
+	label("TRIG", cl::TRIG, cl::JACK_LABELS);
+	label("VEL", cl::VELOCITY, cl::JACK_LABELS);
+	label("L", cl::IN_LEFT, cl::JACK_LABELS);
+	label("R", cl::IN_RIGHT, cl::JACK_LABELS);
+	label("L", cl::OUT_LEFT, cl::JACK_LABELS);
+	label("R", cl::OUT_RIGHT, cl::JACK_LABELS);
+	write(res + "/Capture.svg", cl::WIDTH, HEIGHT, p);
 }

@@ -1,0 +1,24 @@
+{
+  "module": "Befaco Noise Plethora",
+  "columns": [
+    {"label": "A-PROG", "low": -5, "high": 5},
+    {"label": "A-X", "low": -5, "high": 5},
+    {"label": "A-Y", "low": -5, "high": 5},
+    {"label": "A-CUTOFF", "low": -5, "high": 5},
+    {"label": "B-PROG", "low": -5, "high": 5},
+    {"label": "B-X", "low": -5, "high": 5},
+    {"label": "B-Y", "low": -5, "high": 5},
+    {"label": "B-CUTOFF", "low": -5, "high": 5},
+    {"label": "C-GRIT", "low": -5, "high": 5},
+    {"label": "C-CUTOFF", "low": -5, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Noise Hit",
+      "note": "Needs an envelope and VCA after it; it has no trigger",
+      "knobs": [0, 0, 0, 2, 0, 0, 0, 0, 0, 0],
+      "velocity": [0, 0, 0, 2, 0, 0, 0, 0, 0, 0],
+      "variation": [0, 0.1, 0.1, 0.1, 0, 0.1, 0.1, 0.1, 0.1, 0.1]
+    }
+  ]
+}

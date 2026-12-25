@@ -1,0 +1,113 @@
+# Drum CV
+
+Plays one drum with a trigger and up to ten CVs, to find its sounds before
+sampling it. It is meant for hardware: patch its outputs to
+[CV 8](cv-8.md), or any other way out of Rack.
+
+![Hits that change by variation](drum-cv-variation.png)
+
+- **MODULE** names the drum. It sets the labels, the voltage ranges and which CVs
+  are used. The others are faint and send 0 V.
+- **SOUND** is a starting point for that drum: all the knobs and rings, and the
+  note under them. Choosing a module loads its first sound. The factory's are
+  estimates, to be tuned by ear.
+- **SET BY HAND** says how the drum's own knobs and switches should be. You can
+  type in it.
+- Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
+  at once.
+- Click a **label** to rename it, up to 8 characters. Right-click it for the
+  voltage range.
+- The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
+  over the module, unless you are typing in a label or the note.
+- The number under **TRIG** is the trigger's height, for drums that play harder
+  with a higher one. Drag it.
+
+## Basimilus Iteritas sounds
+
+The Alter and the Alia have eight sounds each:
+
+- The Alter's **Kick** was set by ear on the hardware.
+- The Alia's **Kick**, and **Simple Snare, Clap** and **Closed Hat** start from the drawings in
+  Noise Engineering's [patchbook for the Alter][patchbook] (a PDF).
+- **Tom** is the patchbook's kick at a higher pitch, a tip from the same patchbook.
+- **Open Hat** and **Cymbal** are our own variations on its hat, and **Snare** is
+  our own too.
+
+The knob positions were read off the drawings, and the velocity amounts are ours.
+A CV whose knob is at the end of its range has no room for harder hits there.
+
+On the Alter, turn all of the module's own knobs fully down and set its
+switches to Skin and Bass. The **MODE** and **RANGE** CVs choose the settings from
+there, so patch those two as well. Without them, set the switches by hand:
+
+| Sound | Mode | Range |
+| --- | --- | --- |
+| Snare, Simple Snare | Skin | Alto |
+| Kick | Metal | Bass |
+| Tom | Liquid | Bass |
+| Clap | Metal | Alto |
+| Closed Hat, Open Hat, Cymbal | Metal | Treble |
+
+The Alter's other pitches are worked out from one measured kick and the patchbook, and the
+Alia's sounds have not been tried on the hardware, so tune by ear.
+
+[patchbook]: https://cdn.shopify.com/s/files/1/0552/0923/0485/files/BIA_patchbook_1c7dc766-c0a7-4fad-b9f8-41990cbf7cd3.pdf
+
+## What makes hits differ
+
+The ring around each knob shows and edits one of two amounts. Drag it,
+double-click it to reset it, or right-click it to type. While the mouse is on it,
+the number below is the ring's.
+
+**Cmd-click** a knob or its ring (Ctrl-click on Windows and Linux) to set the
+amount that shows, variation or velocity, to 0. The knob stays where it is. On the
+trigger button this resets the trigger's velocity amount, without playing a hit.
+Cmd-drag is still Rack's fine adjustment.
+
+- **VARIATION**, the default. Every hit is off by a random part of this amount, up
+  or down. The velocity amounts wait unused.
+- **VELOCITY**. The knob is the softest hit, and the dot on the ring is where the
+  hardest one lands. Strengths in between are in proportion, and the trigger has a
+  ring of its own. The same strength always gives the same voltages. To add the
+  random variation here as well, right-click **VELOCITY** or the panel and turn on
+  **Add variation in velocity mode**.
+
+![Hits that change by velocity](drum-cv-velocity.png)
+
+In VELOCITY, the buttons **1** to **8** light up, and each plays a strength in even
+steps from soft to hard. The trigger button and the **TRIG IN** jack play the
+hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
+their strength, from 10 V for the hardest to 0 V for the softest.
+
+**RESET** sets all the rings you see to zero, in one undo step: the variation, or
+the velocity with the trigger's. The knobs and the other mode's amounts stay.
+To reset either one in any mode, right-click its button, **VARIATION** or
+**VELOCITY**, or the panel.
+
+Nothing ever leaves the CV's range. Switching between the two loses nothing.
+
+## Timing
+
+A hit sets the voltages first, waits 5 ms so that the drum has them, and then
+sends a 10 ms trigger. The right-click menu can make the wait 20 or 50 ms. The
+voltages are steady until the trigger ends.
+
+At any other time a knob you turn changes its voltage at once, without waiting for a
+hit, so you hear it while a sound still rings. What the last hit added for velocity
+or variation stays added. Rings and the trigger's height count from the next hit.
+
+- A hit during the trigger ends it and starts over.
+- A hit during the wait replaces the one that was waiting, and the wait starts
+  over. If only its random part would differ, it counts as the same hit.
+- Velocity may come up to 1 ms after the trigger. The wait then starts at the
+  velocity.
+
+## Your own presets
+
+**Save as…** in either menu saves a module or a sound of your own. They are in
+Rack's user folder, in `Magpie/drum-cv`, one file for each module, and the
+MODULE menu opens that folder. A factory preset can't be replaced, and replacing
+one of yours takes a second click. A file that can't be used is listed in the
+menu, with the reason, and left alone.
+
+`src/DrumCvPresets.hpp` describes the files.

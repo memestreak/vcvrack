@@ -3,7 +3,7 @@
 
 #pragma once
 #include <rack.hpp>
-#include "PadModule.hpp"
+#include "TextModule.hpp"
 
 /** Text laid out in one size, in em as in a design: where each line starts and ends. */
 struct TextLayout {
@@ -13,6 +13,8 @@ struct TextLayout {
 
 	struct Row { int start, end; };
 	std::vector<Row> rows;
+	/** Of a single line. */
+	float width = 0;
 	float size = 0;
 
 	/** Uses the font already chosen on `vg`. */
@@ -27,11 +29,21 @@ struct TextLayout {
 struct TextBox : rack::ui::TextField {
 	static constexpr float PAD_X = 4, PAD_Y = 4;
 
-	PadModule* module = nullptr;
+	TextModule* module = nullptr;
 	int textId = 0;
 	float fontSize = 10.4f;
 	/** A line too long for the box shrinks to fit, down to this size. */
 	float smallestSize = 10.4f;
+	/** Space at the left and right. */
+	float padX = PAD_X;
+	/** Centers a single line sideways too. */
+	bool centered = false;
+	/** The most characters that can be typed. */
+	size_t maxLength = std::string::npos;
+	NVGcolor color = nvgRGB(0xe8, 0xe8, 0xe7);
+
+	/** Makes this a short label in the size of a panel's lettering. */
+	void setUpLabel(int textId, size_t maxLength);
 
 	void step() override;
 	void draw(const DrawArgs& args) override {}
@@ -45,12 +57,12 @@ struct TextBox : rack::ui::TextField {
 
 	/** The layout as shown, using the font already chosen on `vg`. */
 	TextLayout layOut(NVGcontext* vg) const;
-	/** Where the first line starts. A single line is centered. */
+	/** Where the first line starts. A single line is centered from top to bottom. */
 	rack::math::Vec origin(const TextLayout& layout) const;
 
 private:
 	int loadFont();
-	rack::math::Vec inner() const { return box.size.minus(rack::math::Vec(2 * PAD_X, 2 * PAD_Y)); }
+	rack::math::Vec inner() const { return box.size.minus(rack::math::Vec(2 * padX, 2 * PAD_Y)); }
 
 	rack::math::Vec scroll;
 	int seenRevision = -1;

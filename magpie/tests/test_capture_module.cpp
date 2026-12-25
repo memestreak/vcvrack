@@ -1,0 +1,660 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+// The real Capture module, its files and its panel, without Rack running.
+#include <fstream>
+#include <patch.hpp>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "CaptureModule.hpp"
+#include "CaptureScreen.hpp"
+#include "ScreenWidget.hpp"
+#include "check.hpp"
+
+using namespace rack;
+using namespace capture;
+Plugin* pluginInstance = nullptr;
+extern Model* modelCapture;
+typedef CaptureModule M;
+
+static const float RATE = 48000;
+static bool near(float a, float b, float tolerance = 1e-4f) { return std::fabs(a - b) <= tolerance; }
+
+static M* newModule(int64_t id) {
+	auto* m = new M;
+	m->id = id;
+	m->model = modelCapture;
+	APP->engine->addModule(m);
+	for (engine::Output& output : m->outputs) output.channels = 1;
+	return m;
+}
+static void connect(M* m, bool left, bool right) {
+	m->inputs[M::LEFT_INPUT].channels = left;
+	m->inputs[M::RIGHT_INPUT].channels = right;
+}
+
+/** Answers the module's trigger with a beep of 0.1 s, 20 ms later, as loud as its
+velocity. The right side is half as loud. */
+struct Drum {
+	M* m;
+	float gain = 0.5f;
+	int sinceHit = 1 << 30, hits = 0;
+	float volts = 0, lastTrigger = 0;
+	std::vector<float> velocities = {};
+
+	void step() {
+		float trigger = m->outputs[M::TRIG_OUTPUT].getVoltage();
+		sinceHit++;
+		if (trigger > 0 && lastTrigger == 0) {
+			sinceHit = 0;
+			hits++;
+			velocities.push_back(m->outputs[M::VELOCITY_OUTPUT].getVoltage());
+			volts = velocities.back() * gain;
+		}
+		lastTrigger = trigger;
+		int t = sinceHit - 960;
+		float sound = t >= 0 && t < 4800 ? math::clamp(volts * std::cos(t * 0.1f), -10.f, 10.f) : 0;
+		if (m->inputs[M::LEFT_INPUT].isConnected()) m->inputs[M::LEFT_INPUT].voltages[0] = sound;
+		if (m->inputs[M::RIGHT_INPUT].isConnected()) m->inputs[M::RIGHT_INPUT].voltages[0] = sound / 2;
+		m->process(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	}
+	void run(float seconds) {
+		for (int i = 0; i < seconds * RATE; i++) step();
+	}
+	/** Runs until the recording is over. */
+	void finish() {
+		for (int i = 0; m->isRecording(); i++) {
+			CHECK(i < 1000);
+			run(0.05f);
+			m->update();
+		}
+	}
+	void capture() {
+		m->pressCapture();
+		CHECK(m->isRecording());
+		finish();
+	}
+};
+
+static std::vector<TakePtr> takesOf(M* m) {
+	std::vector<TakePtr> takes;
+	for (int i = 0; i < SLOTS; i++) takes.push_back(m->getTake(i));
+	return takes;
+}
+
+static void testRecording() {
+	M* m = newModule(1);
+	Drum drum{m};
+	CHECK(m->getLayers() == 4 && m->getMode() == M::VARIATION && m->getStatus().text == "CAPTURE records 4 takes");
+	drum.step();
+	CHECK(m->outputs[M::VELOCITY_OUTPUT].getVoltage() == 10 && m->outputs[M::TRIG_OUTPUT].getVoltage() == 0);
+
+	// Without a cable it only says so.
+	connect(m, false, false);
+	m->pressCapture();
+	CHECK(!m->isRecording() && m->getStatus().warns);
+
+	connect(m, true, true);
+	m->pressCapture();
+	drum.run(0.4f);
+	CHECK(m->isRecording() && m->getStatus().text == "Recording 1 of 4" && m->activeSlot() == 0);
+	m->setLayers(8);
+	m->setMode(M::VELOCITY);
+	CHECK(m->getLayers() == 4 && m->getMode() == M::VARIATION); // not while recording
+	drum.finish();
+	CHECK((drum.velocities == std::vector<float>{10, 10, 10, 10}) && m->getStatus().text == "4 takes, not saved yet" && !m->getStatus().warns);
+	std::vector<TakePtr> first = takesOf(m);
+	for (int i = 0; i < SLOTS; i++) CHECK(bool(first[i]) == (i < 4));
+	CHECK(first[0]->channels == 2 && near(first[0]->peak, 5) && near(first[0]->frames() / RATE, 0.111f, 0.001f));
+	CHECK(!m->hasPrevious() && m->getTakes().size() == 4);
+
+	// VELOCITY steps up from the softest voltage.
+	m->setMode(M::VELOCITY);
+	m->setLayers(3);
+	m->setSoftestVolts(2);
+	drum.velocities.clear();
+	connect(m, true, false);
+	drum.capture();
+	CHECK((drum.velocities == std::vector<float>{2, 6, 10}) && m->getTake(0)->channels == 1 && near(m->getTake(1)->peak, 3) && !m->getTake(3));
+	CHECK(m->outputs[M::VELOCITY_OUTPUT].getVoltage() == 10);
+
+	// The ones before come back, and then the new ones again.
+	std::vector<TakePtr> second = takesOf(m);
+	m->bringBack();
+	CHECK(takesOf(m) == first);
+	m->bringBack();
+	CHECK(takesOf(m) == second);
+
+	// Canceled: nothing changes.
+	m->pressCapture();
+	drum.run(0.6f);
+	m->pressCapture();
+	drum.finish();
+	CHECK(takesOf(m) == second && m->getStatus().text.substr(0, 8) == "Canceled" && m->outputs[M::TRIG_OUTPUT].getVoltage() == 0);
+	m->bringBack();
+	CHECK(takesOf(m) == first);
+	m->bringBack();
+
+	// One take again, at its own velocity whatever is set for the next recording. Only
+	// R is recorded as mono.
+	m->setLayers(8);
+	m->setMode(M::VARIATION);
+	connect(m, false, true);
+	drum.velocities.clear();
+	m->retake(1);
+	CHECK(m->isRecording() && !m->isReplacingAll() && m->activeSlot() == 1);
+	drum.run(0.1f);
+	CHECK(m->getStatus().text == "Recording take 2 again");
+	drum.finish();
+	CHECK(drum.velocities == std::vector<float>{6} && m->getTake(0) == second[0] && m->getTake(2) == second[2] && m->getTake(1) != second[1]);
+	CHECK(m->getTake(1)->channels == 1 && near(m->getTake(1)->peak, 1.5f));
+	m->bringBack();
+	CHECK(takesOf(m) == second);
+	m->retake(3); // never recorded
+	CHECK(!m->isRecording());
+	m->setLayers(3);
+	m->setMode(M::VELOCITY);
+
+	// No sound, and too much of it.
+	drum.gain = 0;
+	drum.capture();
+	CHECK(takesOf(m) == second && m->getStatus().warns && m->getStatus().text == "No sound came in. Nothing was changed");
+	drum.gain = 3;
+	connect(m, true, false);
+	drum.capture();
+	CHECK(m->getStatus().warns && m->getStatus().text == "Too loud, clipped: take 2 3");
+	m->setLayers(2);
+	// That is only for the next recording. All takes stay.
+	CHECK(m->getStatus().text == "3 takes, not saved yet" && m->getTakes().size() == 3);
+	APP->history->undo();
+	CHECK(m->getLayers() == 3);
+	m->setLayers(99);
+	CHECK(m->getLayers() == 8);
+	m->setLayers(0);
+	CHECK(m->getLayers() == 1);
+
+	// Another sample rate, and bypassing, end a recording.
+	m->pressCapture();
+	drum.run(0.1f);
+	m->onSampleRateChange(engine::Module::SampleRateChangeEvent());
+	drum.finish();
+	CHECK(m->getStatus().text.substr(0, 8) == "Canceled");
+	m->pressCapture();
+	drum.run(0.305f);
+	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 5);
+	m->processBypass(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 0);
+	m->update();
+	CHECK(!m->isRecording());
+
+	std::vector<TakePtr> last = takesOf(m);
+	m->onReset(engine::Module::ResetEvent());
+	CHECK(m->getTakes().empty() && m->getSoftestVolts() == 0.1f);
+	m->bringBack();
+	CHECK(takesOf(m) == last);
+}
+
+static void testPlaying() {
+	M* m = newModule(2);
+	Drum drum{m};
+	auto process = [&](float left, float right) {
+		if (m->inputs[M::LEFT_INPUT].isConnected()) m->inputs[M::LEFT_INPUT].voltages[0] = left;
+		if (m->inputs[M::RIGHT_INPUT].isConnected()) m->inputs[M::RIGHT_INPUT].voltages[0] = right;
+		m->process(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+		return std::make_pair(m->outputs[M::LEFT_OUTPUT].getVoltage(), m->outputs[M::RIGHT_OUTPUT].getVoltage());
+	};
+	// The input goes through: stereo, and mono on both sides.
+	connect(m, true, true);
+	CHECK(process(3, 1) == std::make_pair(3.f, 1.f));
+	m->outputs[M::RIGHT_OUTPUT].channels = 0;
+	CHECK(process(3, 1).first == 2);
+	m->outputs[M::RIGHT_OUTPUT].channels = 1;
+	connect(m, true, false);
+	CHECK(process(3, 0) == std::make_pair(3.f, 3.f));
+	connect(m, false, true);
+	CHECK(process(0, 1) == std::make_pair(1.f, 1.f));
+	connect(m, true, true);
+
+	m->pressPlayAll(); // nothing there
+	process(0, 0);
+	CHECK(!m->isPlayingAll() && m->activeSlot() == -1);
+	drum.capture();
+	process(0, 0);
+
+	m->playTake(2);
+	float loudest[2] = {};
+	for (int i = 0; i < 4800; i++) {
+		auto out = process(0, 0);
+		CHECK(m->activeSlot() == 2 && !m->isPlayingAll());
+		loudest[0] = std::max(loudest[0], out.first);
+		loudest[1] = std::max(loudest[1], out.second);
+	}
+	CHECK(near(loudest[0], 5) && near(loudest[1], 2.5f));
+	for (int i = 0; i < 4800; i++) process(0, 0);
+	CHECK(m->activeSlot() == -1);
+
+	m->setLayers(2);
+	m->pressPlayAll();
+	std::vector<int> order;
+	for (int i = 0; i < 3 * RATE; i++) {
+		process(0, 0);
+		if (m->activeSlot() >= 0 && (order.empty() || order.back() != m->activeSlot())) order.push_back(m->activeSlot());
+	}
+	CHECK((order == std::vector<int>{0, 1, 2, 3}) && !m->isPlayingAll());
+	m->pressPlayAll();
+	process(0, 0);
+	CHECK(m->isPlayingAll());
+	m->pressPlayAll();
+	process(0, 0);
+	CHECK(!m->isPlayingAll() && m->activeSlot() == -1);
+
+	// Takes live exactly as long as they are needed: one set back.
+	std::weak_ptr<const Take> oldest = m->getTake(0);
+	m->playTake(0);
+	process(0, 0);
+	drum.capture();
+	CHECK(!oldest.expired());
+	drum.capture();
+	drum.step();
+	m->update();
+	drum.step();
+	m->update();
+	CHECK(oldest.expired());
+}
+
+static Take readTake(const std::string& path) {
+	Take take;
+	CHECK(readWav(path, take));
+	return take;
+}
+
+static void testFiles(const std::string& folder) {
+	auto take = std::make_shared<Take>();
+	take->channels = 2;
+	take->rate = 44100;
+	take->samples = {0, 0.5f, -2, 1.25f, 4, -0.001f, 0.3f, 0};
+	take->measure();
+	std::string path = folder + "/test.wav";
+	CHECK(writeWav(path, *take, WavFormat::FLOAT_32, 1));
+	Take read = readTake(path);
+	CHECK(read.samples == take->samples && read.channels == 2 && read.rate == 44100 && read.peak == 4);
+	CHECK(writeWav(path, *take, WavFormat::PCM_24, 0.25f));
+	read = readTake(path);
+	for (size_t i = 0; i < read.samples.size(); i++) CHECK(near(read.samples[i], take->samples[i] / 4, 2e-7f));
+	CHECK(system::getFileSize(path) == 44 + 8 * 3);
+	CHECK(!writeWav(folder + "/missing/test.wav", *take, WavFormat::PCM_24, 1) && !readWav(folder + "/missing.wav", read));
+	for (const char* junk : {"", "RIFF", "RIFFxxxxWAVEfmt and then nothing of any use whatever"}) {
+		std::ofstream(path) << junk;
+		CHECK(!readWav(path, read));
+	}
+
+	CHECK(cleanName("  Snare / Rim: \"1\"?  ") == "snare_rim_1" && cleanName("..") == "" && cleanName("") == "" && cleanName("../up") == "up");
+	CHECK(cleanName("Größe") == "größe" && cleanName("con") == "con_" && cleanName("LPT1") == "lpt1_" && cleanName("Conga.") == "conga" && cleanName("Low _ Tom-2") == "low_tom-2");
+	CHECK(string::UTF8Length(cleanName(std::string(100, 'a'))) == 60);
+
+	const std::string ROOT = folder + "/new/deep";
+	std::vector<TakePtr> three = {take, take, take}, one = {take};
+	auto names = [&](const std::string& path) {
+		std::vector<std::string> names;
+		for (const std::string& entry : system::getEntries(path)) names.push_back(system::getFilename(entry));
+		std::sort(names.begin(), names.end());
+		return names;
+	};
+	typedef std::vector<std::string> Names;
+	std::string as = "untouched";
+	/** Saves, and returns the new folder's name. */
+	auto save = [&](const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity) {
+		std::string savedAs;
+		CHECK(saveSound(ROOT, name, takes, byVelocity, savedAs) == SaveResult::SAVED);
+		return savedAs;
+	};
+	CHECK(saveSound(ROOT, " ", three, false, as) == SaveResult::NO_NAME && saveSound(ROOT, "Kick", {}, false, as) == SaveResult::NO_TAKES);
+	CHECK(as == "untouched" && !system::exists(ROOT));
+
+	// The first and the next, counted for each kind.
+	CHECK(save("Kick", three, false) == "kick-1" && save("kick", one, false) == "kick-2" && save("Kick", three, true) == "kick-v-1" && save("Kick", one, true) == "kick-v-2");
+	CHECK((names(ROOT) == Names{"kick-1", "kick-2", "kick-v-1", "kick-v-2"}));
+	CHECK((names(ROOT + "/kick-1") == Names{"kick-1-1.wav", "kick-1-2.wav", "kick-1-3.wav"}) && (names(ROOT + "/kick-2") == Names{"kick-2-1.wav"}));
+	CHECK((names(ROOT + "/kick-v-1") == Names{"kick-1-v-1.wav", "kick-1-v-2.wav", "kick-1-v-3.wav"}) && (names(ROOT + "/kick-v-2") == Names{"kick-2-v-1.wav"}));
+	CHECK(near(readTake(ROOT + "/kick-1/kick-1-1.wav").peak, std::pow(10.f, -1 / 20.f), 1e-6f));
+
+	// Gaps stay. Upper case counts, and so do zeros in front.
+	system::createDirectories(ROOT + "/Kick-7");
+	CHECK(save("Kick", one, false) == "kick-8" && save("Kick", one, true) == "kick-v-3");
+	system::createDirectories(ROOT + "/KICK-V-010");
+	CHECK(save("Kick", one, true) == "kick-v-11" && save("Kick", one, false) == "kick-9");
+
+	// Names that only look alike don't count.
+	for (const char* name : {"rim", "rim-", "rim-v", "rim-v-", "rim-hard-3", "rim-3-old", "rim-3b", "rim-3.5", "rim--4", "rim 5", "rim_6", "a-rim-7", "rimshot-8", "rim-99999999999999999999", ".rim-9"})
+		system::createDirectories(ROOT + "/" + name);
+	CHECK(save("Rim", one, false) == "rim-1" && save("Rim", one, true) == "rim-v-1");
+	// A number that was typed stays.
+	CHECK(save("Rim-3", one, false) == "rim-3-1" && save("Rim-3", one, true) == "rim-3-v-1" && (names(ROOT + "/rim-3-v-1") == Names{"rim-3-1-v-1.wav"}));
+	// Two names that clean up to the same one are the same sound.
+	CHECK(save("Ultra-Perc Snare", one, false) == "ultra-perc_snare-1" && save("ultra-perc  SNARE", one, false) == "ultra-perc_snare-2");
+
+	// Files don't count, but they are in the way. So is a link to nowhere.
+	std::ofstream(ROOT + "/clap-5") << "mine";
+	std::ofstream(ROOT + "/Clap-1") << "mine";
+	CHECK(symlink("nowhere", (ROOT + "/clap-2").c_str()) == 0);
+	CHECK(save("Clap", one, false) == "clap-3" && save("Clap", one, false) == "clap-4" && save("Clap", one, false) == "clap-6");
+	CHECK(system::getFileSize(ROOT + "/clap-5") == 4 && system::getFileSize(ROOT + "/Clap-1") == 4);
+
+	// Left by a crash while saving.
+	system::createDirectories(ROOT + "/.tom.new");
+	std::ofstream(ROOT + "/.tom.new/tom-1-8.wav") << "half";
+	CHECK(save("Tom", one, false) == "tom-1" && (names(ROOT + "/tom-1") == Names{"tom-1-1.wav"}) && !system::exists(ROOT + "/.tom.new"));
+
+	// Failures leave nothing behind, and change nothing.
+	Names before = names(ROOT);
+	as = "untouched";
+	CHECK(saveSound(ROOT + "/clap-5", "Kick", one, false, as) == SaveResult::FAILED);
+	CHECK(chmod(ROOT.c_str(), 0555) == 0);
+	CHECK(saveSound(ROOT, "Kick", three, false, as) == SaveResult::FAILED && saveSound(ROOT, "Snare", three, true, as) == SaveResult::FAILED);
+	CHECK(chmod(ROOT.c_str(), 0755) == 0);
+	CHECK(as == "untouched" && names(ROOT) == before && names(ROOT + "/kick-1").size() == 3);
+
+	const std::string DEFAULT = "/Music/Magpie/one-shots", made = defaultFolder();
+	CHECK(made.size() > DEFAULT.size() && made.substr(made.size() - DEFAULT.size()) == DEFAULT);
+}
+
+static void testSaving(const std::string& folder) {
+	M* m = newModule(3);
+	Drum drum{m};
+	connect(m, true, false);
+	CHECK(m->save() == SaveResult::NO_NAME);
+	m->setFolder(folder + "/sounds");
+	m->editText(M::NAME_TEXT, "Tom: low");
+	CHECK(m->save() == SaveResult::NO_TAKES && m->getStatus().warns);
+	m->setLayers(3);
+	m->setMode(M::VELOCITY);
+	drum.capture();
+	const std::string SOUNDS = folder + "/sounds";
+	auto saves = [&](const std::string& as) {
+		return m->save() == SaveResult::SAVED && m->getStatus().text == "Saved " + as && !m->getStatus().warns && system::isDirectory(m->getFolder() + "/" + as);
+	};
+	auto isSavedAs = [&](M* m, const std::string& as) {
+		size_t before = system::getEntries(m->getFolder()).size();
+		return m->save() == SaveResult::ALREADY_SAVED && m->getStatus().text == "Already saved as " + as && !m->getStatus().warns
+			&& system::getEntries(m->getFolder()).size() == before;
+	};
+	CHECK(saves("tom_low-v-1"));
+	for (int i = 1; i <= 3; i++) {
+		Take take = readTake(string::f("%s/tom_low-v-1/tom_low-1-v-%d.wav", SOUNDS.c_str(), i));
+		CHECK(near(take.peak, 0.8913f) && take.rate == APP->engine->getSampleRate() && take.channels == 1);
+	}
+	// Saving again makes no copy, even with other settings for the next recording.
+	m->setLayers(2);
+	CHECK(m->getStatus().text == "3 takes, saved");
+	m->setMode(M::VARIATION);
+	CHECK(isSavedAs(m, "tom_low-v-1"));
+	// One take again is a new sound, named for how the takes were recorded.
+	m->retake(0);
+	drum.finish();
+	CHECK(m->getStatus().text == "3 takes, not saved yet" && saves("tom_low-v-2") && isSavedAs(m, "tom_low-v-2"));
+	// The takes from before were saved too.
+	m->bringBack();
+	CHECK(isSavedAs(m, "tom_low-v-1"));
+	m->bringBack();
+	CHECK(isSavedAs(m, "tom_low-v-2"));
+	// So is a new recording, of the other kind here.
+	m->setLayers(3);
+	drum.capture();
+	CHECK(m->getStatus().text == "3 takes, not saved yet" && saves("tom_low-1") && system::isFile(SOUNDS + "/tom_low-1/tom_low-1-3.wav"));
+	// A new name, and another folder. A name that gives the same files is the same.
+	m->editText(M::NAME_TEXT, "TOM low");
+	CHECK(isSavedAs(m, "tom_low-1"));
+	m->editText(M::NAME_TEXT, "Conga");
+	CHECK(saves("conga-1") && isSavedAs(m, "conga-1"));
+	m->setFolder(folder + "/elsewhere");
+	CHECK(saves("conga-1") && isSavedAs(m, "conga-1"));
+	// The saved folder is gone.
+	system::removeRecursively(folder + "/elsewhere/conga-1");
+	CHECK(saves("conga-1"));
+	// A save that fails says so, and the next one works.
+	m->editText(M::NAME_TEXT, "Tom: low");
+	CHECK(chmod(m->getFolder().c_str(), 0555) == 0);
+	CHECK(m->save() == SaveResult::FAILED && m->getStatus().warns);
+	CHECK(chmod(m->getFolder().c_str(), 0755) == 0);
+	CHECK(saves("tom_low-1"));
+	m->setFolder(SOUNDS);
+	m->bringBack();
+	CHECK(isSavedAs(m, "tom_low-v-2"));
+
+	// The patch remembers it. Rack's autosave calls no onSave(), so the takes have to
+	// be in the storage by now.
+	json_t* savedJson = m->toJson();
+	auto load = [&](json_t* json) {
+		system::removeRecursively(system::join(APP->patch->autosavePath, "modules/4"));
+		system::copy(system::join(APP->patch->autosavePath, "modules/3"), system::join(APP->patch->autosavePath, "modules/4"));
+		auto* loaded = new M;
+		loaded->id = 4;
+		loaded->model = modelCapture;
+		loaded->fromJson(json);
+		loaded->onAdd(engine::Module::AddEvent());
+		return loaded;
+	};
+	M* reopened = load(savedJson);
+	for (int i = 0; i < 3; i++) CHECK(reopened->getTake(i)->samples == m->getTake(i)->samples);
+	CHECK(reopened->getTakes().size() == 3 && reopened->getStatus().text == "3 takes, saved" && isSavedAs(reopened, "tom_low-v-2"));
+	// Versions before 2.4.8 didn't say where, so it makes a new one.
+	for (const char* key : {"savedIn", "savedName", "savedAs"}) json_object_del(json_object_get(savedJson, "data"), key);
+	reopened = load(savedJson);
+	CHECK(reopened->getStatus().text == "3 takes, saved" && reopened->save() == SaveResult::SAVED && reopened->getStatus().text == "Saved tom_low-v-3");
+	m->retake(0);
+	drum.finish();
+
+	// A patch keeps the takes, and everything set in the menu.
+	m->setSilenceDb(-50);
+	m->setLongestSeconds(20);
+	m->setSoftestVolts(0.5f);
+	json_t* json = m->toJson();
+	m->onSave(engine::Module::SaveEvent());
+	system::copy(system::join(APP->patch->autosavePath, "modules/3"), system::join(APP->patch->autosavePath, "modules/4"));
+	auto* copy = new M;
+	copy->id = 4;
+	copy->model = modelCapture;
+	copy->fromJson(json);
+	copy->onAdd(engine::Module::AddEvent());
+	CHECK(copy->getText(M::NAME_TEXT) == "Tom: low" && copy->getFolder() == m->getFolder() && copy->getLayers() == 3 && copy->getMode() == M::VARIATION);
+	copy->setFolder(folder + "/copy");
+	CHECK(copy->save() == SaveResult::SAVED && system::isFile(folder + "/copy/tom_low-v-1/tom_low-1-v-3.wav"));
+	CHECK(copy->getSilenceDb() == -50 && copy->getLongestSeconds() == 20 && copy->getSoftestVolts() == 0.5f && m->getStatus().text == "3 takes, not saved yet");
+	for (int i = 0; i < 3; i++) CHECK(copy->getTake(i)->samples == m->getTake(i)->samples && copy->getTake(i)->rate == m->getTake(i)->rate && near(copy->getTake(i)->velocity, 0.1f + 4.95f * i));
+	// 2.4.0 saved no velocities, and had the hardest hit first.
+	json_object_del(json_object_get(json, "data"), "velocities");
+	json_object_del(json_object_get(json, "data"), "takesByVelocity");
+	m->setMode(M::VELOCITY);
+	json_object_set_new(json, "params", json_object_get(m->toJson(), "params"));
+	auto* old = new M;
+	old->id = 4;
+	old->model = modelCapture;
+	old->fromJson(json);
+	old->onAdd(engine::Module::AddEvent());
+	CHECK(old->getTake(0)->velocity == 10 && near(old->getTake(1)->velocity, 5.25f) && near(old->getTake(2)->velocity, 0.5f));
+	old->setFolder(folder + "/old");
+	CHECK(old->save() == SaveResult::SAVED && system::isFile(folder + "/old/tom_low-v-1/tom_low-1-v-1.wav"));
+	// A failure is told once, and saving the patch tries again.
+	const std::string STORAGE = system::join(APP->patch->autosavePath, "modules/3");
+	CHECK(system::removeRecursively(STORAGE) > 0);
+	std::ofstream(STORAGE) << "in the way";
+	m->retake(0);
+	drum.finish();
+	CHECK(m->getStatus().warns && m->getStatus().text == "Couldn't keep the takes in the patch");
+	CHECK(system::remove(STORAGE));
+	m->update();
+	CHECK(!system::exists(STORAGE));
+	m->onSave(engine::Module::SaveEvent());
+	CHECK(system::getEntries(STORAGE).size() == 3);
+	// Written only when something changed, and takes that are gone go there too.
+	std::string file = system::join(APP->patch->autosavePath, "modules/3/take-1.wav");
+	CHECK(system::remove(file));
+	m->onSave(engine::Module::SaveEvent());
+	CHECK(!system::exists(file));
+	m->onReset(engine::Module::ResetEvent());
+	m->update();
+	CHECK(system::getEntries(system::join(APP->patch->autosavePath, "modules/3")).empty());
+
+	copy->dataFromJson(json_loads("{\"name\": 3, \"folder\": [], \"silenceDb\": 5, \"longestSeconds\": -1, \"softestVolts\": 0}", 0, NULL));
+	CHECK(copy->getText(M::NAME_TEXT) == "Tom: low" && copy->getSilenceDb() == -50 && copy->getLongestSeconds() == 20 && copy->getSoftestVolts() == 0.5f);
+}
+
+static void testDraggingOut(const std::string& folder) {
+	typedef std::vector<std::string> Paths;
+	M* m = newModule(6);
+	Drum drum{m};
+	connect(m, true, false);
+	const std::string SOUNDS = folder + "/dragged";
+	m->setFolder(SOUNDS);
+	CHECK(m->getFiles({0}).empty() && (m->getFiles({0, 1, 2}).empty()) && !system::exists(SOUNDS));
+	m->setLayers(3);
+	m->setMode(M::VELOCITY);
+	m->pressCapture();
+	CHECK(m->getFiles({0}).empty());
+	drum.finish();
+
+	// It saves first, even without a name, and then only once.
+	Paths all = {SOUNDS + "/untitled-v-1/untitled-1-v-1.wav", SOUNDS + "/untitled-v-1/untitled-1-v-2.wav", SOUNDS + "/untitled-v-1/untitled-1-v-3.wav"};
+	CHECK(m->getFiles({1}) == Paths{all[1]} && m->getStatus().text == "Saved untitled-v-1");
+	CHECK((m->getFiles({0, 1, 2}) == all) && (m->getFiles({0, 2, 5}) == Paths{all[0], all[2]}) && m->getFiles({2}) == Paths{all[2]} && m->getFiles({3}).empty());
+	for (int i = 0; i < 3; i++) CHECK(readTake(all[i]).frames() == m->getTake(i)->frames());
+	CHECK(system::getEntries(SOUNDS).size() == 1 && m->save() == SaveResult::NO_NAME);
+
+	// A name makes it a new sound, which SAVE and dragging share.
+	m->editText(M::NAME_TEXT, "Low Tom");
+	CHECK(m->save() == SaveResult::SAVED && m->getFiles({0}) == Paths{SOUNDS + "/low_tom-v-1/low_tom-1-v-1.wav"});
+	CHECK(m->save() == SaveResult::ALREADY_SAVED && system::getEntries(SOUNDS).size() == 2);
+	// A file that is gone, although its folder isn't.
+	CHECK(system::remove(SOUNDS + "/low_tom-v-1/low_tom-1-v-2.wav"));
+	CHECK(m->getFiles({1}) == Paths{SOUNDS + "/low_tom-v-2/low_tom-2-v-2.wav"} && system::isFile(SOUNDS + "/low_tom-v-2/low_tom-2-v-2.wav"));
+	// Variations, and a new take.
+	m->setMode(M::VARIATION);
+	drum.capture();
+	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-1/low_tom-1-3.wav"});
+	m->retake(2);
+	drum.finish();
+	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-2/low_tom-2-3.wav"});
+
+	// A save that fails gives nothing to drag.
+	drum.capture();
+	CHECK(chmod(SOUNDS.c_str(), 0555) == 0);
+	CHECK((m->getFiles({0, 1, 2}).empty()) && m->getStatus().warns);
+	CHECK(chmod(SOUNDS.c_str(), 0755) == 0);
+}
+
+static void testPanel() {
+	delete modelCapture->createModuleWidget(NULL); // as the module browser does
+	M* m = newModule(5);
+	app::ModuleWidget* widget = modelCapture->createModuleWidget(m);
+	CHECK(widget->box.size.x == 240 && widget->getInputs().size() == 2 && widget->getOutputs().size() == 4);
+	// These need Rack's window in every step.
+	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
+		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
+	Drum drum{m};
+	connect(m, true, false);
+	auto click = [&](float x, float y, int mods = 0) {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = math::Vec(x, y);
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		e.mods = mods;
+		widget->Widget::onButton(e); // ModuleWidget's own needs a rack
+		// The release, as Rack tells it to what was pressed.
+		if (context.target) context.target->onDragStart(widget::Widget::DragStartEvent());
+		if (context.target) context.target->onDragEnd(widget::Widget::DragEndEvent());
+		widget->step();
+	};
+	click(20, 67);
+	click(20, 67);
+	CHECK(m->getLayers() == 2);
+	click(80, 67);
+	CHECK(m->getLayers() == 3);
+	click(200, 67);
+	CHECK(m->getMode() == M::VELOCITY);
+	click(136, 67);
+	CHECK(m->getMode() == M::VARIATION);
+	click(50, 252);
+	CHECK(m->isRecording());
+	drum.finish();
+	CHECK(m->getTakes().size() == 3);
+	click(91, 137);
+	drum.step();
+	CHECK(m->activeSlot() == 1);
+	click(136, 252);
+	drum.step();
+	CHECK(m->isPlayingAll());
+	click(136, 252);
+	drum.step();
+	CHECK(!m->isPlayingAll());
+
+	// Choosing takes plays nothing.
+	CaptureScreen* screen = nullptr;
+	for (widget::Widget* child : widget->children)
+		if (auto* display = dynamic_cast<ScreenWidget<CaptureScreen>*>(child)) screen = &display->screen;
+	CHECK(screen);
+	typedef std::vector<int> Slots;
+	auto chosen = [&]() { return screen->selection.slots(); };
+	auto silent = [&]() { drum.step(); return m->activeSlot() == -1; };
+	auto slotX = [](int slot) { return 34 + 57.f * slot; };
+	click(slotX(0), 137, RACK_MOD_CTRL);
+	click(slotX(2), 137, RACK_MOD_CTRL);
+	CHECK(chosen() == (Slots{0, 2}) && silent());
+	click(slotX(0), 137, RACK_MOD_CTRL);
+	CHECK(chosen() == Slots{2} && silent());
+	click(slotX(2), 137, RACK_MOD_CTRL);
+	CHECK(chosen().empty() && silent());
+	click(slotX(3), 137, GLFW_MOD_SHIFT); // there is no take
+	CHECK(chosen().empty() && silent());
+	click(slotX(2), 137, GLFW_MOD_SHIFT);
+	click(slotX(0), 137, GLFW_MOD_SHIFT);
+	CHECK(chosen() == (Slots{0, 1, 2}) && silent());
+	// A plain click plays, also a chosen take, and ends the choice. It starts a range.
+	click(slotX(1), 137);
+	drum.step();
+	CHECK(chosen().empty() && m->activeSlot() == 1);
+	drum.run(0.3f);
+	click(slotX(2), 137, GLFW_MOD_SHIFT);
+	CHECK(chosen() == (Slots{1, 2}) && silent());
+	// A new take isn't the one that was chosen.
+	m->retake(1);
+	drum.finish();
+	widget->step();
+	CHECK(chosen() == Slots{2});
+	click(206, 252);
+	CHECK(m->getStatus().text == "Type a name at the top first");
+}
+
+int main() {
+	const char* temp = getenv("TMPDIR");
+	std::string base = temp ? temp : "/tmp";
+	if (base.back() == '/') base.pop_back(); // as macOS sets it
+	base += "/capture-test-XXXXXX";
+	CHECK(mkdtemp(&base[0]));
+	asset::userDir = base;
+
+	contextSet(new Context);
+	APP->engine = new engine::Engine;
+	APP->engine->setSampleRate(RATE);
+	APP->history = new history::State;
+	APP->event = new widget::EventState;
+	APP->patch = new patch::Manager;
+	APP->patch->autosavePath = base + "/autosave";
+	pluginInstance = new Plugin;
+	pluginInstance->path = ".";
+	pluginInstance->slug = "Magpie";
+	pluginInstance->addModel(modelCapture);
+	rack::plugin::plugins.push_back(pluginInstance);
+
+	testRecording();
+	testPlaying();
+	testFiles(base);
+	testSaving(base);
+	testDraggingOut(base);
+	testPanel();
+	system::removeRecursively(base);
+	printf("capture module: %d checks passed\n", checks);
+	fflush(stdout);
+	_Exit(0);
+}

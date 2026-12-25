@@ -25,6 +25,7 @@ TextLayout::TextLayout(NVGcontext* vg, const std::string& text, float size, floa
 	}
 	else {
 		rows.push_back({0, int(text.size())});
+		this->width = nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
 	}
 }
 
@@ -62,6 +63,15 @@ int TextBox::loadFont() {
 	return font ? font->handle : -1;
 }
 
+void TextBox::setUpLabel(int textId, size_t maxLength) {
+	this->textId = textId;
+	this->maxLength = maxLength;
+	fontSize = 7.5f;
+	smallestSize = 4.5f;
+	padX = 1;
+	centered = true;
+}
+
 void TextBox::step() {
 	if (module && seenRevision != module->getTextRevision()) {
 		seenRevision = module->getTextRevision();
@@ -77,6 +87,11 @@ void TextBox::step() {
 void TextBox::onChange(const ChangeEvent& e) {
 	if (!multiline)
 		std::replace_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r'; }, ' ');
+	if (string::UTF8Length(text) > maxLength) {
+		text.resize(string::UTF8CodepointPos(text, maxLength));
+		cursor = std::min(cursor, (int) text.size());
+		selection = std::min(selection, (int) text.size());
+	}
 	if (module && !syncing) {
 		module->editText(textId, text);
 		seenRevision = module->getTextRevision();
@@ -103,13 +118,14 @@ TextLayout TextBox::layOut(NVGcontext* vg) const {
 	float width = inner().x;
 	TextLayout layout(vg, text, fontSize, width, multiline);
 	if (multiline) return layout;
-	float used = nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
-	if (used <= width) return layout;
-	return TextLayout(vg, text, std::max(smallestSize, fontSize * width / used), width, false);
+	if (layout.width <= width) return layout;
+	return TextLayout(vg, text, std::max(smallestSize, fontSize * width / layout.width), width, false);
 }
 
 math::Vec TextBox::origin(const TextLayout& layout) const {
-	return math::Vec(PAD_X, multiline ? PAD_Y : (box.size.y - layout.height()) / 2);
+	if (multiline) return math::Vec(padX, PAD_Y);
+	float spare = centered ? std::max(inner().x - layout.width, 0.f) : 0.f;
+	return math::Vec(padX + spare / 2, (box.size.y - layout.height()) / 2);
 }
 
 int TextBox::getTextPosition(math::Vec mousePos) {
@@ -160,7 +176,7 @@ void TextBox::drawText(NVGcontext* vg, int font, bool editing) {
 			nvgFillColor(vg, nvgRGB(0x3c, 0x54, 0x70));
 			nvgFill(vg);
 		}
-		nvgFillColor(vg, nvgRGB(0xe8, 0xe8, 0xe7));
+		nvgFillColor(vg, color);
 		if (row.end > row.start)
 			nvgText(vg, 0, y + layout.size * TextLayout::BASELINE, text.c_str() + row.start, text.c_str() + row.end);
 	}
