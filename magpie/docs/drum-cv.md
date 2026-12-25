@@ -18,6 +18,8 @@ sampling it. It is meant for hardware: patch its outputs to
 - Click a **label** to rename it, up to 8 characters. The name belongs to the
   chosen module, see [below](#names-of-the-knobs). Right-click it for the voltage
   range.
+- Each **CV IN** jack adds a voltage from another module to the knob above it, see
+  [below](#cv-inputs).
 - The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
   over the module, unless you are typing in a label or the note.
 - The number under **TRIG** is the trigger's height, for drums that play harder
@@ -87,19 +89,38 @@ To reset either one in any mode, right-click its button, **VARIATION** or
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
 
+## CV inputs
+
+A cable in a **CV IN** jack turns the ring above it blue. The ring is then the
+input's amount, from -100% to +100%, with zero at the top. It starts at zero, so
+turn it to hear the CV.
+
+![CV inputs in use](drum-cv-inputs.png)
+
+- Drag the ring up for more of the CV, or down to turn the CV upside down.
+  **Cmd-click** the ring or its knob to go back to zero.
+- The knob sends its own voltage plus the input times the amount. At +100%, a
+  knob at 1 V with 2 V coming in sends 3 V. At -50% it sends 0 V.
+- That knob's velocity and variation are paused, and come back when you pull the
+  cable out. **RESET** leaves them alone, and sets the blue rings to zero with the others.
+- The amounts are saved with the patch. Choosing another sound doesn't change
+  them.
+
 ## Timing
 
 A hit sets the voltages first, waits 5 ms so that the drum has them, and then
 sends a 10 ms trigger. The right-click menu can make the wait 20 or 50 ms. The
 voltages are steady until the trigger ends.
 
-At any other time a knob you turn changes its voltage at once, without waiting for a
+At any other time a knob you turn, or a CV input, changes its voltage at once, without waiting for a
 hit, so you hear it while a sound still rings. What the last hit added for velocity
 or variation stays added. Rings and the trigger's height count from the next hit.
 
 - A hit during the trigger ends it and starts over.
 - A hit during the wait replaces the one that was waiting, and the wait starts
-  over. If only its random part would differ, it counts as the same hit.
+  over. If only its random part or its CV inputs would differ, it counts as the same hit.
+- A CV input may come up to 1 ms after the trigger. That doesn't make the wait
+  longer.
 - Velocity may come up to 1 ms after the trigger. The wait then starts at the
   velocity.
 
