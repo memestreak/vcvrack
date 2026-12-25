@@ -40,8 +40,8 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
-/** A take. A click plays it. With Shift, Control or Cmd it chooses takes instead,
-silently. A drag takes the chosen files to another program, or this one alone. */
+/** A take. A click plays it. With Shift or Cmd (Ctrl on Windows and Linux) it
+chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone. */
 struct TakeArea : widget::OpaqueWidget {
 	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
 	int slot = 0;
@@ -55,16 +55,14 @@ struct TakeArea : widget::OpaqueWidget {
 		selection->clear(slot);
 		module->playTake(slot);
 	}
-	/** On a Mac, Rack makes a right-click of a Control-click and drops the key. */
-	static bool isControlDown() { return APP->window && (APP->window->getMods() & GLFW_MOD_CONTROL); }
 
 	void onButton(const ButtonEvent& e) override {
 		if (e.action != GLFW_PRESS || (e.button != GLFW_MOUSE_BUTTON_LEFT && e.button != GLFW_MOUSE_BUTTON_RIGHT)) return;
 		e.consume(this);
 		bool right = e.button == GLFW_MOUSE_BUTTON_RIGHT, usable = bool(module->getTake(slot));
-		bool toggles = right ? isControlDown() : (e.mods & (GLFW_MOD_CONTROL | RACK_MOD_CTRL)) != 0;
+		bool toggles = !right && (e.mods & RACK_MOD_CTRL);
 		canPlay = canDrag = false;
-		if (right && !toggles) addSlotItems(createMenu(), module, slot);
+		if (right) addSlotItems(createMenu(), module, slot);
 		else if (!usable) return;
 		else if (toggles) selection->toggle(slot);
 		else if (e.mods & GLFW_MOD_SHIFT) selection->chooseTo(slot);

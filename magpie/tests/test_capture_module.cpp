@@ -598,15 +598,13 @@ static void testPanel() {
 	auto chosen = [&]() { return screen->selection.slots(); };
 	auto silent = [&]() { drum.step(); return m->activeSlot() == -1; };
 	auto slotX = [](int slot) { return 34 + 57.f * slot; };
-	for (int key : {GLFW_MOD_CONTROL, RACK_MOD_CTRL}) {
-		click(slotX(0), 137, key);
-		click(slotX(2), 137, key);
-		CHECK(chosen() == (Slots{0, 2}) && silent());
-		click(slotX(0), 137, key);
-		CHECK(chosen() == Slots{2} && silent());
-		click(slotX(2), 137, key);
-		CHECK(chosen().empty() && silent());
-	}
+	click(slotX(0), 137, RACK_MOD_CTRL);
+	click(slotX(2), 137, RACK_MOD_CTRL);
+	CHECK(chosen() == (Slots{0, 2}) && silent());
+	click(slotX(0), 137, RACK_MOD_CTRL);
+	CHECK(chosen() == Slots{2} && silent());
+	click(slotX(2), 137, RACK_MOD_CTRL);
+	CHECK(chosen().empty() && silent());
 	click(slotX(3), 137, GLFW_MOD_SHIFT); // there is no take
 	CHECK(chosen().empty() && silent());
 	click(slotX(2), 137, GLFW_MOD_SHIFT);
