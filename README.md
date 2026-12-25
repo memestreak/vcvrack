@@ -1,6 +1,6 @@
 # vcvrack README
 
-The Magpie Utilities plugin, with the Pad Strip and CV 8 modules, is in [magpie](magpie/README.md).
+The Magpie Utilities plugin, with the Pad Strip, CV 8 and Drum CV modules, is in [magpie](magpie/README.md).
 
 ## Setup
 ```sh

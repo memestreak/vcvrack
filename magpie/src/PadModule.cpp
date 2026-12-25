@@ -9,25 +9,7 @@ using namespace rack;
 // text can set them.
 static const char* const TEXT_KEYS[PadModule::TEXTS_LEN] = {"name", "text"};
 
-namespace {
-
-struct TextEdit : history::ModuleAction {
-	static constexpr double BURST_SECONDS = 1.0;
-	int textId = 0;
-	std::string oldText, newText;
-	double time = 0;
-
-	void apply(const std::string& text) {
-		if (auto* module = dynamic_cast<PadModule*>(APP->engine->getModule(moduleId)))
-			module->setText(textId, text);
-	}
-	void undo() override { apply(oldText); }
-	void redo() override { apply(newText); }
-};
-
-} // namespace
-
-PadModule::PadModule() {
+PadModule::PadModule() : TextModule(TEXTS_LEN) {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	configButton(TRIG_PARAM, "Trigger");
 	configInput(TRIG_INPUT, "Trigger");
@@ -108,7 +90,7 @@ void PadModule::onReset(const ResetEvent& e) {
 json_t* PadModule::dataToJson() {
 	json_t* root = json_object();
 	for (int i = 0; i < TEXTS_LEN; i++)
-		json_object_set_new(root, TEXT_KEYS[i], json_stringn(texts[i].c_str(), texts[i].size()));
+		json_object_set_new(root, TEXT_KEYS[i], json_stringn(getText(i).c_str(), getText(i).size()));
 	json_object_set_new(root, "velocity", json_real(velocity.held));
 	return root;
 }
@@ -124,33 +106,6 @@ void PadModule::dataFromJson(json_t* root) {
 	}
 }
 
-void PadModule::setText(int id, const std::string& text) {
-	if (texts[id] == text) return;
-	texts[id] = text;
-	textRevision++;
-}
-
-void PadModule::editText(int id, const std::string& text) {
-	if (texts[id] == text) return;
-	history::State* history = APP->history;
-	double now = system::getTime();
-	bool atEnd = !history->actions.empty() && history->actionIndex == (int) history->actions.size();
-	auto* last = atEnd ? dynamic_cast<TextEdit*>(history->actions.back()) : nullptr;
-	// Never grow a step the patch was saved at, or Rack would think it's saved.
-	if (last && last->moduleId == this->id && last->textId == id && last->newText == texts[id]
-	    && now - last->time < TextEdit::BURST_SECONDS && history->savedIndex != history->actionIndex) {
-		last->newText = text;
-		last->time = now;
-	}
-	else {
-		auto* edit = new TextEdit;
-		edit->name = id == NAME_TEXT ? "edit pad name" : "edit pad notes";
-		edit->moduleId = this->id;
-		edit->textId = id;
-		edit->oldText = texts[id];
-		edit->newText = text;
-		edit->time = now;
-		history->push(edit);
-	}
-	setText(id, text);
+std::string PadModule::textEditName(int id) const {
+	return id == NAME_TEXT ? "edit pad name" : "edit pad notes";
 }

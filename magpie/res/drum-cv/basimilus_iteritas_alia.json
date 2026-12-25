@@ -1,0 +1,72 @@
+{
+  "module": "Basimilus Iteritas Alia",
+  "columns": [
+    {"label": "PITCH", "low": -2, "high": 5},
+    {"label": "DECAY", "low": 0, "high": 5},
+    {"label": "ATTACK", "low": 0, "high": 5},
+    {"label": "HARM", "low": 0, "high": 5},
+    {"label": "SPREAD", "low": 0, "high": 5},
+    {"label": "MORPH", "low": 0, "high": 5},
+    {"label": "FOLD", "low": 0, "high": 5},
+    {"label": "MODE", "low": 0, "high": 5},
+    {"label": "RANGE", "low": 0, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Snare",
+      "note": "All knobs fully down, Skin, Alto",
+      "knobs": [1, 1.8, 0.5, 3.5, 2.5, 1, 2, 0, 2.5],
+      "velocity": [0.08, 0.6, -0.5, 1.5, 0, 0.5, 1.5, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Kick",
+      "note": "Tune Pitch by ear, other knobs down, Liquid, Bass",
+      "knobs": [0.1, 1.55, 2.5, 0, 0, 0.9, 0, 2.5, 0],
+      "velocity": [0.1, 0.7, 0, 0, 0, 0.6, 0, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Tom",
+      "note": "Tune Pitch by ear, other knobs down, Liquid, Bass",
+      "knobs": [1.15, 1.6, 2.5, 0, 0, 0.9, 0, 2.5, 0],
+      "velocity": [0.15, 0.7, 0, 0, 0, 0.6, 0, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Simple Snare",
+      "note": "Tune Pitch by ear, other knobs down, Skin, Alto",
+      "knobs": [0.1, 0.8, 0, 0, 0, 0, 0, 0, 2.5],
+      "velocity": [0.1, 0.8, 0, 0, 0, 0, 0, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Clap",
+      "note": "Tune Pitch by ear, other knobs down, Metal, Alto",
+      "knobs": [0.1, 0.8, 1.05, 0.65, 0, 3.9, 0.5, 5, 2.5],
+      "velocity": [0.1, 0.8, -0.8, 0.65, 0, 1.1, 0.5, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Closed Hat",
+      "note": "Tune Pitch by ear, other knobs down, Metal, Treble",
+      "knobs": [0.1, 1.55, 0, 0, 0, 0, 5, 5, 5],
+      "velocity": [0.1, 0.9, 0, 0, 0, 0, 0, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Open Hat",
+      "note": "Tune Pitch by ear, other knobs down, Metal, Treble",
+      "knobs": [0.1, 3, 0, 0, 0, 0, 5, 5, 5],
+      "velocity": [0.1, 0.9, 0, 0, 0, 0, 0, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    },
+    {
+      "name": "Cymbal",
+      "note": "Tune Pitch by ear, other knobs down, Metal, Treble",
+      "knobs": [0.1, 4, 1, 3.5, 3, 0, 3, 5, 5],
+      "velocity": [0.1, 1, -0.8, 1.5, 0, 0, 1.25, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
+    }
+  ]
+}

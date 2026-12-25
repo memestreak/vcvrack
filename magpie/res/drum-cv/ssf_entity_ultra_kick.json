@@ -1,0 +1,21 @@
+{
+  "module": "SSF Entity Ultra-Kick",
+  "columns": [
+    {"label": "V/OCT", "low": -5, "high": 5},
+    {"label": "DECAY", "low": 0, "high": 10},
+    {"label": "CHAR", "low": -5, "high": 5},
+    {"label": "BASS", "low": -5, "high": 5},
+    {"label": "GAIN", "low": -5, "high": 5},
+    {"label": "RESONATE", "low": -5, "high": 5},
+    {"label": "PUNCH", "low": -5, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Kick",
+      "note": "Knobs noon, Decay and Character CV attenuators full up",
+      "knobs": [0, 2, 1, 0, 1.5, 0, 2],
+      "velocity": [0, 1, 2, 0, 2.5, 0.5, 2.5],
+      "variation": [0, 0.1, 0.1, 0.1, 0, 0.1, 0.1]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "module": "Manis Iteritas",
+  "columns": [
+    {"label": "PITCH", "low": 0, "high": 5},
+    {"label": "LPF", "low": 0, "high": 5},
+    {"label": "ENVELOPE", "low": 0, "high": 5},
+    {"label": "SAW MOD", "low": 0, "high": 5},
+    {"label": "PROFUND", "low": 0, "high": 5},
+    {"label": "SMASH", "low": 0, "high": 5},
+    {"label": "BASH", "low": 0, "high": 5},
+    {"label": "MODE", "low": 0, "high": 5},
+    {"label": "RANGE", "low": 0, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Kick",
+      "note": "All knobs fully down, Liquid, Bass",
+      "knobs": [0.5, 4, 1.2, 1, 1, 2, 2.5, 2.5, 0],
+      "velocity": [0.08, 1, 0.3, 0.5, 0.5, 1.5, 0, 0, 0],
+      "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0, 0]
+    }
+  ]
+}

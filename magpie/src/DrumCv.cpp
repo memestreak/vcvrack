@@ -1,0 +1,582 @@
+// Copyright (c) 2026 Jeremy Ellington
+// SPDX-License-Identifier: MIT
+
+#include "plugin.hpp"
+#include "Cv8Core.hpp"
+#include "DrumCvLayout.hpp"
+#include "DrumCvModule.hpp"
+#include "DrumCvScreen.hpp"
+#include "HitButton.hpp"
+#include "Jack.hpp"
+#include "TextBox.hpp"
+
+using namespace drumcv;
+typedef DrumCvModule M;
+
+namespace {
+
+/** A menu may outlive its module, so each action looks the module up again. */
+M* findModule(int64_t id) {
+	return dynamic_cast<M*>(APP->engine->getModule(id));
+}
+
+////////////////////
+// Menus with something to type
+////////////////////
+
+/** A menu that stays open until what was typed is accepted. */
+struct TypingMenu : ui::Menu {
+	struct Field : ui::TextField {
+		std::function<void()> enter;
+		void onSelectKey(const SelectKeyEvent& e) override {
+			if (e.action == GLFW_PRESS && (e.key == GLFW_KEY_ENTER || e.key == GLFW_KEY_KP_ENTER)) {
+				enter();
+				e.consume(this);
+				return;
+			}
+			TextField::onSelectKey(e);
+		}
+	};
+	struct Button : ui::MenuItem {
+		std::function<void()> press;
+		void onAction(const ActionEvent& e) override {
+			press();
+			e.unconsume(); // stay open, unless accept() closes the menu
+		}
+	};
+
+	int64_t moduleId = -1;
+	Button* button = nullptr;
+	ui::MenuLabel* message = nullptr;
+
+	virtual void accept() = 0;
+
+	Field* addField(const std::string& label, const std::string& text) {
+		addChild(createMenuLabel(label));
+		auto* field = new Field;
+		field->box.size.x = 240;
+		field->setText(text);
+		field->selectAll();
+		field->enter = [=]() { accept(); };
+		addChild(field);
+		return field;
+	}
+	void addButton(const std::string& text) {
+		button = createMenuItem<Button>(text);
+		button->press = [=]() { accept(); };
+		addChild(button);
+		message = createMenuLabel("");
+		addChild(message);
+	}
+	void close() {
+		if (auto* overlay = getAncestorOfType<ui::MenuOverlay>()) overlay->requestDelete();
+	}
+};
+
+struct RangeMenu : TypingMenu {
+	int column = 0;
+	Field *low = nullptr, *high = nullptr;
+
+	void build(M* module, int column) {
+		moduleId = module->id;
+		this->column = column;
+		const Column& c = module->getColumn(column);
+		low = addField("Lowest voltage", string::f("%g", c.range.low));
+		high = addField("Highest voltage", string::f("%g", c.range.high));
+		low->nextField = low->prevField = high;
+		high->nextField = high->prevField = low;
+		addButton("Set range");
+		APP->event->setSelectedWidget(low);
+	}
+	void accept() override {
+		M* m = findModule(moduleId);
+		float from, to;
+		if (!m) close();
+		else if (!cv8::parseVolts(low->text, from) || !cv8::parseVolts(high->text, to))
+			message->text = "Type two voltages, such as -5 and 5";
+		else if (!Range(from, to).isValid())
+			message->text = "Lowest first, both from -10 to 10 V";
+		else {
+			m->setRange(column, Range(from, to));
+			close();
+		}
+	}
+};
+
+/** Saves the module's settings as a preset. The first press on a name that is
+taken only warns, and the second replaces the preset. */
+struct SaveMenu : TypingMenu {
+	bool savesModule = false;
+	Field* name = nullptr;
+	std::string warnedAbout;
+
+	void build(M* module, bool savesModule) {
+		moduleId = module->id;
+		this->savesModule = savesModule;
+		name = addField(savesModule ? "Save labels, ranges and used columns as" : "Save the knobs, rings and note as",
+			savesModule ? module->moduleName() : module->soundName());
+		addButton("Save");
+		APP->event->setSelectedWidget(name);
+	}
+	void step() override {
+		button->text = !warnedAbout.empty() && string::trim(name->text) == warnedAbout ? "Replace" : "Save";
+		TypingMenu::step();
+	}
+	void accept() override {
+		M* m = findModule(moduleId);
+		if (!m) {
+			close();
+			return;
+		}
+		std::string typed = string::trim(name->text);
+		bool replace = !typed.empty() && typed == warnedAbout;
+		SaveResult result = savesModule ? saveModule(typed, m->getProgram().columns, replace) : saveSound(typed, m->getProgram(), replace);
+		switch (result) {
+			case SaveResult::SAVED:
+				if (savesModule) m->setPresetNames(typed, typed == m->moduleName() ? m->soundName() : "");
+				else m->setPresetNames(m->moduleName(), typed);
+				close();
+				break;
+			case SaveResult::EXISTS:
+				warnedAbout = typed;
+				message->text = "You have one with this name. Replace it?";
+				break;
+			case SaveResult::IS_FACTORY: message->text = "A factory preset has this name. Pick another"; break;
+			case SaveResult::NO_NAME: message->text = "Type a name"; break;
+			case SaveResult::FAILED: message->text = "Couldn't write to Rack's user folder"; break;
+		}
+	}
+};
+
+////////////////////
+// Other menus
+////////////////////
+
+/** Lists the factory's presets, then the user's own. */
+template <class Preset>
+void addPresetItems(ui::Menu* menu, const std::vector<Preset>& presets, const std::string& current, std::function<void(const Preset&)> load) {
+	for (bool factory : {true, false}) {
+		bool any = false;
+		for (const Preset& preset : presets) {
+			if (preset.factory != factory) continue;
+			if (!any) menu->addChild(createMenuLabel(factory ? "Factory" : "Yours"));
+			any = true;
+			menu->addChild(createMenuItem(preset.name, CHECKMARK(preset.name == current), [=]() { load(preset); }));
+		}
+	}
+}
+
+void addSaveItem(ui::Menu* menu, M* module, bool savesModule) {
+	int64_t id = module->id;
+	menu->addChild(new ui::MenuSeparator);
+	menu->addChild(createMenuItem("Save as…", "", [=]() {
+		if (M* m = findModule(id)) createMenu<SaveMenu>()->build(m, savesModule);
+	}));
+}
+
+void addProblems(ui::Menu* menu, const Library& library) {
+	if (library.problems.empty()) return;
+	menu->addChild(new ui::MenuSeparator);
+	menu->addChild(createMenuLabel("Presets that can't be used"));
+	for (const std::string& problem : library.problems) menu->addChild(createMenuLabel(problem));
+}
+
+void addModuleItems(ui::Menu* menu, M* module) {
+	int64_t id = module->id;
+	Library library = Library::load();
+	addPresetItems<ModulePreset>(menu, library.modules, module->moduleName(), [=](const ModulePreset& preset) {
+		if (M* m = findModule(id)) m->loadModule(preset);
+	});
+	addSaveItem(menu, module, true);
+	menu->addChild(createMenuItem("Open the folder with yours", "", []() {
+		system::createDirectories(Library::userFolder());
+		system::openDirectory(Library::userFolder());
+	}));
+	addProblems(menu, library);
+}
+
+void addSoundItems(ui::Menu* menu, M* module) {
+	int64_t id = module->id;
+	const std::string& name = module->moduleName();
+	if (name.empty()) {
+		menu->addChild(createMenuLabel("Choose or save a module first"));
+		return;
+	}
+	Library library = Library::load();
+	const ModulePreset* preset = library.findModule(name);
+	if (preset && !preset->sounds.empty())
+		addPresetItems<SoundPreset>(menu, preset->sounds, module->soundName(), [=](const SoundPreset& sound) {
+			if (M* m = findModule(id)) m->loadSound(sound);
+		});
+	else menu->addChild(createMenuLabel("No sounds for " + name + " yet"));
+	addSaveItem(menu, module, false);
+	addProblems(menu, library);
+}
+
+void addColumnItems(ui::Menu* menu, M* module, int column) {
+	int64_t id = module->id;
+	const Column& c = module->getColumn(column);
+	menu->addChild(createMenuLabel(string::f("CV %d range: %g to %g V", column + 1, c.range.low, c.range.high)));
+	for (Range range : {Range(0, 5), Range(0, 8), Range(0, 10), Range(-5, 5), Range(-10, 10)})
+		menu->addChild(createMenuItem(string::f("%g to %g V", range.low, range.high), CHECKMARK(c.range == range), [=]() {
+			if (M* m = findModule(id)) m->setRange(column, range);
+		}));
+	menu->addChild(createMenuItem("Other range…", "", [=]() {
+		if (M* m = findModule(id)) createMenu<RangeMenu>()->build(m, column);
+	}));
+	menu->addChild(new ui::MenuSeparator);
+	menu->addChild(createMenuItem("Used by this drum module", CHECKMARK(c.used), [=]() {
+		if (M* m = findModule(id)) m->setUsed(column, !m->getColumn(column).used);
+	}));
+}
+
+std::string resetText(M::Mode mode) {
+	return mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes";
+}
+
+/** Gray when there is nothing to reset. */
+void addResetItem(ui::Menu* menu, M* module, M::Mode mode) {
+	int64_t id = module->id;
+	menu->addChild(createMenuItem(resetText(mode), "", [=]() { if (M* m = findModule(id)) m->resetAmounts(mode); }, !module->hasAmounts(mode)));
+}
+
+void addVariesItem(ui::Menu* menu, M* module) {
+	int64_t id = module->id;
+	menu->addChild(createCheckMenuItem("Add variation in velocity mode", "",
+		[=]() { M* m = findModule(id); return m && m->variesInVelocity(); },
+		[=]() { if (M* m = findModule(id)) m->setVariesInVelocity(!m->variesInVelocity()); }));
+}
+
+////////////////////
+// Controls, which DrumCvScreen draws
+////////////////////
+
+/** Does something on a click with one mouse button. */
+struct ClickArea : widget::OpaqueWidget {
+	int mouseButton = GLFW_MOUSE_BUTTON_LEFT;
+	std::function<void()> click;
+	void onButton(const ButtonEvent& e) override {
+		if (e.action != GLFW_PRESS || e.button != mouseButton) return;
+		click();
+		e.consume(this);
+	}
+};
+
+/** A click area that says what it does while the mouse is on it. It can also do
+something on a right-click. */
+struct HintArea : ClickArea {
+	std::function<std::string()> hint;
+	std::function<void()> rightClick;
+	ui::Tooltip* tooltip = nullptr;
+
+	~HintArea() { hide(); }
+	void hide() {
+		if (!tooltip) return;
+		APP->scene->removeChild(tooltip);
+		delete tooltip;
+		tooltip = nullptr;
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (rightClick && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_RIGHT) {
+			rightClick();
+			e.consume(this);
+			return;
+		}
+		ClickArea::onButton(e);
+	}
+	void onEnter(const EnterEvent& e) override {
+		if (!settings::tooltips || tooltip) return;
+		tooltip = new ui::Tooltip;
+		APP->scene->addChild(tooltip);
+	}
+	void onLeave(const LeaveEvent& e) override { hide(); }
+	void step() override {
+		ClickArea::step();
+		if (!tooltip) return;
+		tooltip->text = hint();
+		tooltip->box.pos = getAbsoluteOffset(box.size).round();
+	}
+};
+
+/** Adds Cmd-click (Ctrl on Windows and Linux) to a control: it sets the amount that
+shows in its column, variation or velocity, to 0. Rack uses Cmd-drag for fine
+adjustment, so the control only hears of the click once the mouse has moved. */
+template <class Control>
+struct ResetsAmount : Control {
+	static constexpr float CLICK_DISTANCE = 3; // the mouse may move this much in a click
+	/** 0 for the trigger, or a CV from 1 to 10. */
+	int column = 0;
+	bool canDrag = true;
+
+	void onButton(const widget::Widget::ButtonEvent& e) override {
+		if (e.action == GLFW_PRESS)
+			withCommand = maybeClick = e.button == GLFW_MOUSE_BUTTON_LEFT && (e.mods & RACK_MOD_MASK) == RACK_MOD_CTRL;
+		Control::onButton(e);
+	}
+	void onDoubleClick(const widget::Widget::DoubleClickEvent& e) override {
+		if (!withCommand) Control::onDoubleClick(e);
+	}
+	void onDragStart(const widget::Widget::DragStartEvent& e) override {
+		moved = Vec();
+		if (!maybeClick) Control::onDragStart(e);
+	}
+	void onDragMove(const widget::Widget::DragMoveEvent& e) override {
+		if (maybeClick) {
+			moved = moved.plus(e.mouseDelta);
+			if (!canDrag || moved.norm() <= CLICK_DISTANCE) return;
+			maybeClick = false;
+			widget::Widget::DragStartEvent start;
+			start.context = e.context;
+			start.button = e.button;
+			Control::onDragStart(start);
+		}
+		Control::onDragMove(e);
+	}
+	void onDragEnd(const widget::Widget::DragEndEvent& e) override {
+		if (!maybeClick) {
+			Control::onDragEnd(e);
+			return;
+		}
+		maybeClick = false;
+		M* m = static_cast<M*>(this->module);
+		if (m && moved.norm() <= CLICK_DISTANCE) m->resetAmount(m->getMode(), column);
+	}
+
+private:
+	bool withCommand = false, maybeClick = false;
+	Vec moved;
+};
+
+struct TriggerButton : ResetsAmount<HitButton> {
+	TriggerButton() { canDrag = false; }
+};
+
+/** A knob, a ring, or a voltage to drag. */
+struct VoltsControl : ResetsAmount<app::Knob> {
+	/** Reacts only between these distances from its center. */
+	float inside = 0, outside = INFINITY;
+
+	VoltsControl() { smooth = false; } // a hit takes the voltage as it is
+	bool covers(Vec pos) const {
+		float distance = pos.minus(box.size.div(2)).norm();
+		return distance >= inside && distance <= outside;
+	}
+	void onHover(const HoverEvent& e) override { if (covers(e.pos)) Knob::onHover(e); }
+	void onHoverScroll(const HoverScrollEvent& e) override { if (covers(e.pos)) Knob::onHoverScroll(e); }
+	void onButton(const ButtonEvent& e) override { if (covers(e.pos)) ResetsAmount::onButton(e); }
+	void appendContextMenu(ui::Menu* menu) override {
+		if (!module || column == 0) return;
+		menu->addChild(new ui::MenuSeparator);
+		addColumnItems(menu, static_cast<M*>(module), column - 1);
+	}
+	bool isInUse() { return visible && (APP->event->getHoveredWidget() == this || APP->event->getDraggedWidget() == this); }
+};
+
+struct LabelBox : TextBox {
+	int column = 0;
+	void onButton(const ButtonEvent& e) override {
+		if (module && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_RIGHT) {
+			addColumnItems(createMenu(), static_cast<M*>(module), column);
+			e.consume(this);
+			return;
+		}
+		TextBox::onButton(e);
+	}
+};
+
+struct ScreenWidget : widget::TransparentWidget {
+	DrumCvScreen screen;
+	void draw(const DrawArgs& args) override { screen.drawBody(args.vg); }
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer != 1) return;
+		auto font = [](const char* file) {
+			std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, file));
+			return font ? font->handle : -1;
+		};
+		int medium = font("res/fonts/Manrope-Medium.ttf"), bold = font("res/fonts/Manrope-Bold.ttf");
+		if (medium >= 0 && bold >= 0) screen.drawLit(args.vg, medium, bold);
+	}
+};
+
+struct Shade : widget::TransparentWidget {
+	ScreenWidget* display = nullptr;
+	void draw(const DrawArgs& args) override { display->screen.drawShade(args.vg); }
+};
+
+////////////////////
+// The panel
+////////////////////
+
+struct DrumCvWidget : app::ModuleWidget {
+	ScreenWidget* display;
+	/** For each mode. In VARIATION the trigger, column 0, has none. */
+	std::vector<VoltsControl*> rings[2];
+	LabelBox* labels[COLUMNS];
+
+	M* drumModule() { return static_cast<M*>(module); }
+
+	template <class T>
+	T* addArea(drumcvlayout::Rect r) {
+		T* area = createWidget<T>(Vec(r.x, r.y));
+		area->box.size = Vec(r.w, r.h);
+		addChild(area);
+		return area;
+	}
+	void addClick(drumcvlayout::Rect r, std::function<void()> click, int mouseButton = GLFW_MOUSE_BUTTON_LEFT) {
+		auto* area = addArea<ClickArea>(r);
+		area->click = click;
+		area->mouseButton = mouseButton;
+	}
+	VoltsControl* addControl(M* module, int column, int param, drumcvlayout::Rect r) {
+		auto* control = createParam<VoltsControl>(Vec(r.x, r.y), module, param);
+		control->box.size = Vec(r.w, r.h);
+		control->column = column;
+		addParam(control);
+		return control;
+	}
+	/** Around the knob, or the trigger button. */
+	void addRing(M* module, M::Mode mode, int column, int param) {
+		using namespace drumcvlayout;
+		VoltsControl* ring = addControl(module, column, param, around(knob(column).x, knob(column).y, COLUMN_WIDTH, COLUMN_WIDTH));
+		ring->inside = KNOB_RADIUS;
+		ring->outside = COLUMN_WIDTH / 2;
+		rings[mode].push_back(ring);
+	}
+
+	DrumCvWidget(M* module) {
+		using namespace drumcvlayout;
+		setModule(module);
+		setPanel(createPanel(asset::plugin(pluginInstance, "res/DrumCv.svg")));
+		display = addArea<ScreenWidget>({0, 0, WIDTH, HEIGHT});
+
+		if (module) {
+			addClick(MODULE, [=]() { addModuleItems(createMenu(), module); });
+			addClick(SOUND, [=]() { addSoundItems(createMenu(), module); });
+			for (int i = 0; i < STRENGTHS; i++)
+				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
+			auto* reset = addArea<HintArea>(RESET);
+			reset->click = [=]() { module->resetAmounts(module->getMode()); };
+			reset->hint = [=]() { return resetText(module->getMode()); };
+			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+				bool velocity = mode == M::VELOCITY;
+				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);
+				button->click = [=]() { module->setMode(mode); };
+				button->rightClick = [=]() {
+					ui::Menu* menu = createMenu();
+					addResetItem(menu, module, mode);
+					if (velocity) addVariesItem(menu, module);
+				};
+				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + (velocity ? "\nRight-click to reset, or to add variation" : "\nRight-click to reset"); };
+			}
+			// Under the rest of the column, for its menu.
+			for (int c = 0; c < COLUMNS; c++)
+				addClick(around(columnX(c + 1), (LABELS + READOUTS) / 2, COLUMN_WIDTH, READOUTS - LABELS + READOUT_HEIGHT),
+					[=]() { addColumnItems(createMenu(), module, c); }, GLFW_MOUSE_BUTTON_RIGHT);
+		}
+
+		// Only the rings of the current mode can be seen and used.
+		addRing(module, M::VELOCITY, 0, M::TRIGGER_VELOCITY_PARAM);
+		addControl(module, 0, M::TRIGGER_PARAM, readout(0));
+		for (int c = 0; c < COLUMNS; c++) {
+			addRing(module, M::VARIATION, c + 1, M::VARIATION_PARAM + c);
+			addRing(module, M::VELOCITY, c + 1, M::VELOCITY_PARAM + c);
+			Point p = knob(c + 1);
+			addControl(module, c + 1, M::VOLTS_PARAM + c, around(p.x, p.y, 2 * KNOB_RADIUS, 2 * KNOB_RADIUS))->outside = KNOB_RADIUS;
+		}
+		addTexts(module);
+
+		TriggerButton* button = createParamCentered<TriggerButton>(Vec(), module, M::PLAY_PARAM);
+		button->lightId = M::HIT_LIGHT;
+		button->setRadius(KNOB_RADIUS);
+		button->box.pos = Vec(knob(0).x, knob(0).y).minus(button->box.size.div(2));
+		addParam(button);
+		addInput(createInputCentered<TriggerJack>(Vec(columnX(0), TRIG_IN), module, M::TRIG_INPUT));
+		addInput(createInputCentered<VelocityJack>(Vec(VELOCITY_IN.x, VELOCITY_IN.y), module, M::VELOCITY_INPUT));
+		addOutput(createOutputCentered<TriggerJack>(Vec(columnX(0), OUT_JACKS), module, M::TRIG_OUTPUT));
+		for (int c = 0; c < COLUMNS; c++)
+			addOutput(createOutputCentered<TriggerJack>(Vec(columnX(c + 1), OUT_JACKS), module, M::CV_OUTPUT + c));
+		addArea<Shade>({0, 0, WIDTH, HEIGHT})->display = display;
+		update();
+	}
+
+	void addTexts(M* module) {
+		using namespace drumcvlayout;
+		for (int c = 0; c < COLUMNS; c++) {
+			LabelBox* label = labels[c] = addArea<LabelBox>(labelBox(c + 1));
+			label->setUpLabel(M::LABEL_TEXT + c, LABEL_LENGTH);
+			label->module = module;
+			label->column = c;
+			if (!module) label->text = display->screen.columns[c].label;
+		}
+		for (int c = 0; c < COLUMNS; c++) {
+			labels[c]->nextField = labels[(c + 1) % COLUMNS];
+			labels[c]->prevField = labels[(c + COLUMNS - 1) % COLUMNS];
+		}
+		auto* note = addArea<TextBox>(NOTE_BOX);
+		note->module = module;
+		note->textId = M::NOTE_TEXT;
+		note->fontSize = DISPLAY_TEXT;
+		note->smallestSize = LABEL_TEXT;
+	}
+
+	void update() {
+		DrumCvScreen& s = display->screen;
+		if (M* m = drumModule()) {
+			s.module = m->moduleName();
+			s.sound = m->soundName();
+			s.velocityMode = m->getMode() == M::VELOCITY;
+			for (int i = 0; i < STRENGTHS; i++) s.pressed[i] = math::clamp(m->lights[M::STRENGTH_LIGHT + i].getBrightness(), 0.f, 1.f);
+			s.settings = m->getSettings();
+			for (int c = 0; c < COLUMNS; c++) s.columns[c] = m->getColumn(c);
+		}
+		s.ringInUse = -1;
+		for (int mode : {M::VARIATION, M::VELOCITY})
+			for (VoltsControl* ring : rings[mode]) {
+				ring->visible = mode == s.velocityMode;
+				if (ring->isInUse()) s.ringInUse = ring->column;
+			}
+		for (int c = 0; c < COLUMNS; c++) labels[c]->color.a = s.columns[c].used ? 1.f : DrumCvScreen::FAINT;
+	}
+
+	void step() override {
+		update();
+		ModuleWidget::step();
+	}
+
+	/** Space plays a hit, wherever the mouse is over the panel. While a text is edited,
+	Rack gives the key to that instead. */
+	void onHoverKey(const HoverKeyEvent& e) override {
+		if (module && e.key == GLFW_KEY_SPACE && (e.mods & RACK_MOD_MASK) == 0) {
+			if (e.action == GLFW_PRESS) drumModule()->playHit();
+			if (e.action == GLFW_PRESS || e.action == GLFW_REPEAT) e.consume(this);
+			return;
+		}
+		ModuleWidget::onHoverKey(e);
+	}
+
+	void appendContextMenu(ui::Menu* menu) override {
+		M* m = drumModule();
+		int64_t id = m->id;
+		menu->addChild(new ui::MenuSeparator);
+		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) addResetItem(menu, m, mode);
+		addVariesItem(menu, m);
+		menu->addChild(new ui::MenuSeparator);
+		menu->addChild(createSubmenuItem("Wait between CV and trigger", string::f("%d ms", m->getSettleMs()), [=](ui::Menu* menu) {
+			for (int ms : M::SETTLE_MS)
+				menu->addChild(createCheckMenuItem(string::f("%d ms", ms), "",
+					[=]() { M* m = findModule(id); return m && m->getSettleMs() == ms; },
+					[=]() { if (M* m = findModule(id)) m->setSettleMs(ms); }));
+		}));
+		menu->addChild(createSubmenuItem("CV ranges", "", [=](ui::Menu* menu) {
+			for (int c = 0; c < COLUMNS; c++) {
+				const Column& column = m->getColumn(c);
+				menu->addChild(createSubmenuItem(string::f("%d  ", c + 1) + column.label, column.used ? string::f("%g to %g V", column.range.low, column.range.high) : "not used",
+					[=](ui::Menu* menu) { if (M* m = findModule(id)) addColumnItems(menu, m, c); }));
+			}
+		}));
+	}
+};
+
+} // namespace
+
+Model* modelDrumCv = createModel<DrumCvModule, DrumCvWidget>("DrumCV");

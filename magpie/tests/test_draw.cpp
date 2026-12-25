@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Draws the panel with Rack's own SVG and text code in an unseen window, and
-// saves a PNG. Usage: test_draw <file.png>
+// saves PNGs. Usage: test_draw <pads and CV 8.png> <Drum CV.png>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <nanovg.h>
@@ -13,6 +13,9 @@
 #pragma clang diagnostic ignored "-Wunused-function"
 #include <stb_image_write.h>
 #include "Cv8Layout.hpp"
+#include "DrumCvLayout.hpp"
+#include "DrumCvPresets.hpp"
+#include "DrumCvScreen.hpp"
 #include "Cv8Screen.hpp"
 #include "Layout.hpp"
 #include "TextBox.hpp"
@@ -22,8 +25,160 @@ using namespace rack;
 using namespace standard;
 Plugin* pluginInstance = nullptr;
 
+static void beginPicture(NVGcontext* vg, int w, int h, float scale) {
+	GLuint fbo, buffers[2];
+	glGenFramebuffers(1, &fbo);
+	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+	glGenRenderbuffers(2, buffers);
+	glBindRenderbuffer(GL_RENDERBUFFER, buffers[0]);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, w, h);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, buffers[0]);
+	glBindRenderbuffer(GL_RENDERBUFFER, buffers[1]);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, buffers[1]);
+	CHECK(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+	glViewport(0, 0, w, h);
+	glClearColor(0.95f, 0.96f, 0.97f, 1);
+	glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+	nvgBeginFrame(vg, w, h, 1);
+	nvgScale(vg, scale, scale);
+}
+
+/** Saves a part of the picture, with x and y from its top left. */
+static void savePart(int pictureHeight, int x, int y, int w, int h, const char* path) {
+	std::vector<unsigned char> pixels(w * h * 4);
+	glReadPixels(x, pictureHeight - y - h, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+	CHECK(glGetError() == GL_NO_ERROR);
+	// OpenGL's first row is the bottom one, so write from the last row up.
+	CHECK(stbi_write_png(path, w, h, 4, pixels.data() + (h - 1) * w * 4, -w * 4));
+}
+
+static void savePicture(NVGcontext* vg, int w, int h, const char* path) {
+	nvgEndFrame(vg);
+	savePart(h, 0, 0, w, h, path);
+}
+
+/** Drum CV with every factory module, one below the other, the Ultra-Perc first,
+in VARIATION on the left and VELOCITY on the right. The first row is also saved as
+two pictures, for the guide. */
+static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
+	namespace dr = drumcvlayout;
+	const int SCALE = 3, W = (2 * dr::WIDTH + 20) * SCALE;
+	const float ROW = HEIGHT + 20;
+	int bold = nvgCreateFont(vg, "bold", "res/fonts/Manrope-Bold.ttf");
+	CHECK(bold >= 0);
+	window::Svg panel, jack, velocityJack;
+	panel.loadFile("res/DrumCv.svg");
+	jack.loadFile("res/JackTrigger.svg");
+	velocityJack.loadFile("res/JackVelocity.svg");
+	CHECK(panel.getSize().x == dr::WIDTH && panel.getSize().y == HEIGHT);
+
+	// Nothing touches: neighboring rings, even with both dots between them, and what
+	// is above and below them.
+	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
+	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
+	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::readout(0).y + dr::READOUT_HEIGHT);
+	CHECK(dr::KNOBS + dr::KNOB_RADIUS < dr::readout(0).y);
+	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
+	CHECK(dr::columnX(0) + JACK_RADIUS < dr::NOTE.x && dr::TRIG_IN + JACK_RADIUS < dr::OUT_PLATE.y);
+	CHECK(dr::NOTE.y - (dr::readout(1).y + dr::READOUT_HEIGHT) == dr::OUT_PLATE.y - noteEnd);
+	// The velocity jack is between the buttons and RESET.
+	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
+	CHECK(dr::VELOCITY_IN.x - buttonsEnd == dr::RESET.x - dr::VELOCITY_IN.x && dr::RESET.x + dr::RESET.w < dr::VARIATION_MODE.x);
+	CHECK(dr::TRIG_IN == dr::NOTE.y + dr::NOTE.h / 2);
+	CHECK(dr::TRIG_IN_LABEL - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::TRIG_IN_LABEL + dr::LABEL_TEXT / 2 < dr::TRIG_IN - JACK_RADIUS);
+	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS && dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+
+	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
+	CHECK(modules.size() == 9);
+	auto first = std::find_if(modules.begin(), modules.end(), [](const drumcv::ModulePreset& m) { return m.name == "SSF Entity Ultra-Perc"; });
+	CHECK(first != modules.end());
+	std::rotate(modules.begin(), first, first + 1);
+
+	int H = ROW * modules.size() * SCALE;
+	beginPicture(vg, W, H, SCALE);
+	for (size_t i = 0; i < 2 * modules.size(); i++) {
+		const drumcv::ModulePreset& preset = modules[i / 2];
+		const drumcv::SoundPreset& sound = preset.sounds.front();
+		DrumCvScreen screen;
+		screen.module = preset.name;
+		screen.sound = sound.name;
+		screen.columns = preset.columns;
+		screen.settings = sound.settings;
+		screen.velocityMode = i % 2;
+		screen.pressed[2] = 0.6f; // as if just pressed
+		screen.ringInUse = 2; // as if the mouse were on its ring
+
+		nvgSave(vg);
+		nvgTranslate(vg, i % 2 * (dr::WIDTH + 20), i / 2 * ROW);
+		window::svgDraw(vg, panel.handle);
+		screen.drawBody(vg);
+		auto drawJack = [&](float x, float y, const window::Svg& svg) {
+			nvgSave(vg);
+			nvgTranslate(vg, x - JACK_SIZE / 2, y - JACK_SIZE / 2);
+			window::svgDraw(vg, svg.handle);
+			nvgRestore(vg);
+		};
+		drawJack(dr::columnX(0), dr::TRIG_IN, jack);
+		drawJack(dr::VELOCITY_IN.x, dr::VELOCITY_IN.y, velocityJack);
+		for (int c = 0; c <= drumcv::COLUMNS; c++) drawJack(dr::columnX(c), dr::OUT_JACKS, jack);
+		nvgBeginPath(vg);
+		nvgCircle(vg, dr::columnX(0), dr::KNOBS, dr::KNOB_RADIUS);
+		nvgFillColor(vg, nvgRGB(0xf0, 0x8a, 0x3c));
+		nvgFill(vg);
+		screen.drawShade(vg);
+		screen.drawLit(vg, medium, bold);
+
+		auto drawText = [&](TextBox& box, dr::Rect r, const std::string& text, float smallest) {
+			box.box.size = math::Vec(r.w, r.h);
+			box.text = text;
+			nvgSave(vg);
+			nvgTranslate(vg, r.x, r.y);
+			box.drawText(vg, medium, false);
+			nvgFontFaceId(vg, medium);
+			TextLayout shown = box.layOut(vg);
+			printf("  %-10s size %.2f, %.1f of %.0f px wide\n", text.c_str(), shown.size, shown.width, r.w - 2 * box.padX);
+			CHECK(shown.width <= r.w - 2 * box.padX + 0.5f && shown.size >= smallest);
+			nvgRestore(vg);
+		};
+		for (int c = 0; c < drumcv::COLUMNS; c++) {
+			TextBox label;
+			label.setUpLabel(c, drumcv::LABEL_LENGTH);
+			label.color.a = preset.columns[c].used ? 1.f : DrumCvScreen::FAINT;
+			drawText(label, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
+		}
+		TextBox note;
+		note.fontSize = dr::DISPLAY_TEXT;
+		note.smallestSize = dr::LABEL_TEXT;
+		drawText(note, dr::NOTE_BOX, sound.note, dr::DISPLAY_TEXT);
+		for (const drumcv::SoundPreset& other : preset.sounds) {
+			note.text = other.note;
+			nvgFontFaceId(vg, medium);
+			TextLayout shown = note.layOut(vg);
+			CHECK(shown.width <= dr::NOTE_BOX.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
+		}
+
+		// Names and voltages fit, and so does the widest label a person can type.
+		auto width = [&](const std::string& text, float size) {
+			nvgFontSize(vg, size * TextLayout::NANOVG_SIZE);
+			return nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
+		};
+		nvgFontFaceId(vg, medium);
+		CHECK(width(preset.name, dr::DISPLAY_TEXT) <= dr::MODULE.w - 24);
+		for (const drumcv::SoundPreset& any : preset.sounds) CHECK(width(any.name, dr::DISPLAY_TEXT) <= dr::SOUND.w - 24);
+		CHECK(width("-10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH && width("±10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH);
+		CHECK(width("+20.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH + 2);
+		CHECK(width("WWWWWWWW", 4.5f) <= dr::COLUMN_WIDTH - 2);
+		nvgRestore(vg);
+	}
+	savePicture(vg, W, H, path);
+	for (int mode = 0; mode < 2; mode++)
+		savePart(H, mode * (dr::WIDTH + 20) * SCALE, 0, dr::WIDTH * SCALE, HEIGHT * SCALE,
+			mode ? "build/drum-cv-velocity.png" : "build/drum-cv-variation.png");
+}
+
 int main(int argc, char** argv) {
-	CHECK(argc == 2);
+	CHECK(argc == 3);
 	CHECK(glfwInit());
 	glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 	glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_FALSE);
@@ -40,6 +195,9 @@ int main(int argc, char** argv) {
 	context->event = new widget::EventState;
 	int font = nvgCreateFont(vg, "manrope", "res/fonts/Manrope-Medium.ttf");
 	CHECK(font >= 0);
+	pluginInstance = new Plugin;
+	pluginInstance->path = ".";
+	asset::userDir = "build/no-user-folder"; // only the factory's presets
 
 	auto load = [](const char* file) {
 		auto* svg = new window::Svg;
@@ -58,22 +216,7 @@ int main(int argc, char** argv) {
 		for (size_t k = 0; k < i; k++)
 			CHECK(std::hypot(round[i].x - round[k].x, round[i].y - round[k].y) >= JACK_SIZE);
 
-	GLuint fbo, buffers[2];
-	glGenFramebuffers(1, &fbo);
-	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-	glGenRenderbuffers(2, buffers);
-	glBindRenderbuffer(GL_RENDERBUFFER, buffers[0]);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
-	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, buffers[0]);
-	glBindRenderbuffer(GL_RENDERBUFFER, buffers[1]);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, W, H);
-	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, buffers[1]);
-	CHECK(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
-	glViewport(0, 0, W, H);
-	glClearColor(0.95f, 0.96f, 0.97f, 1);
-	glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-	nvgBeginFrame(vg, W, H, 1);
-	nvgScale(vg, SCALE, SCALE);
+	beginPicture(vg, W, H, SCALE);
 
 	const char* longNotes = "Tune low, short decay.\n\nThe second layer is the click. Keep it quiet, and check it "
 		"against the closed hat.\nTry the noise at half, then bring up the snap until it cuts through the mix.";
@@ -216,13 +359,10 @@ int main(int argc, char** argv) {
 	TextLayout empty(vg, "", NOTES_SIZE, 94, true);
 	CHECK(empty.rows.size() == 1 && empty.indexAt(vg, "", math::Vec(50, 50)) == 0);
 
-	nvgEndFrame(vg);
-	std::vector<unsigned char> pixels(W * H * 4);
-	glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-	CHECK(glGetError() == GL_NO_ERROR);
-	// OpenGL's first row is the bottom one, so write from the last row up.
-	CHECK(stbi_write_png(argv[1], W, H, 4, pixels.data() + (H - 1) * W * 4, -W * 4));
-	printf("draw: %d checks passed, wrote %s\n", checks, argv[1]);
+	savePicture(vg, W, H, argv[1]);
+
+	drawDrumCv(vg, font, argv[2]);
+	printf("draw: %d checks passed, wrote %s and %s\n", checks, argv[1], argv[2]);
 	fflush(stdout);
 	_Exit(0);
 }

@@ -9,3 +9,4 @@ using namespace rack;
 extern Plugin* pluginInstance;
 extern Model* modelPadStrip;
 extern Model* modelCv8;
+extern Model* modelDrumCv;
