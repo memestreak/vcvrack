@@ -152,6 +152,25 @@ static void testLongestAndClipping() {
 	}
 }
 
+static void testTestHit() {
+	TestHit hit;
+	CHECK(hit.process(RATE) == 0 && hit.slot == -1);
+	hit.start(2, 3);
+	int before = 0, high = 0;
+	while (hit.process(RATE) == 0) before++;
+	do high++; while (hit.process(RATE) == 5);
+	CHECK(near(before / RATE, 0.01f, 0.001f) && near(high / RATE, 0.01f, 0.001f) && hit.slot == 2 && hit.velocity == 3);
+	int rest = 0;
+	for (; hit.slot >= 0; rest++) CHECK(hit.process(RATE) == 0);
+	CHECK(near((before + high + rest) / RATE, 0.15f, 0.001f));
+
+	// A second hit during the trigger makes it low first, so the drum hears both.
+	hit.start(0, 10);
+	while (hit.process(RATE) == 0) {}
+	hit.start(1, 5);
+	CHECK(hit.process(RATE) == 0 && hit.slot == 1 && hit.velocity == 5);
+}
+
 static void testPlayer() {
 	Take mono, stereo;
 	mono.samples.assign(480, 2);
@@ -201,6 +220,7 @@ int main() {
 	testDelaysAndNoise();
 	testNoSound();
 	testLongestAndClipping();
+	testTestHit();
 	testPlayer();
 	printf("capture core: %d checks passed\n", checks);
 }

@@ -27,10 +27,10 @@ constexpr float TAKES_HEADING = 103;
 constexpr Rect slot(int i) { return {8 + 57.f * (i % 4), i < 4 ? 114.f : 164.f, 53, 46}; }
 
 constexpr Rect STATUS{8, 216, 224, 18};
-constexpr Rect CAPTURE{8, 238, 84, 28}, PLAY_ALL{96, 238, 80, 28}, SAVE{180, 238, 52, 28};
+constexpr Rect CAPTURE{8, 238, 62, 28}, PLAY{74, 238, 50, 28}, CLEAR{128, 238, 50, 28}, SAVE{182, 238, 50, 28};
 
 constexpr Rect PLATE{8, 280, 224, 90};
 constexpr float GROUP_CAPTIONS = 292, JACKS = 319, JACK_LABELS = 342;
-constexpr float TRIG = 31, VELOCITY = 67, IN_LEFT = 103, IN_RIGHT = 137, OUT_LEFT = 174, OUT_RIGHT = 208;
+constexpr float OUT_LEFT = 32, OUT_RIGHT = 66, TRIG = 102, VELOCITY = 138, IN_LEFT = 174, IN_RIGHT = 208;
 
 } // namespace capturelayout

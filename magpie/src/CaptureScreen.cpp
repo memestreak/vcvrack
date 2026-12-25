@@ -51,7 +51,7 @@ std::string CaptureScreen::fitStatus(NVGcontext* vg, const std::string& status) 
 
 void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY_ALL, layout::SAVE}) box(vg, key, drawing::PLATE);
+	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY, layout::CLEAR, layout::SAVE}) box(vg, key, drawing::PLATE);
 	nvgRestore(vg);
 }
 
@@ -102,24 +102,25 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	};
 	mode(layout::VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
 	mode(layout::VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
-	box(vg, layout::CAPTURE, ORANGE);
-	key(layout::CAPTURE, recording ? "CANCEL" : "CAPTURE", DARK);
+	key(layout::CAPTURE, recording ? "CANCEL" : "CAPTURE", RED);
 
-	NVGcolor usable = faintUnless(hasTakes() && !recording, INK);
+	bool works = hasTakes() && !recording;
+	NVGcolor usable = faintUnless(works, INK), symbol = faintUnless(works, playingAll ? RED : GREEN);
 	const float ICON = 7;
-	Rect play = layout::PLAY_ALL;
-	key(play, playingAll ? "STOP" : "PLAY ALL", usable, ICON);
-	Point icon{play.x + (playingAll ? 22.f : 13.f), center(play).y};
-	if (playingAll) box(vg, {icon.x, icon.y - ICON / 2, ICON, ICON}, usable, 0);
+	Rect play = layout::PLAY;
+	key(play, playingAll ? "STOP" : "PLAY", usable, 6);
+	Point icon{play.x + 8.5f, center(play).y};
+	if (playingAll) box(vg, {icon.x, icon.y - ICON / 2, ICON, ICON}, symbol, 0);
 	else {
 		nvgBeginPath(vg);
 		nvgMoveTo(vg, icon.x, icon.y - ICON / 2);
 		nvgLineTo(vg, icon.x + ICON, icon.y);
 		nvgLineTo(vg, icon.x, icon.y + ICON / 2);
 		nvgClosePath(vg);
-		nvgFillColor(vg, usable);
+		nvgFillColor(vg, symbol);
 		nvgFill(vg);
 	}
+	key(layout::CLEAR, "CLEAR", usable);
 	key(layout::SAVE, "SAVE", usable);
 	nvgRestore(vg);
 }

@@ -49,10 +49,13 @@ struct CaptureModule : TextModule {
 	void pressCapture();
 	/** Records one take again at its own velocity, and leaves the others. */
 	void retake(int slot);
+	/** Hits the drum as CAPTURE would for this slot, without recording it. Does nothing
+	for a slot that the next recording leaves empty. */
+	void hitSlot(int slot);
 	bool isRecording() const { return job != IDLE; }
 	/** Whether the recording replaces all takes, and not only one. */
 	bool isReplacingAll() const { return isRecording() && replacesAll; }
-	/** The slot being recorded or played, or -1. */
+	/** The slot being recorded, played or hit, or -1. */
 	int activeSlot() const;
 
 	void playTake(int slot);
@@ -60,6 +63,8 @@ struct CaptureModule : TextModule {
 	void pressPlayAll();
 	bool isPlayingAll() const { return playingAll && playingSlot >= 0; }
 
+	/** Removes the takes from the panel. Saved files stay, and bringBack() undoes it. */
+	void clear();
 	/** Swaps the takes with those before them. */
 	void bringBack();
 	bool hasPrevious() const { return count(previous) > 0; }
@@ -117,6 +122,8 @@ private:
 	/** Saves a new copy, whether there is one or not. */
 	capture::SaveResult saveNew(const std::string& name);
 	void setParam(int param, float value, const std::string& name);
+	/** What VEL sends for this slot in the next recording. */
+	float nextVelocity(int slot);
 	void startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll);
 	void finishRecording();
 	void setTakes(const TakeSet& next);
@@ -150,11 +157,17 @@ private:
 	std::atomic<bool> cancelRequested{false};
 	std::atomic<int> recordingIndex{0};
 
+	capture::TestHit testHit;
+	/** A hit for the audio thread to start: its slot, or -1, and its velocity, set first. */
+	std::atomic<int> requestedHit{-1};
+	std::atomic<float> requestedVelocity{capture::HARDEST_VOLTS};
+
 	capture::TakePlayer player;
 	rack::dsp::RingBuffer<capture::Playlist, 16> playlists;
 	/** Playlists sent, and picked up by the audio thread. */
 	int sent = 0;
 	std::atomic<int> received{0};
+	/** The slot being played or hit, or -1. */
 	std::atomic<int> playingSlot{-1};
 	bool playingAll = false;
 	/** Takes that a playlist may still point to, until the audio thread has picked
