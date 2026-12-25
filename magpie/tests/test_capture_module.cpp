@@ -262,6 +262,69 @@ static void testPlaying() {
 	CHECK(oldest.expired());
 }
 
+static void testHittingAndClearing() {
+	M* m = newModule(7);
+	Drum drum{m};
+	auto hits = [&](int slot) {
+		drum.velocities.clear();
+		m->hitSlot(slot);
+		drum.step();
+		int lit = m->activeSlot();
+		drum.run(0.2f);
+		CHECK(!m->isRecording() && m->activeSlot() == -1 && lit == (drum.velocities.empty() ? -1 : slot));
+		return drum.velocities;
+	};
+	typedef std::vector<float> Volts;
+	// Audio cables are only for recording.
+	connect(m, false, false);
+	CHECK(hits(0) == Volts{10} && hits(3) == Volts{10} && hits(4).empty());
+	connect(m, true, false);
+	m->setMode(M::VELOCITY);
+	m->setLayers(3);
+	m->setSoftestVolts(2);
+	CHECK(hits(0) == Volts{2} && hits(1) == Volts{6} && hits(2) == Volts{10} && hits(3).empty());
+	CHECK(m->getTakes().empty() && !m->getStatus().warns);
+	// The same as what is recorded.
+	drum.velocities.clear();
+	drum.capture();
+	CHECK((drum.velocities == Volts{2, 6, 10}));
+
+	// A recording has the drum for itself, whichever came first.
+	drum.velocities.clear();
+	m->hitSlot(3);
+	m->pressCapture();
+	m->hitSlot(1);
+	m->clear();
+	drum.finish();
+	CHECK((drum.velocities == Volts{2, 6, 10}) && m->getTakes().size() == 3);
+
+	// CLEAR stops playing, and the menu brings the takes back.
+	std::vector<TakePtr> takes = takesOf(m);
+	m->pressPlayAll();
+	drum.step();
+	CHECK(m->isPlayingAll());
+	m->clear();
+	drum.step();
+	CHECK(m->getTakes().empty() && !m->isPlayingAll() && m->activeSlot() == -1 && m->getStatus().text.substr(0, 7) == "Cleared");
+	m->clear(); // nothing there, so it doesn't lose the ones from before
+	CHECK(hits(1) == Volts{6});
+	m->bringBack();
+	CHECK(takesOf(m) == takes && !m->hasPrevious());
+	// A new recording after CLEAR leaves them there too.
+	m->clear();
+	drum.capture();
+	m->bringBack();
+	CHECK(takesOf(m) == takes);
+
+	// Bypassing ends a hit.
+	m->clear();
+	m->hitSlot(0);
+	drum.run(0.015f);
+	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 5);
+	m->processBypass(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 0 && m->activeSlot() == -1);
+}
+
 static Take readTake(const std::string& path) {
 	Take take;
 	CHECK(readWav(path, take));
@@ -622,6 +685,18 @@ static void testPanel() {
 	drum.finish();
 	widget->step();
 	CHECK(chosen() == Slots{2});
+	// CLEAR, and then the empty slots hit the drum.
+	click(165, 252);
+	CHECK(m->getTakes().empty() && chosen().empty());
+	drum.hits = 0;
+	click(slotX(1), 137, RACK_MOD_CTRL);
+	click(slotX(1), 137, GLFW_MOD_SHIFT);
+	drum.run(0.2f);
+	CHECK(drum.hits == 0);
+	click(slotX(1), 137);
+	drum.run(0.2f);
+	CHECK(drum.hits == 1 && !m->isRecording() && chosen().empty());
+	m->bringBack();
 	click(206, 252);
 	CHECK(m->getStatus().text == "Type a name at the top first");
 }
@@ -649,6 +724,7 @@ int main() {
 
 	testRecording();
 	testPlaying();
+	testHittingAndClearing();
 	testFiles(base);
 	testSaving(base);
 	testDraggingOut(base);

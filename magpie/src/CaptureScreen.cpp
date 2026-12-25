@@ -51,7 +51,7 @@ std::string CaptureScreen::fitStatus(NVGcontext* vg, const std::string& status) 
 
 void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY_ALL, layout::SAVE}) box(vg, key, drawing::PLATE);
+	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY_ALL, layout::CLEAR, layout::SAVE}) box(vg, key, drawing::PLATE);
 	nvgRestore(vg);
 }
 
@@ -108,8 +108,8 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	NVGcolor usable = faintUnless(hasTakes() && !recording, INK);
 	const float ICON = 7;
 	Rect play = layout::PLAY_ALL;
-	key(play, playingAll ? "STOP" : "PLAY ALL", usable, ICON);
-	Point icon{play.x + (playingAll ? 22.f : 13.f), center(play).y};
+	key(play, playingAll ? "STOP" : "PLAY ALL", usable, 6);
+	Point icon{play.x + (playingAll ? 17.f : 10.f), center(play).y};
 	if (playingAll) box(vg, {icon.x, icon.y - ICON / 2, ICON, ICON}, usable, 0);
 	else {
 		nvgBeginPath(vg);
@@ -120,6 +120,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 		nvgFillColor(vg, usable);
 		nvgFill(vg);
 	}
+	key(layout::CLEAR, "CLEAR", usable);
 	key(layout::SAVE, "SAVE", usable);
 	nvgRestore(vg);
 }

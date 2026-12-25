@@ -27,7 +27,7 @@ constexpr float TAKES_HEADING = 103;
 constexpr Rect slot(int i) { return {8 + 57.f * (i % 4), i < 4 ? 114.f : 164.f, 53, 46}; }
 
 constexpr Rect STATUS{8, 216, 224, 18};
-constexpr Rect CAPTURE{8, 238, 84, 28}, PLAY_ALL{96, 238, 80, 28}, SAVE{180, 238, 52, 28};
+constexpr Rect CAPTURE{8, 238, 60, 28}, PLAY_ALL{72, 238, 68, 28}, CLEAR{144, 238, 42, 28}, SAVE{190, 238, 42, 28};
 
 constexpr Rect PLATE{8, 280, 224, 90};
 constexpr float GROUP_CAPTIONS = 292, JACKS = 319, JACK_LABELS = 342;

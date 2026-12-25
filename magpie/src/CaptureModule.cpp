@@ -40,6 +40,8 @@ void CaptureModule::process(const ProcessArgs& args) {
 
 	float trigger = 0;
 	if (job == RUNNING) {
+		requestedHit = -1;
+		testHit = TestHit();
 		if (cancelRequested) job = CANCELED;
 		else {
 			Recorder::Status status = recorder.process(in);
@@ -50,6 +52,12 @@ void CaptureModule::process(const ProcessArgs& args) {
 			if (status != Recorder::RUNNING) job = status == Recorder::DONE ? DONE : NO_SOUND;
 		}
 	}
+	else {
+		int slot = requestedHit.exchange(-1);
+		if (slot >= 0) testHit.start(slot, requestedVelocity);
+		if (testHit.slot >= 0) velocityOut = testHit.velocity;
+		trigger = testHit.process(args.sampleRate);
+	}
 	outputs[TRIG_OUTPUT].setVoltage(trigger);
 	outputs[VELOCITY_OUTPUT].setVoltage(velocityOut);
 
@@ -59,7 +67,7 @@ void CaptureModule::process(const ProcessArgs& args) {
 	}
 	float left, right;
 	player.process(args.sampleRate, left, right);
-	playingSlot = player.slot();
+	playingSlot = player.slot() >= 0 ? player.slot() : testHit.slot;
 	pad::Stereo out = pad::routeAudio(true, true, outputs[RIGHT_OUTPUT].isConnected(), in[0] + left, in[1] + right);
 	outputs[LEFT_OUTPUT].setVoltage(out.left);
 	outputs[RIGHT_OUTPUT].setVoltage(out.right);
@@ -68,6 +76,8 @@ void CaptureModule::process(const ProcessArgs& args) {
 void CaptureModule::processBypass(const ProcessArgs& args) {
 	// The sound still goes through. Everything else stops.
 	if (job == RUNNING) cancelRequested = true;
+	requestedHit = -1;
+	testHit = TestHit();
 	while (!playlists.empty()) {
 		playlists.shift();
 		received++;
@@ -108,6 +118,10 @@ void CaptureModule::setLayers(int layers) {
 
 void CaptureModule::setMode(Mode mode) { setParam(MODE_PARAM, mode, "change what layers differ by"); }
 
+float CaptureModule::nextVelocity(int slot) {
+	return getMode() == VELOCITY ? velocityOf(slot, getLayers(), softestVolts) : HARDEST_VOLTS;
+}
+
 void CaptureModule::startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll) {
 	bool left = inputs[LEFT_INPUT].isConnected(), right = inputs[RIGHT_INPUT].isConnected();
 	if (isBypassed()) return;
@@ -137,7 +151,7 @@ void CaptureModule::pressCapture() {
 	std::vector<float> velocities;
 	for (int i = 0; i < getLayers(); i++) {
 		slots.push_back(i);
-		velocities.push_back(getMode() == VELOCITY ? velocityOf(i, getLayers(), softestVolts) : HARDEST_VOLTS);
+		velocities.push_back(nextVelocity(i));
 	}
 	startRecording(slots, velocities, true);
 }
@@ -145,6 +159,14 @@ void CaptureModule::pressCapture() {
 void CaptureModule::retake(int slot) {
 	update();
 	if (!isRecording() && current.takes[slot]) startRecording({slot}, {current.takes[slot]->velocity}, false);
+}
+
+void CaptureModule::hitSlot(int slot) {
+	if (isRecording() || isBypassed() || slot >= getLayers()) return;
+	send(Playlist()); // stop playing
+	playingAll = false;
+	requestedVelocity = nextVelocity(slot);
+	requestedHit = slot;
 }
 
 void CaptureModule::onSampleRateChange(const SampleRateChangeEvent& e) {
@@ -202,6 +224,15 @@ void CaptureModule::setTakes(const TakeSet& next) {
 	}
 	current = next;
 	markForStorage();
+}
+
+void CaptureModule::clear() {
+	update();
+	if (isRecording() || !count(current)) return;
+	send(Playlist()); // stop playing
+	playingAll = false;
+	setTakes(TakeSet());
+	say("Cleared. The menu can bring the takes back");
 }
 
 void CaptureModule::bringBack() {
