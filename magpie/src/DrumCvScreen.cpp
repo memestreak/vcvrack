@@ -116,8 +116,8 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		if (columns[c].used) continue;
 		shade(around(columnX(c + 1), KNOBS, COLUMN_WIDTH, COLUMN_WIDTH), PANEL);
 		shade(around(columnX(c + 1), (IN_LABELS - 5 + IN_JACKS + 13) / 2, 30, IN_JACKS + 13 - (IN_LABELS - 5)), PANEL);
-		float top = OUT_LABELS - 5;
-		shade(around(columnX(c + 1), (top + OUT_JACKS + 13) / 2, 26, OUT_JACKS + 13 - top), PLATE);
+		float top = OUT_JACKS - 13, bottom = OUT_LABELS + 5;
+		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
 	if (!velocityMode) shade({8, 86, VARIATION_MODE.x - 8 - 8, PLAY_CAPTIONS + 5 - 86}, PANEL);

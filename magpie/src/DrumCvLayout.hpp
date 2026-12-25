@@ -45,7 +45,8 @@ constexpr Rect OUT_PLATE{47.4f, 304, 394.6f, 68};
 constexpr Rect NOTE{OUT_PLATE.x, 278.5f, OUT_PLATE.w, 20};
 constexpr float NOTE_PAD = 6;
 
-constexpr float OUT_HEADING = 314, OUT_LABELS = 328, OUT_JACKS = 348;
+/** The labels are below the jacks. */
+constexpr float OUT_HEADING = 314, OUT_JACKS = 336, OUT_LABELS = 357;
 
 /** A box of this size around a center. */
 constexpr Rect around(float x, float y, float w, float h) { return {x - w / 2, y - h / 2, w, h}; }
