@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "TextBox.hpp"
+#include "Drawing.hpp"
 
 using namespace rack;
 
@@ -59,7 +60,7 @@ int TextLayout::indexAt(NVGcontext* vg, const std::string& text, math::Vec pos) 
 }
 
 int TextBox::loadFont() {
-	std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, "res/fonts/Manrope-Medium.ttf"));
+	std::shared_ptr<window::Font> font = APP->window->loadFont(asset::plugin(pluginInstance, fontFile));
 	return font ? font->handle : -1;
 }
 
@@ -70,6 +71,13 @@ void TextBox::setUpLabel(int textId, size_t maxLength) {
 	smallestSize = 4.5f;
 	padX = 1;
 	centered = true;
+}
+
+void TextBox::useMono() {
+	fontFile = "res/fonts/SpaceMono-Regular.ttf";
+	baseline = 0.925f; // centers the capitals as drawing::text() does
+	fontSize *= drawing::MONO_SCALE;
+	smallestSize *= drawing::MONO_SCALE;
 }
 
 void TextBox::step() {
@@ -178,7 +186,7 @@ void TextBox::drawText(NVGcontext* vg, int font, bool editing) {
 		}
 		nvgFillColor(vg, color);
 		if (row.end > row.start)
-			nvgText(vg, 0, y + layout.size * TextLayout::BASELINE, text.c_str() + row.start, text.c_str() + row.end);
+			nvgText(vg, 0, y + layout.size * baseline, text.c_str() + row.start, text.c_str() + row.end);
 	}
 	if (editing) {
 		nvgBeginPath(vg);

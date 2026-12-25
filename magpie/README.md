@@ -66,5 +66,5 @@ them are reserved. If you share a changed version, use your own name and logo.
 
 The fonts have their own license, the SIL Open Font License: Manrope's is in
 `res/fonts/OFL.txt`, Space Grotesk's, used for the title, is in
-`res/fonts/OFL-SpaceGrotesk.txt`, and Space Mono's, used for Drum CV's names, is
-in `res/fonts/OFL-SpaceMono.txt`.
+`res/fonts/OFL-SpaceGrotesk.txt`, and Space Mono's, used for Drum CV's
+and Capture's names, is in `res/fonts/OFL-SpaceMono.txt`.

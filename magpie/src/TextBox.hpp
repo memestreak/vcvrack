@@ -34,6 +34,9 @@ struct TextBox : rack::ui::TextField {
 	float fontSize = 10.4f;
 	/** A line too long for the box shrinks to fit, down to this size. */
 	float smallestSize = 10.4f;
+	const char* fontFile = "res/fonts/Manrope-Medium.ttf";
+	/** From the top of a line, as a part of the size. */
+	float baseline = TextLayout::BASELINE;
 	/** Space at the left and right. */
 	float padX = PAD_X;
 	/** Centers a single line sideways too. */
@@ -44,6 +47,9 @@ struct TextBox : rack::ui::TextField {
 
 	/** Makes this a short label in the size of a panel's lettering. */
 	void setUpLabel(int textId, size_t maxLength);
+
+	/** Changes to Space Mono, with capitals as tall as the sizes set so far give. */
+	void useMono();
 
 	void step() override;
 	void draw(const DrawArgs& args) override {}
