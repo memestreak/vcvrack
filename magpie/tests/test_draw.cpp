@@ -267,9 +267,10 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		name.padX = 6;
 		name.fontSize = cl::DISPLAY_TEXT;
 		name.smallestSize = cl::LABEL_TEXT;
+		name.useMono();
 		if (side < 3) name.text = "Ultra-Perc Snare";
 		nvgTranslate(vg, cl::NAME.x, cl::NAME.y);
-		name.drawText(vg, medium, false);
+		name.drawText(vg, mono, false);
 		nvgRestore(vg);
 	}
 	// Every status line fits, except where a long name is in it.

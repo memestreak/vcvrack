@@ -135,6 +135,7 @@ struct CaptureWidget : app::ModuleWidget {
 		name->padX = 6;
 		name->fontSize = DISPLAY_TEXT;
 		name->smallestSize = LABEL_TEXT;
+		name->useMono();
 
 		addInput(createInputCentered<TriggerJack>(Vec(TRIG_IN.x, TRIG_IN.y), module, M::TRIG_INPUT));
 		addOutput(createOutputCentered<TriggerJack>(Vec(TRIG, JACKS), module, M::TRIG_OUTPUT));
