@@ -24,6 +24,9 @@ struct DrumCvScreen {
 	The CVs are 1 to 10. */
 	int ringInUse = -1;
 
+	/** Whether the note is empty, and not being typed. */
+	bool showsNoteHint = true;
+
 	/** How strong something that isn't used is drawn. */
 	static constexpr float FAINT = 0.3f;
 

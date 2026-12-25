@@ -114,6 +114,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.velocityMode = i % 2;
 		screen.pressed[2] = 0.6f; // as if just pressed
 		screen.ringInUse = 2; // as if the mouse were on its ring
+		screen.showsNoteHint = i / 2 == 2; // the third row, without a note
 		if (i / 2 == 1) {
 			screen.patched[0] = screen.patched[1] = screen.patched[3] = screen.patched[5] = true;
 			screen.cvAmounts[1] = 0.5f;
@@ -161,14 +162,15 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			drawText(label, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
 		}
 		TextBox note;
+		note.padX = dr::NOTE_PAD;
 		note.fontSize = dr::DISPLAY_TEXT;
 		note.smallestSize = dr::LABEL_TEXT;
-		drawText(note, dr::NOTE_BOX, sound.note, dr::DISPLAY_TEXT);
+		drawText(note, dr::NOTE, i / 2 == 2 ? "" : sound.note, dr::DISPLAY_TEXT);
 		for (const drumcv::SoundPreset& other : preset.sounds) {
 			note.text = other.note;
 			nvgFontFaceId(vg, medium);
 			TextLayout shown = note.layOut(vg);
-			CHECK(shown.width <= dr::NOTE_BOX.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
+			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
 		}
 
 		// Names and voltages fit, and so does the widest label a person can type.
@@ -189,6 +191,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		savePart(H, mode * (dr::WIDTH + 20) * SCALE, 0, dr::WIDTH * SCALE, HEIGHT * SCALE,
 			mode ? "build/drum-cv-velocity.png" : "build/drum-cv-variation.png");
 	savePart(H, 0, ROW * SCALE, dr::WIDTH * SCALE, HEIGHT * SCALE, "build/drum-cv-inputs.png");
+	savePart(H, 0, 2 * ROW * SCALE, dr::WIDTH * SCALE, HEIGHT * SCALE, "build/drum-cv-no-note.png");
 }
 
 /** Capture with takes to save, while recording by velocity, while playing, and as

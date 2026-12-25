@@ -110,7 +110,7 @@ inline void clampSettings(Settings& s, const Columns& columns) {
 struct Program {
 	/** The chosen presets, or empty. */
 	std::string module, sound;
-	/** What to set by hand on the drum module. */
+	/** Such as what to set by hand on the drum module. */
 	std::string note;
 	Columns columns = defaultColumns();
 	/** Whether the labels are this patch's own, rather than the drum module's. */

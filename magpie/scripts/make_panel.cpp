@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
 	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
 	label("TRIG", dr::columnX(0), dr::LABELS);
-	p += rect(dr::NOTE, 3, field) + semi.from("SET BY HAND", dr::NOTE_CAPTION, dr::NOTE.y + dr::NOTE.h / 2, dr::CAPTION_TEXT, soft);
+	p += rect(dr::NOTE, 3, field);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
 		if (i) p += rect(dr::readout(i), 2, field);

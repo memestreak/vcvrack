@@ -39,11 +39,12 @@ constexpr float READOUT_WIDTH = 35, READOUT_HEIGHT = 14, LABEL_HEIGHT = 16;
 /** The trigger's jack, and one for each CV. */
 constexpr float IN_LABELS = 242, IN_JACKS = 261;
 
-constexpr Rect NOTE{8, 278.5f, 434, 20};
-constexpr float NOTE_CAPTION = 14, NOTE_TEXT = 66; // left edges
-
 /** Behind the CVs' jacks, not the trigger's. */
 constexpr Rect OUT_PLATE{47.4f, 304, 394.6f, 68};
+/** As wide as the plate below it. */
+constexpr Rect NOTE{OUT_PLATE.x, 278.5f, OUT_PLATE.w, 20};
+constexpr float NOTE_PAD = 6;
+
 constexpr float OUT_HEADING = 314, OUT_LABELS = 328, OUT_JACKS = 348;
 
 /** A box of this size around a center. */
@@ -52,6 +53,5 @@ constexpr Rect labelBox(int column) { return around(columnX(column), LABELS, COL
 /** The knob, or in column 0 the trigger button. */
 constexpr Point knob(int column) { return {columnX(column), KNOBS}; }
 constexpr Rect readout(int column) { return around(columnX(column), READOUTS, READOUT_WIDTH, READOUT_HEIGHT); }
-constexpr Rect NOTE_BOX{NOTE_TEXT, NOTE.y, NOTE.x + NOTE.w - NOTE_TEXT, NOTE.h};
 
 } // namespace drumcvlayout

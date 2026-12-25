@@ -140,6 +140,7 @@ void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 	nvgFontFaceId(vg, medium);
 	drawDisplay(vg, MODULE, module, "Choose a module");
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
+	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT, NVG_ALIGN_LEFT, QUIET);
 	for (int c = 1; c <= COLUMNS; c++) {
 		bool used = columns[c - 1].used;
 		Point p = center(readout(c));

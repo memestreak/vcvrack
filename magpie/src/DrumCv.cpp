@@ -587,7 +587,8 @@ struct DrumCvWidget : app::ModuleWidget {
 			labels[c]->nextField = labels[(c + 1) % COLUMNS];
 			labels[c]->prevField = labels[(c + COLUMNS - 1) % COLUMNS];
 		}
-		note = addArea<TextBox>(NOTE_BOX);
+		note = addArea<TextBox>(NOTE);
+		note->padX = NOTE_PAD;
 		note->module = module;
 		note->textId = M::NOTE_TEXT;
 		note->fontSize = DISPLAY_TEXT;
@@ -608,6 +609,7 @@ struct DrumCvWidget : app::ModuleWidget {
 				s.patched[c] = m->isPatched(c);
 			}
 		}
+		s.showsNoteHint = note->text.empty() && APP->event->getSelectedWidget() != note;
 		s.ringInUse = -1;
 		auto show = [&](VoltsControl* ring, bool visible) {
 			ring->visible = visible;

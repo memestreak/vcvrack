@@ -11,7 +11,7 @@ sampling it. It is meant for hardware: patch its outputs to
 - **SOUND** is a starting point for that drum: all the knobs and rings, and the
   note under them. Choosing a module loads its first sound. The factory's are
   estimates, to be tuned by ear.
-- **SET BY HAND** says how the drum's own knobs and switches should be. You can
+- The **notes** say how the drum's own knobs and switches should be set by hand. You can
   type in it. The note belongs to the chosen sound, see [below](#notes).
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
