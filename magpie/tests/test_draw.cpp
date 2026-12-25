@@ -93,6 +93,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
 	// The outputs' heading, jacks and labels, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
+	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
 	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_LABELS - dr::LABEL_TEXT / 2);
 	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 	// The plate is behind the CVs' jacks, and clear of the trigger's.

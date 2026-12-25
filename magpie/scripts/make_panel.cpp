@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
 	for (int i = 0; i <= 10; i++) {
 		if (i) p += rect(dr::readout(i), 2, field);
 		label(i ? "CV IN" : "TRIG IN", dr::columnX(i), dr::IN_LABELS);
-		label(i ? std::to_string(i).c_str() : "TRIG OUT", dr::columnX(i), dr::OUT_LABELS);
+		label(i ? std::to_string(i).c_str() : "TRIG OUT", dr::columnX(i), i ? dr::OUT_LABELS : dr::TRIG_OUT_LABEL);
 	}
 	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);
 
