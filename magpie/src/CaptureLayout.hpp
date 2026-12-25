@@ -31,6 +31,6 @@ constexpr Rect CAPTURE{8, 238, 62, 28}, PLAY{74, 238, 50, 28}, CLEAR{128, 238, 5
 
 constexpr Rect PLATE{8, 280, 224, 90};
 constexpr float GROUP_CAPTIONS = 292, JACKS = 319, JACK_LABELS = 342;
-constexpr float TRIG = 31, VELOCITY = 67, IN_LEFT = 103, IN_RIGHT = 137, OUT_LEFT = 174, OUT_RIGHT = 208;
+constexpr float OUT_LEFT = 32, OUT_RIGHT = 66, TRIG = 102, VELOCITY = 138, IN_LEFT = 174, IN_RIGHT = 208;
 
 } // namespace capturelayout
