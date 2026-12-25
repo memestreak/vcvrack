@@ -14,6 +14,10 @@ struct DrumCvScreen {
 	drumcv::Settings settings;
 	/** Whether hits change by velocity. If not, they vary at random. */
 	bool velocityMode = false;
+	/** The CVs with a cable in their input. Their rings show the input's amount. */
+	std::array<bool, drumcv::COLUMNS> patched = {};
+	/** From -1 to 1. */
+	drumcv::Numbers cvAmounts = {};
 	/** How bright each strength button still is from being pressed, from 0 to 1. */
 	std::array<float, drumcv::STRENGTHS> pressed = {};
 	/** The column whose ring is in use, so that its amount shows, or -1. Column 0 is

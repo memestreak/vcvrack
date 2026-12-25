@@ -36,10 +36,11 @@ constexpr float COLUMN_WIDTH = 39;
 constexpr float LABELS = 162, KNOBS = 193, READOUTS = 226;
 constexpr float KNOB_RADIUS = 12.5f, RING_RADIUS = 16.5f, RING_WIDTH = 3, RING_DOT_RADIUS = 2.4f;
 constexpr float READOUT_WIDTH = 35, READOUT_HEIGHT = 14, LABEL_HEIGHT = 16;
-constexpr float TRIG_IN_LABEL = 249, TRIG_IN = 268.5f;
+/** The trigger's jack, and one for each CV. */
+constexpr float IN_LABELS = 242, IN_JACKS = 261;
 
-constexpr Rect NOTE{55, 258.5f, 387, 20};
-constexpr float NOTE_CAPTION = 61, NOTE_TEXT = 113; // left edges
+constexpr Rect NOTE{8, 278.5f, 434, 20};
+constexpr float NOTE_CAPTION = 14, NOTE_TEXT = 66; // left edges
 
 constexpr Rect OUT_PLATE{8, 304, 434, 68};
 constexpr float OUT_HEADING = 314, OUT_LABELS = 328, OUT_JACKS = 348;

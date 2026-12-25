@@ -87,6 +87,7 @@ static void testPlaying() {
 	// Saved patches rely on these numbers.
 	CHECK(M::VOLTS_PARAM == 0 && M::VELOCITY_PARAM == 10 && M::VARIATION_PARAM == 20 && M::TRIGGER_PARAM == 30 && M::TRIGGER_VELOCITY_PARAM == 31);
 	CHECK(M::MODE_PARAM == 32 && M::PLAY_PARAM == 33 && M::TRIG_INPUT == 0 && M::VELOCITY_INPUT == 1);
+	CHECK(M::CV_AMOUNT_PARAM == 34 && M::CV_INPUT == 2 && M::INPUTS_LEN == 12);
 	CHECK(M::TRIG_OUTPUT == 0 && M::CV_OUTPUT == 1 && M::OUTPUTS_LEN == 11);
 
 	for (int c = 0; c < COLUMNS; c++) {
@@ -347,6 +348,107 @@ static void testReset() {
 			APP->history->undo();
 			CHECK(m->getSettings() == before);
 		}
+}
+
+static void testCvInputs() {
+	M* m = newModule(11);
+	for (int c = 0; c < COLUMNS; c++) {
+		set(m, M::VOLTS_PARAM + c, 2);
+		set(m, M::VELOCITY_PARAM + c, 1);
+		set(m, M::VARIATION_PARAM + c, 0.5f);
+	}
+	const Settings before = m->getSettings();
+	auto now = [&](int c) {
+		run(m, 0.001f);
+		return cv(m, c);
+	};
+	auto hit = [&]() { return play(m, 5, [&]() { pressButton(m); }); };
+	m->setMode(M::VELOCITY);
+	CHECK(near(hit()[0], 3)); // the hardest
+
+	// A cable alone turns off the velocity, also what the last hit added, and nothing more.
+	setJack(m, M::CV_INPUT, 2);
+	CHECK(near(now(0), 2) && near(cv(m, 1), 3) && near(hit()[0], 2));
+	// The input times its amount is added at once.
+	set(m, M::CV_AMOUNT_PARAM, 1);
+	CHECK(near(now(0), 4) && near(cv(m, 1), 3));
+	set(m, M::CV_AMOUNT_PARAM, -0.5f);
+	CHECK(near(now(0), 1) && near(hit()[0], 1) && near(hit()[1], 3));
+	// Within the range, and nothing from an unused CV.
+	setJack(m, M::CV_INPUT, 10);
+	CHECK(now(0) == 0);
+	set(m, M::CV_AMOUNT_PARAM, 1);
+	CHECK(now(0) == 5);
+	m->setUsed(0, false);
+	CHECK(now(0) == 0);
+	APP->history->undo();
+	// In VARIATION, no variation.
+	setJack(m, M::CV_INPUT, 1);
+	m->setMode(M::VARIATION);
+	for (int i = 0; i < 5; i++) {
+		Numbers volts = hit();
+		CHECK(near(volts[0], 3) && std::fabs(volts[1] - 2) <= 0.5001f);
+	}
+
+	// One sample late still counts, without a longer wait. Later, it is steady until
+	// the trigger ends.
+	pressButton(m);
+	run(m, 1.f / 48000);
+	setJack(m, M::CV_INPUT, 2);
+	run(m, 1.f / 48000);
+	CHECK(near(cv(m, 0), 4));
+	run(m, 0.002f);
+	setJack(m, M::CV_INPUT, 0);
+	CHECK(near(secondsToTrigger(m), 0.003f) && near(cv(m, 0), 4));
+	run(m, 0.02f);
+	CHECK(near(cv(m, 0), 2) && trigger(m) == 0);
+
+	// A CV that always moves doesn't hold back the trigger of fast repeats.
+	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
+	int pulses = 0;
+	bool was = false;
+	for (int i = 0; i < 48000; i++) {
+		setJack(m, M::CV_INPUT, std::sin(i * 0.01f));
+		setJack(m, M::TRIG_INPUT, i % 96 < 48 ? 10 : 0);
+		m->process(args);
+		bool is = trigger(m) > 0;
+		pulses += is && !was;
+		was = is;
+	}
+	CHECK(pulses > 100);
+	setJack(m, M::TRIG_INPUT, 0);
+	run(m, 0.05f);
+
+	// A new sound leaves the amount alone, and a patch keeps it.
+	set(m, M::CV_AMOUNT_PARAM, -0.5f);
+	json_t* saved = m->toJson();
+	const Program p = m->getProgram();
+	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
+	CHECK(m->getCvAmounts()[0] == -0.5f);
+	APP->history->undo();
+	CHECK(m->getProgram().cvAmounts == p.cvAmounts && m->getSettings() == before);
+	M* copy = newModule(12);
+	copy->fromJson(saved);
+	CHECK(copy->getCvAmounts()[0] == -0.5f && copy->getSettings() == before);
+
+	// RESET takes only the rings that show, in one step: the paused amounts stay.
+	m->setMode(M::VELOCITY);
+	set(m, M::CV_AMOUNT_PARAM + 1, 0.5f); // no cable, so it doesn't show
+	m->resetRings();
+	Settings s = m->getSettings();
+	CHECK(m->getCvAmounts()[0] == 0 && m->getCvAmounts()[1] == 0.5f && s.velocity[0] == 1 && s.velocity[1] == 0 && s.variation == before.variation);
+	int steps = APP->history->actionIndex;
+	m->resetRings();
+	CHECK(APP->history->actionIndex == steps);
+	APP->history->undo();
+	CHECK(m->getCvAmounts()[0] == -0.5f && m->getSettings() == before);
+
+	// Without the cable everything is back.
+	m->inputs[M::CV_INPUT].channels = 0;
+	CHECK(near(hit()[0], 3) && m->getSettings() == before);
+	CHECK(m->inputInfos[M::CV_INPUT]->name == "CV 1 CV" && m->paramQuantities[M::CV_AMOUNT_PARAM]->name == "CV 1 CV amount");
+	copy->onReset(engine::Module::ResetEvent());
+	CHECK(copy->getCvAmounts() == Numbers{});
 }
 
 static void testFactory() {
@@ -647,6 +749,33 @@ static void testCommandClick(M* m, app::ModuleWidget* widget) {
 		}
 	}
 
+	// With a cable in a CV's input, the ring turns both ways from zero, and Cmd-click on
+	// it or its knob takes it back there. Nothing else moves.
+	m->inputs[M::CV_INPUT + 1].channels = 1;
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+		m->setMode(mode);
+		widget->step();
+		const math::Vec center = widget->getParam(M::VOLTS_PARAM + 1)->box.getCenter();
+		CHECK(m->getCvAmounts()[1] == 0);
+		for (float direction : {-1.f, 1.f})
+			for (math::Vec offset : {STILL, RING}) {
+				drag(center.plus(RING), 0, {math::Vec(0, 40 * direction)});
+				const float amount = m->getCvAmounts()[1];
+				CHECK(direction < 0 ? amount > 0 : amount < 0);
+				drag(center.plus(offset), RACK_MOD_CTRL, {ONE});
+				CHECK(m->getCvAmounts()[1] == 0);
+				int steps = APP->history->actionIndex;
+				drag(center.plus(offset), RACK_MOD_CTRL, {ONE});
+				CHECK(APP->history->actionIndex == steps);
+				APP->history->undo();
+				CHECK(m->getCvAmounts()[1] == amount);
+				set(m, M::CV_AMOUNT_PARAM + 1, 0);
+				CHECK(m->getSettings() == before);
+			}
+	}
+	m->inputs[M::CV_INPUT + 1].channels = 0;
+	widget->step();
+
 	// A double-click still sets the knob to its default, but not with Cmd.
 	auto* knob = widget->getParam(M::VOLTS_PARAM + 1);
 	for (int mods : {RACK_MOD_CTRL, 0}) {
@@ -725,8 +854,8 @@ static void testPanel() {
 	delete modelDrumCv->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(8);
 	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
-	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 2 && widget->getOutputs().size() == 11);
-	CHECK(widget->getParams().size() == 33); // all but the mode, which has buttons
+	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 12 && widget->getOutputs().size() == 11);
+	CHECK(widget->getParams().size() == 43); // all but the mode, which has buttons
 	// These need Rack's window in every step.
 	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
 		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
@@ -750,6 +879,21 @@ static void testPanel() {
 				return context.target;
 			};
 			CHECK(hovered(0, 0) == knob && hovered(-9, 5) == knob && hovered(17.4f, 0) == ring && hovered(-12.3f, -12.3f) == ring);
+		}
+	}
+
+	// With a cable in a CV's input, its only ring is the input's amount.
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+		m->setMode(mode);
+		for (bool patched : {true, false}) {
+			m->inputs[M::CV_INPUT + 3].channels = patched;
+			widget->step();
+			for (int c = 0; c < COLUMNS; c++) {
+				const bool cv = patched && c == 3;
+				CHECK(widget->getParam(M::CV_AMOUNT_PARAM + c)->visible == cv);
+				CHECK(widget->getParam(M::VELOCITY_PARAM + c)->visible == (!cv && mode == M::VELOCITY));
+				CHECK(widget->getParam(M::VARIATION_PARAM + c)->visible == (!cv && mode == M::VARIATION));
+			}
 		}
 	}
 
@@ -1720,6 +1864,7 @@ int main() {
 	testVelocityWithoutVariation();
 	testEditing();
 	testReset();
+	testCvInputs();
 	testFactory();
 	testLoading();
 	testSaving();

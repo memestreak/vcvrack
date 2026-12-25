@@ -226,6 +226,42 @@ static void testFollowing() {
 	CHECK(knob(player, 1) == 1 && knob(player, 4) == 4);
 }
 
+static void testCvInputs() {
+	Settings s;
+	s.volts.fill(1);
+	s.velocity.fill(2);
+	s.variation.fill(0.5f);
+	CvInputs inputs;
+	inputs.patched[0] = inputs.patched[1] = inputs.patched[2] = true;
+	inputs.volts.fill(2);
+	Numbers amounts = {};
+	amounts[1] = amounts[3] = 1;
+	amounts[2] = -0.5f;
+	const Settings played = withInputs(s, inputs, amounts);
+	// The knob plus the input times its amount, without the velocity and variation.
+	CHECK(played.volts[0] == 1 && played.volts[1] == 3 && played.volts[2] == 0);
+	for (int c = 0; c < 3; c++) CHECK(played.velocity[c] == 0 && played.variation[c] == 0);
+	// Without a cable nothing changes.
+	CHECK(played.volts[3] == 1 && played.velocity[3] == 2 && played.variation[3] == 0.5f);
+	CHECK(withInputs(s, CvInputs(), amounts) == s);
+	inputs.volts.fill(9);
+	CHECK(makeHit(withInputs(s, inputs, amounts), rangesOf(Range(0, 5)), 1, {}).volts[1] == 5);
+	CHECK(makeHit(withInputs(s, inputs, amounts), rangesOf(Range(0, 5)), 1, {}).volts[2] == 0);
+
+	// An input that comes late still counts, and the trigger doesn't wait longer for it.
+	Player player;
+	play(player, hitOf(1));
+	for (int i = 0; i < 24; i++) player.process(SETTLE, DT);
+	player.takeLate(0, 4);
+	CHECK(player.held.volts[0] == 4 && player.held.volts[1] == 1);
+	for (int i = 0; i < 48; i++) player.process(SETTLE, DT);
+	player.takeLate(0, 3);
+	CHECK(player.held.volts[0] == 4);
+	CHECK(std::fabs(samplesUntil(player, true) + 72 - SETTLE / DT) <= 2);
+	player.takeLate(0, 3);
+	CHECK(player.held.volts[0] == 4);
+}
+
 int main() {
 	testRanges();
 	testVelocity();
@@ -234,5 +270,6 @@ int main() {
 	testOneHit();
 	testRetriggering();
 	testFollowing();
+	testCvInputs();
 	printf("drum cv core: %d checks passed\n", checks);
 }

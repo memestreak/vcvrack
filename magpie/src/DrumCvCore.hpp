@@ -120,6 +120,9 @@ struct Program {
 	/** Whether the labels are this patch's own, rather than the drum module's. */
 	bool ownLabels = false;
 	Settings settings;
+	/** How much of each CV input counts, from -1 to 1. A sound doesn't include these,
+	because they belong to what is patched. */
+	Numbers cvAmounts = {};
 };
 
 ////////////////////
@@ -147,6 +150,23 @@ inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, 
 	}
 	hit.trigger = TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity * hardness);
 	return hit;
+}
+
+/** The voltages that come in at the CV inputs, and which of them have a cable. */
+struct CvInputs {
+	std::array<bool, COLUMNS> patched = {};
+	Numbers volts = {};
+};
+
+/** With a cable in its CV input, a column has the CV instead of its velocity and
+variation: the knob, plus the input times its amount. */
+inline Settings withInputs(Settings s, const CvInputs& inputs, const Numbers& cvAmounts) {
+	for (int c = 0; c < COLUMNS; c++) {
+		if (!inputs.patched[c]) continue;
+		s.volts[c] += inputs.volts[c] * cvAmounts[c];
+		s.velocity[c] = s.variation[c] = 0.f;
+	}
+	return s;
 }
 
 /** The buttons 1 to 8, from the softest to the hardest, as MIDI velocity goes up. */
@@ -196,15 +216,18 @@ A hit always gets the full wait before its trigger, so a hit that arrives:
 - during the trigger pulse ends it and starts over. The wait is the gap that lets
   the drum see a new trigger.
 - during the wait, and differs, replaces the hit that was waiting.
-- during the wait, and is the same but for its random variation, is taken as the
-  same hit. The wait goes on, so even very fast repeats can't hold the trigger
-  back forever. */
+- during the wait, and is the same but for its random variation or its CV inputs,
+  is taken as the same hit. The wait goes on, so even very fast repeats can't
+  hold the trigger back forever. */
 struct Player {
 	static constexpr float PULSE_SECONDS = 0.010f;
+	/** A CV can arrive slightly after its trigger, because every cable takes a sample.
+	So early in the wait it still counts. */
+	static constexpr float LATE_SECONDS = 0.001f;
 
 	Hit held;
 
-	/** `plain` is the hit without its variation. */
+	/** `plain` is the hit without its variation and CV inputs. */
 	void hit(const Hit& plain, const Hit& varied) {
 		if (state == WAITING && plain == waiting) return;
 		waiting = plain;
@@ -212,7 +235,11 @@ struct Player {
 		state = WAITING;
 		time = 0.f;
 	}
-	/** Between hits, moves the voltages with the knobs. The last hit's velocity and
+	/** Takes a CV input's voltage as it is now, if the hit has only just come. The wait goes on. */
+	void takeLate(int column, float volts) {
+		if (state == WAITING && time < LATE_SECONDS) held.volts[column] = volts;
+	}
+	/** Between hits, moves the voltages with the knobs and CV inputs. The last hit's velocity and
 	variation stay added. */
 	void follow(const Numbers& knobs, const std::array<Range, COLUMNS>& limits) {
 		if (state != IDLE) return;
