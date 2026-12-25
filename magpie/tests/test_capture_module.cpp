@@ -630,7 +630,9 @@ static void testPanel() {
 
 int main() {
 	const char* temp = getenv("TMPDIR");
-	std::string base = std::string(temp ? temp : "/tmp") + "/capture-test-XXXXXX";
+	std::string base = temp ? temp : "/tmp";
+	if (base.back() == '/') base.pop_back(); // as macOS sets it
+	base += "/capture-test-XXXXXX";
 	CHECK(mkdtemp(&base[0]));
 	asset::userDir = base;
 
