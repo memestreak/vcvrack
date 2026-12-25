@@ -194,6 +194,17 @@ void CaptureModule::onSampleRateChange(const SampleRateChangeEvent& e) {
 	if (job == RUNNING) cancelRequested = true;
 }
 
+void CaptureModule::takeInHits(int end) {
+	for (int i = newTakes.size(); i < end; i++)
+		newTakes.push_back(std::make_shared<Take>(makeTake(recorder.recordings[i], recorder.channels, recorder.sampleRate())));
+}
+
+TakePtr CaptureModule::getShownTake(int slot) const {
+	for (size_t i = 0; i < newTakes.size(); i++)
+		if (recordingSlots[i] == slot) return newTakes[i];
+	return current.takes[slot];
+}
+
 void CaptureModule::finishRecording() {
 	if (job == CANCELED) say(count(current) ? "Canceled. The takes from before are still here" : "Canceled");
 	else if (job == NO_SOUND) say(recorder.recordings.size() > 1 && recorder.current > 0
@@ -203,8 +214,9 @@ void CaptureModule::finishRecording() {
 		next.mode = recordingMode;
 		if (!replacesAll) next = current;
 		std::string clipped, cut;
+		takeInHits(recordingSlots.size());
 		for (size_t i = 0; i < recordingSlots.size(); i++) {
-			auto take = std::make_shared<Take>(makeTake(recorder.recordings[i], recorder.channels, recorder.sampleRate()));
+			TakePtr take = newTakes[i];
 			next.takes[recordingSlots[i]] = take;
 			std::string number = string::f(" %d", recordingSlots[i] + 1);
 			if (take->clipped) clipped += number;
@@ -216,6 +228,7 @@ void CaptureModule::finishRecording() {
 		if (!clipped.empty()) say("Too loud, clipped: take" + clipped, true);
 		else if (!cut.empty()) say(string::f("Cut off at %d s: take", longestSeconds) + cut, true);
 	}
+	newTakes.clear();
 	recorder = Recorder(); // frees its memory
 	job = IDLE;
 }
@@ -330,7 +343,8 @@ void CaptureModule::freeUnused() {
 }
 
 void CaptureModule::update() {
-	if (job != IDLE && job != RUNNING) finishRecording();
+	if (job == RUNNING) takeInHits(recordingIndex);
+	else if (job != IDLE) finishRecording();
 	// Rack's autosave keeps dataToJson() but doesn't call onSave(). Waiting for that
 	// could leave older takes under these ones' name after a restart.
 	if (storageDirty && !storageFailed) storeTakes();

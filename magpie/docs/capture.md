@@ -24,7 +24,8 @@ sounds inside Rack.
   last. Eight layers then match Drum CV's eight strength buttons. If the softest
   takes can't be heard, raise the softest voltage in the right-click menu.
 - **CAPTURE** listens to the noise for a moment, then plays and records each hit
-  until it is silent. Pressing it again cancels.
+  until it is silent. Pressing it again cancels. Each new take shows as soon as it is
+  recorded. The ones from before are dim until then.
 
 Click an empty slot to hear its hit before you record. It sends the same trigger and
 velocity that **CAPTURE** would for that slot, and records nothing. Slots past the

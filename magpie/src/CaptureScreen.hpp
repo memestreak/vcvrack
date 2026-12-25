@@ -20,8 +20,9 @@ struct CaptureScreen {
 	/** The slot being recorded, played or hit, or -1. */
 	int active = -1;
 	bool recording = false, playingAll = false;
-	/** The takes shown are about to be replaced. */
+	/** The takes shown are about to be replaced, except the first `newTakes`, which are new. */
 	bool replacing = false;
+	int newTakes = 0;
 	std::string status;
 	bool warns = false;
 

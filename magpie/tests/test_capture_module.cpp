@@ -325,6 +325,61 @@ static void testHittingAndClearing() {
 	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 0 && m->activeSlot() == -1);
 }
 
+static void testShowingWhileRecording() {
+	M* m = newModule(10);
+	Drum drum{m};
+	connect(m, true, false);
+	m->setLayers(3);
+	auto shown = [&]() {
+		std::vector<TakePtr> takes;
+		for (int i = 0; i < SLOTS; i++) takes.push_back(m->getShownTake(i));
+		return takes;
+	};
+	/** Records until this hit has started. */
+	auto runToHit = [&](int hit) {
+		drum.hits = 0;
+		for (int i = 0; drum.hits < hit; i++) {
+			CHECK(i < 1000);
+			drum.run(0.01f);
+		}
+		m->update();
+	};
+	m->pressCapture();
+	runToHit(1);
+	CHECK(m->countNewTakes() == 0 && !m->getShownTake(0));
+	runToHit(1);
+	TakePtr first = m->getShownTake(0);
+	CHECK(m->countNewTakes() == 1 && first && near(first->peak, 5) && !m->getShownTake(1));
+	CHECK(m->getTakes().empty()); // none are kept before the recording is done
+	drum.finish();
+	CHECK(m->getTakes().size() == 3 && m->getTake(0) == first && shown() == takesOf(m) && m->countNewTakes() == 0);
+
+	// The ones from before stay until theirs is there, and all come back after canceling.
+	std::vector<TakePtr> before = takesOf(m);
+	m->pressCapture();
+	runToHit(3);
+	CHECK(m->countNewTakes() == 2 && m->getShownTake(0) != before[0] && m->getShownTake(1) != before[1] && m->getShownTake(2) == before[2]);
+	m->pressCapture();
+	drum.finish();
+	CHECK(shown() == before && takesOf(m) == before && m->countNewTakes() == 0);
+
+	// So they do if a later hit makes no sound.
+	m->pressCapture();
+	runToHit(2);
+	drum.gain = 0;
+	drum.volts = 0;
+	drum.finish();
+	CHECK(m->getStatus().warns && shown() == before);
+
+	// One take again dims nothing.
+	drum.gain = 0.5f;
+	m->retake(1);
+	runToHit(1);
+	CHECK(m->countNewTakes() == 0 && shown() == before);
+	drum.finish();
+	CHECK(m->getTake(1) != before[1] && shown() == takesOf(m));
+}
+
 static void testTriggerInput() {
 	M* m = newModule(8);
 	Drum drum{m};
@@ -824,6 +879,7 @@ int main() {
 	testRecording();
 	testPlaying();
 	testHittingAndClearing();
+	testShowingWhileRecording();
 	testTriggerInput();
 	testFiles(base);
 	testSaving(base);

@@ -154,13 +154,15 @@ struct CaptureWidget : app::ModuleWidget {
 			s.layers = m->getLayers();
 			s.velocityMode = m->getMode() == M::VELOCITY;
 			for (int i = 0; i < SLOTS; i++) {
-				if (s.takes[i] != m->getTake(i)) s.selection.drop(i);
-				s.takes[i] = m->getTake(i);
+				capture::TakePtr take = m->getShownTake(i);
+				if (s.takes[i] != take) s.selection.drop(i);
+				s.takes[i] = take;
 			}
 			s.selectedPad = m->getSelectedPad();
 			s.active = m->activeSlot();
 			s.recording = m->isRecording();
 			s.replacing = m->isReplacingAll();
+			s.newTakes = m->countNewTakes();
 			s.playingAll = m->isPlayingAll();
 			M::StatusLine status = m->getStatus();
 			s.status = status.text;

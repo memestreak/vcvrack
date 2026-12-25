@@ -237,6 +237,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		if (side < 3)
 			for (int i = 0; i < screen.layers; i++) screen.takes[i] = drum(side == 1 ? capture::velocityOf(i, 8, 0.1f) : 8 - i % 3, 3000 + 400 * (i * 7 % 4));
 		screen.recording = screen.replacing = side == 1;
+		screen.newTakes = side == 1 ? 2 : 0;
 		screen.playingAll = side == 2;
 		screen.selectedPad = side;
 		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;

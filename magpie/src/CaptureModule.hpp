@@ -75,6 +75,11 @@ struct CaptureModule : TextModule {
 	bool hasPrevious() const { return count(previous) > 0; }
 
 	capture::TakePtr getTake(int slot) const { return current.takes[slot]; }
+	/** The take to show in this slot: during a recording, the new one as soon as it is
+	there. The others are still the ones from before. */
+	capture::TakePtr getShownTake(int slot) const;
+	/** How many slots, from the first, show a take of the recording that is going on. */
+	int countNewTakes() const { return isReplacingAll() ? newTakes.size() : 0; }
 	/** All takes there are. The number of layers is only for the next recording. */
 	std::vector<capture::TakePtr> getTakes();
 	/** Saves the takes as a new sound, unless they are saved with this name already. */
@@ -94,7 +99,7 @@ struct CaptureModule : TextModule {
 	float getSoftestVolts() const { return softestVolts; }
 	void setSoftestVolts(float volts) { softestVolts = volts; }
 
-	/** Takes in a finished recording, puts new takes into the patch's storage, and
+	/** Takes in finished recordings, puts new takes into the patch's storage, and
 	frees what nothing uses any more. */
 	void update();
 	struct StatusLine {
@@ -149,6 +154,8 @@ private:
 	/** What VEL sends for this slot in the next recording. */
 	float nextVelocity(int slot);
 	void startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll);
+	/** Takes in the hits up to this one. The audio thread must be done with them. */
+	void takeInHits(int end);
 	void finishRecording();
 	void setTakes(const TakeSet& next);
 	/** Returns false if the audio thread isn't taking any. */
@@ -181,12 +188,15 @@ private:
 
 	capture::Recorder recorder;
 	std::vector<int> recordingSlots;
+	/** Finished takes of the recording that is going on, in the order of recordingSlots. */
+	std::vector<capture::TakePtr> newTakes;
 	bool replacesAll = false;
 	Mode recordingMode = VARIATION;
 	/** VEL keeps the last hit's. */
 	float velocityOut = capture::HARDEST_VOLTS;
 	std::atomic<Job> job{IDLE};
 	std::atomic<bool> cancelRequested{false};
+	/** The hit being recorded. The recordings before it are the main thread's already. */
 	std::atomic<int> recordingIndex{0};
 
 	capture::TestHit testHit;
