@@ -14,6 +14,7 @@ struct CaptureScreen {
 	/** Whether takes differ by velocity. If not, by variation. */
 	bool velocityMode = false;
 	std::array<capture::TakePtr, capture::SLOTS> takes;
+	capture::Selection selection;
 	/** The slot being recorded or played, or -1. */
 	int active = -1;
 	bool recording = false, playingAll = false;

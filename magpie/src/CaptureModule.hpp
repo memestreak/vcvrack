@@ -23,6 +23,7 @@ struct CaptureModule : TextModule {
 	enum TextId { NAME_TEXT, TEXTS_LEN };
 	/** What makes the takes differ. In VARIATION, every hit is at full velocity. */
 	enum Mode { VARIATION, VELOCITY };
+	static constexpr const char* UNNAMED = "untitled";
 	static constexpr int SILENCE_DB[5] = {-80, -70, -60, -50, -40};
 	static constexpr int LONGEST_SECONDS[5] = {2, 5, 10, 20, 30};
 	static constexpr float SOFTEST_VOLTS[6] = {0.1f, 0.5f, 1.f, 2.f, 3.f, 5.f};
@@ -68,6 +69,10 @@ struct CaptureModule : TextModule {
 	std::vector<capture::TakePtr> getTakes();
 	/** Saves the takes as a new sound, unless they are saved with this name already. */
 	capture::SaveResult save();
+	/** The files of the takes in these slots, for dragging them to another program.
+	The sound is saved first if it isn't yet, since that program may use the files where
+	they are. Without a name it is called UNNAMED. Empty if there are none. */
+	std::vector<std::string> getFiles(const std::vector<int>& slots);
 
 	const std::string& getFolder() const { return folder; }
 	void setFolder(const std::string& path) { folder = path; }
@@ -106,7 +111,11 @@ private:
 
 	static int count(const TakeSet& set);
 	/** Whether saving would only make a copy of a sound that is still there. */
-	bool isAlreadySaved();
+	bool isAlreadySaved(const std::string& name);
+	/** The files of the current takes, as saved last. */
+	std::vector<std::string> savedFiles();
+	/** Saves a new copy, whether there is one or not. */
+	capture::SaveResult saveNew(const std::string& name);
 	void setParam(int param, float value, const std::string& name);
 	void startRecording(const std::vector<int>& slots, const std::vector<float>& velocities, bool replacesAll);
 	void finishRecording();

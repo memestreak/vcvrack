@@ -38,4 +38,8 @@ differ by velocity. Nothing that exists is changed, and a failure leaves nothing
 behind. */
 SaveResult saveSound(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs);
 
+/** Where saveSound() put the files of `count` takes, in their order. `savedAs` is
+what it set for this name and kind. */
+std::vector<std::string> soundFiles(const std::string& folder, const std::string& name, const std::string& savedAs, int count, bool byVelocity);
+
 } // namespace capture

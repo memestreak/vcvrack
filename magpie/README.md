@@ -48,7 +48,8 @@ factory presets are in `res/drum-cv`.
 
 And Capture: `src/CaptureCore.hpp` has the recording, trimming and playing without
 Rack, `src/CaptureFiles.*` the WAV files, `src/CaptureModule.*` the engine side,
-`src/CaptureScreen.*` the drawing and `src/Capture.cpp` the panel.
+`src/CaptureScreen.*` the drawing and `src/Capture.cpp` the panel. `src/DragOut*`
+drags files to other programs, so far only on macOS.
 
 The package is called Magpie Utilities, but its slug is just `Magpie`. Never
 change the slugs `Magpie`, `PadStrip`, `CV8`, `DrumCV` and `Capture`: saved
