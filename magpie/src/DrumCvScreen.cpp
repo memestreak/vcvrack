@@ -120,7 +120,7 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
-	if (!velocityMode) shade({8, 86, VARIATION_MODE.x - 8 - 8, PLAY_CAPTIONS + 5 - 86}, PANEL);
+	if (!velocityMode) shade({6, 86, VARIATION_MODE.x - 8 - 6, PLAY_CAPTIONS + 5 - 86}, PANEL);
 }
 
 std::string DrumCvScreen::readoutText(int column) const {

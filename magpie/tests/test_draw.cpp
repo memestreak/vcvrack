@@ -97,7 +97,15 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_LABELS - dr::LABEL_TEXT / 2);
 	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 	// The plate is behind the CVs' jacks, and clear of the trigger's.
-	CHECK(dr::columnX(0) + JACK_RADIUS + 5 < dr::OUT_PLATE.x && dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
+	CHECK(dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
+
+	// The trigger's box is around its button and jacks, and clear of the plate, the rings and the heading.
+	const float boxEnd = dr::TRIGGER_BOX.x + dr::TRIGGER_BOX.w;
+	const float around = std::max(JACK_RADIUS, dr::KNOB_RADIUS) + dr::TRIGGER_BOX_LINE + 2;
+	CHECK(dr::TRIGGER_BOX.x + around < dr::columnX(0) && dr::columnX(0) + around < boxEnd);
+	CHECK(boxEnd + 5 < dr::OUT_PLATE.x && boxEnd + 5 < dr::columnX(1) - RING);
+	CHECK(dr::SOUND_HEADING + dr::HEADING_TEXT / 2 < dr::TRIGGER_BOX.y && dr::TRIGGER_BOX.y + 2 < dr::LABELS - dr::LABEL_TEXT / 2);
+	CHECK(dr::TRIGGER_BOX.y + dr::TRIGGER_BOX.h == dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 
 	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
 	CHECK(modules.size() == 9);
