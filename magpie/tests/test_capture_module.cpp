@@ -497,6 +497,49 @@ static void testSaving(const std::string& folder) {
 	CHECK(copy->getText(M::NAME_TEXT) == "Tom: low" && copy->getSilenceDb() == -50 && copy->getLongestSeconds() == 20 && copy->getSoftestVolts() == 0.5f);
 }
 
+static void testDraggingOut(const std::string& folder) {
+	typedef std::vector<std::string> Paths;
+	M* m = newModule(6);
+	Drum drum{m};
+	connect(m, true, false);
+	const std::string SOUNDS = folder + "/dragged";
+	m->setFolder(SOUNDS);
+	CHECK(m->getFiles(0, false).empty() && m->getFiles(0, true).empty() && !system::exists(SOUNDS));
+	m->setLayers(3);
+	m->setMode(M::VELOCITY);
+	m->pressCapture();
+	CHECK(m->getFiles(0, false).empty());
+	drum.finish();
+
+	// It saves first, even without a name, and then only once.
+	Paths all = {SOUNDS + "/untitled-v-1/untitled-1-v-1.wav", SOUNDS + "/untitled-v-1/untitled-1-v-2.wav", SOUNDS + "/untitled-v-1/untitled-1-v-3.wav"};
+	CHECK(m->getFiles(1, false) == Paths{all[1]} && m->getStatus().text == "Saved untitled-v-1");
+	CHECK(m->getFiles(0, true) == all && m->getFiles(2, false) == Paths{all[2]} && m->getFiles(3, false).empty());
+	for (int i = 0; i < 3; i++) CHECK(readTake(all[i]).frames() == m->getTake(i)->frames());
+	CHECK(system::getEntries(SOUNDS).size() == 1 && m->save() == SaveResult::NO_NAME);
+
+	// A name makes it a new sound, which SAVE and dragging share.
+	m->editText(M::NAME_TEXT, "Low Tom");
+	CHECK(m->save() == SaveResult::SAVED && m->getFiles(0, false) == Paths{SOUNDS + "/low_tom-v-1/low_tom-1-v-1.wav"});
+	CHECK(m->save() == SaveResult::ALREADY_SAVED && system::getEntries(SOUNDS).size() == 2);
+	// A file that is gone, although its folder isn't.
+	CHECK(system::remove(SOUNDS + "/low_tom-v-1/low_tom-1-v-2.wav"));
+	CHECK(m->getFiles(1, false) == Paths{SOUNDS + "/low_tom-v-2/low_tom-2-v-2.wav"} && system::isFile(SOUNDS + "/low_tom-v-2/low_tom-2-v-2.wav"));
+	// Variations, and a new take.
+	m->setMode(M::VARIATION);
+	drum.capture();
+	CHECK(m->getFiles(2, false) == Paths{SOUNDS + "/low_tom-1/low_tom-1-3.wav"});
+	m->retake(2);
+	drum.finish();
+	CHECK(m->getFiles(2, false) == Paths{SOUNDS + "/low_tom-2/low_tom-2-3.wav"});
+
+	// A save that fails gives nothing to drag.
+	drum.capture();
+	CHECK(chmod(SOUNDS.c_str(), 0555) == 0);
+	CHECK(m->getFiles(0, true).empty() && m->getStatus().warns);
+	CHECK(chmod(SOUNDS.c_str(), 0755) == 0);
+}
+
 static void testPanel() {
 	delete modelCapture->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(5);
@@ -566,6 +609,7 @@ int main() {
 	testPlaying();
 	testFiles(base);
 	testSaving(base);
+	testDraggingOut(base);
 	testPanel();
 	system::removeRecursively(base);
 	printf("capture module: %d checks passed\n", checks);

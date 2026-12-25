@@ -6,6 +6,7 @@
 #include "CaptureLayout.hpp"
 #include "CaptureModule.hpp"
 #include "CaptureScreen.hpp"
+#include "DragOut.hpp"
 #include "Jack.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
@@ -39,6 +40,27 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
+/** A take: a click plays it, and a drag takes its file to another program. */
+struct TakeArea : ClickArea {
+	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
+	/** Gets whether Shift is down. */
+	std::function<void(bool shift)> drag;
+	math::Vec moved;
+	bool dragged = false;
+
+	void onDragStart(const DragStartEvent& e) override {
+		moved = math::Vec();
+		dragged = e.button != GLFW_MOUSE_BUTTON_LEFT;
+	}
+	void onDragMove(const DragMoveEvent& e) override {
+		if (dragged) return;
+		moved = moved.plus(e.mouseDelta);
+		if (moved.norm() < CLICK_DISTANCE) return;
+		dragged = true; // only one try for each press
+		drag((APP->window->getMods() & RACK_MOD_MASK) == GLFW_MOD_SHIFT);
+	}
+};
+
 struct CaptureWidget : app::ModuleWidget {
 	ScreenWidget<CaptureScreen>* display;
 	TextBox* name;
@@ -67,7 +89,13 @@ struct CaptureWidget : app::ModuleWidget {
 			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
 			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
 			for (int i = 0; i < SLOTS; i++) {
-				addClick(slot(i), [=]() { module->playTake(i); });
+				auto* take = addArea<TakeArea>(slot(i));
+				take->click = [=]() { module->playTake(i); };
+				take->drag = [=](bool shift) {
+					if (!dragout::isSupported()) return;
+					std::vector<std::string> files = module->getFiles(i, shift);
+					if (!files.empty()) dragout::start(files);
+				};
 				addClick(slot(i), [=]() { addSlotItems(createMenu(), module, i); }, GLFW_MOUSE_BUTTON_RIGHT);
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });

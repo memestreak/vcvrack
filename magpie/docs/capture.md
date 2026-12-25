@@ -41,6 +41,8 @@ length.
 
 - Click a take to hear it. **PLAY ALL** plays them in order.
 - Right-click a take to record only that one again, at the velocity it had.
+- Drag a take to another program to use it there, for example to Finder, Magpie or a
+  track in REAPER. **Shift**-drag takes all of them along. This works on a Mac.
 - All the takes are played and saved, whatever LAYERS says by then.
 
 ## Saving
@@ -60,6 +62,10 @@ under the takes shows the new folder's name.
 
 Pressing **SAVE** again doesn't make a copy, as long as the takes, the name and the
 folder to save in are the same and the saved folder is still there.
+
+Dragging takes out saves them in the same way first, unless they are saved already.
+The other program can then use the files where they are. A sound without a name is
+saved as `untitled`.
 
 The files are 24-bit, at Rack's sample rate, and each is raised or lowered to a peak
 of -1 dB. The folders go into `Music/Magpie/one-shots` in your home folder, or
