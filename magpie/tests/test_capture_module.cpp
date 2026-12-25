@@ -757,6 +757,60 @@ static void testDraggingOut(const std::string& folder) {
 	CHECK(chmod(SOUNDS.c_str(), 0755) == 0);
 }
 
+/** Space does what a click on the selected pad does, with the mouse anywhere over the
+module. The keys go through Rack's own dispatch. */
+static void testSpace(M* m, app::ModuleWidget* widget, Drum& drum) {
+	widget::Widget root; // stands for the rack
+	root.addChild(widget);
+	APP->event->rootWidget = &root;
+	const math::Vec PAD(91, 137), KEY(99, 252), EMPTY(5, 375), OUTSIDE(500, 100);
+	auto key = [&](math::Vec pos, int action, int mods = 0) { return APP->event->handleKey(pos, GLFW_KEY_SPACE, 0, action, mods); };
+	/** The pad that plays, or -1. */
+	auto playing = [&]() {
+		drum.step();
+		int slot = m->activeSlot();
+		drum.run(0.3f);
+		CHECK(m->activeSlot() == -1);
+		return slot;
+	};
+	playing();
+	auto* name = widget->getFirstDescendantOfType<ui::TextField>();
+	CHECK(name && m->getTakes().size() == 3);
+
+	for (bool empty : {false, true}) {
+		if (empty) m->clear();
+		m->clickPad(1);
+		CHECK(playing() == 1);
+		for (math::Vec pos : {PAD, KEY, EMPTY}) {
+			drum.hits = 0;
+			CHECK(key(pos, GLFW_PRESS) && playing() == 1);
+			// Held down it repeats, which plays nothing more, but goes nowhere else either.
+			CHECK(key(pos, GLFW_REPEAT) && playing() == -1);
+			key(pos, GLFW_RELEASE);
+			CHECK(playing() == -1 && drum.hits == (empty ? 1 : 0));
+			CHECK(!key(pos, GLFW_PRESS, GLFW_MOD_SHIFT) && playing() == -1);
+		}
+		CHECK(!key(OUTSIDE, GLFW_PRESS) && playing() == -1);
+
+		// While the name is edited, it types.
+		name->setText("a");
+		name->cursor = name->selection = 1;
+		APP->event->setSelectedWidget(name);
+		CHECK(key(EMPTY, GLFW_PRESS) && APP->event->handleText(EMPTY, ' ') && name->text == "a " && playing() == -1);
+		APP->event->setSelectedWidget(NULL);
+		CHECK(key(EMPTY, GLFW_PRESS) && name->text == "a " && playing() == 1);
+	}
+
+	// A recording has the drum for itself.
+	m->pressCapture();
+	drum.hits = 0;
+	CHECK(key(EMPTY, GLFW_PRESS));
+	drum.finish();
+	CHECK(drum.hits == m->getLayers());
+	APP->event->rootWidget = NULL;
+	root.removeChild(widget);
+}
+
 static void testPanel() {
 	delete modelCapture->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(5);
@@ -853,6 +907,7 @@ static void testPanel() {
 	m->bringBack();
 	click(206, 252);
 	CHECK(m->getStatus().text == "Type a name at the top first");
+	testSpace(m, widget, drum);
 }
 
 int main() {

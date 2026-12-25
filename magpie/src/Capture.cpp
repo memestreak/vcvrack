@@ -171,6 +171,17 @@ struct CaptureWidget : app::ModuleWidget {
 		ModuleWidget::step();
 	}
 
+	/** Space plays the selected pad, unless a text is being edited, which takes the key first. */
+	void onHoverKey(const HoverKeyEvent& e) override {
+		M* m = static_cast<M*>(module);
+		if (m && e.key == GLFW_KEY_SPACE && (e.mods & RACK_MOD_MASK) == 0) {
+			if (e.action == GLFW_PRESS) m->clickPad(m->getSelectedPad());
+			if (e.action == GLFW_PRESS || e.action == GLFW_REPEAT) e.consume(this);
+			return;
+		}
+		ModuleWidget::onHoverKey(e);
+	}
+
 	void appendContextMenu(ui::Menu* menu) override {
 		M* m = static_cast<M*>(module);
 		int64_t id = m->id;

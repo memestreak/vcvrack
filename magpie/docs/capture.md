@@ -50,8 +50,10 @@ length.
 
 - Click a pad to select it, which gives it a blue frame, and to play it. That plays
   its take, or hits the drum if it is empty.
-- A trigger at **TRIG IN** plays the selected pad the same way. During a recording it
-  does nothing.
+- **Space** plays the selected pad again, with the mouse anywhere over the module,
+  unless you are typing the name.
+- A trigger at **TRIG IN** plays the selected pad the same way. During a recording
+  neither does anything.
 - The patch keeps the selected pad. It is pad 1 at first.
 
 ## Takes
