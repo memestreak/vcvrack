@@ -56,6 +56,19 @@ length.
   neither does anything.
 - The patch keeps the selected pad. It is pad 1 at first.
 
+### From MIDI buttons
+
+Each pad can be mapped to a button of a MIDI controller, which then does what a click
+on the pad does. With stoermelder's MIDI-CAT:
+
+1. Choose the controller in MIDI-CAT.
+2. Click an empty line in MIDI-CAT, then click the pad, then press the button. (The click
+   plays the pad too.)
+3. A small colored square in the pad's corner shows that it is mapped. Do the same for the other pads.
+
+The button should be momentary: it sends a note, or a CC that goes up when pressed and
+back to 0 when released. How hard it is pressed makes no difference.
+
 ## Takes
 
 - **PLAY** plays all takes in order.

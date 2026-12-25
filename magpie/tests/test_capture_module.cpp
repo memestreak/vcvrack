@@ -477,6 +477,64 @@ static void testTriggerInput() {
 	CHECK(m->getSelectedPad() == 0);
 }
 
+/** A MIDI button mapped to a pad does what a click on it does. */
+static void testMidiButtons() {
+	M* m = newModule(10);
+	Drum drum{m};
+	connect(m, true, false);
+	m->setMode(M::VELOCITY);
+	m->setLayers(3);
+	m->setSoftestVolts(2);
+	auto set = [&](int pad, float value) { m->params[M::PAD_PARAM + pad].setValue(value); };
+	/** Presses and releases it. Returns the pad that plays, or -1. */
+	auto press = [&](int pad, float value = 1) {
+		m->update();
+		drum.step();
+		drum.velocities.clear();
+		set(pad, value);
+		drum.step();
+		int slot = m->activeSlot();
+		drum.run(0.3f); // held, but it is only one press
+		CHECK(m->activeSlot() == -1 && drum.velocities.size() <= 1);
+		set(pad, 0);
+		drum.step();
+		return slot;
+	};
+	typedef std::vector<float> Volts;
+	// Empty pads hit the drum, however softly the button was pressed.
+	CHECK(press(1) == 1 && m->getSelectedPad() == 1 && drum.velocities == Volts{6});
+	CHECK(press(2, 0.1f) == 2 && m->getSelectedPad() == 2 && drum.velocities == Volts{10});
+	CHECK(press(5) == -1 && m->getSelectedPad() == 2 && drum.velocities.empty()); // not used
+
+	// A recording has the drum for itself.
+	drum.velocities.clear();
+	m->pressCapture();
+	drum.run(0.1f);
+	set(0, 1);
+	drum.finish();
+	set(0, 0);
+	CHECK((drum.velocities == Volts{2, 6, 10}) && m->getSelectedPad() == 2);
+
+	// Takes play, and TRIG IN then plays the same pad.
+	for (int i : {0, 2, 1}) CHECK(press(i) == i && m->getSelectedPad() == i && drum.velocities.empty());
+	m->inputs[M::TRIG_INPUT].channels = 1;
+	m->inputs[M::TRIG_INPUT].voltages[0] = 0;
+	drum.step();
+	m->inputs[M::TRIG_INPUT].voltages[0] = 5;
+	drum.step();
+	CHECK(m->activeSlot() == 1);
+	drum.run(0.3f);
+
+	// Nothing plays because a button is still down after a bypass.
+	set(0, 1);
+	m->processBypass(engine::Module::ProcessArgs{RATE, 1 / RATE, 0});
+	drum.step();
+	CHECK(m->activeSlot() == -1);
+	set(0, 0);
+	m->clear();
+	CHECK(press(0) == 0 && drum.velocities == Volts{2});
+}
+
 static Take readTake(const std::string& path) {
 	Take take;
 	CHECK(readWav(path, take));
@@ -904,6 +962,18 @@ static void testPanel() {
 	drum.run(0.2f);
 	CHECK(m->getSelectedPad() == 0 && screen->selectedPad == 0);
 	CHECK(drum.hits == 1 && !m->isRecording() && chosen().empty());
+	// What modules such as MIDI-CAT learn: the pad of a plain click.
+	for (int i = 0; i < SLOTS; i++) {
+		app::ParamWidget* pad = widget->getParam(M::PAD_PARAM + i);
+		CHECK(pad && pad->getParamQuantity()->name == string::f("Pad %d", i + 1));
+		const math::Vec center = pad->box.getCenter();
+		APP->scene->rack->setTouchedParam(NULL);
+		click(center.x, center.y, RACK_MOD_CTRL);
+		CHECK(!APP->scene->rack->getTouchedParam());
+		click(center.x, center.y);
+		CHECK(APP->scene->rack->getTouchedParam() == pad);
+	}
+	drum.run(0.3f);
 	m->bringBack();
 	click(206, 252);
 	CHECK(m->getStatus().text == "Type a name at the top first");
@@ -936,9 +1006,11 @@ int main() {
 	testHittingAndClearing();
 	testShowingWhileRecording();
 	testTriggerInput();
+	testMidiButtons();
 	testFiles(base);
 	testSaving(base);
 	testDraggingOut(base);
+	APP->scene = new app::Scene; // where Rack notes the control clicked last
 	testPanel();
 	system::removeRecursively(base);
 	printf("capture module: %d checks passed\n", checks);

@@ -16,6 +16,7 @@ CaptureModule::CaptureModule() : TextModule(TEXTS_LEN), folder(defaultFolder()) 
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	configParam(LAYERS_PARAM, 1.f, SLOTS, DEFAULT_LAYERS, "Layers")->snapEnabled = true;
 	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Layers differ by", {"Variation", "Velocity"});
+	for (int i = 0; i < SLOTS; i++) configButton(PAD_PARAM + i, string::f("Pad %d", i + 1));
 	for (engine::ParamQuantity* quantity : paramQuantities) quantity->randomizeEnabled = false;
 	configInput(LEFT_INPUT, "Left/mono audio");
 	configInput(RIGHT_INPUT, "Right audio");
@@ -35,17 +36,19 @@ CaptureModule::~CaptureModule() {}
 void CaptureModule::receiveMessages() {
 	while (!messages.empty()) {
 		Message message = messages.shift();
-		if (message.setsPad) pad = message.pad;
+		if (message.slot >= 0) pads[message.slot] = message.pad;
 		else player.play(message.list);
 		received++;
 	}
 }
 
-void CaptureModule::playPad() {
-	if (pad.slot < 0) return;
+void CaptureModule::playPad(int slot) {
+	const Pad& pad = pads[slot];
+	if (!pad.used) return;
+	selectedPad = slot;
 	Playlist list;
-	if (pad.take) list.add(pad.take, pad.slot);
-	else testHit.start(pad.slot, pad.velocity);
+	if (pad.take) list.add(pad.take, slot);
+	else testHit.start(slot, pad.velocity);
 	playingAll = false;
 	player.play(list);
 }
@@ -53,7 +56,12 @@ void CaptureModule::playPad() {
 void CaptureModule::process(const ProcessArgs& args) {
 	receiveMessages();
 	bool triggered = padTrigger.process(inputs[TRIG_INPUT].getVoltageSum(), 0.1f, 1.f);
-	if (triggered && job != RUNNING) playPad();
+	if (triggered && job != RUNNING) playPad(selectedPad);
+	for (int i = 0; i < SLOTS; i++) {
+		// Low thresholds, for buttons that send how hard they were pressed.
+		bool pressed = padButtons[i].process(params[PAD_PARAM + i].getValue(), 0.02f, 0.05f);
+		if (pressed && job != RUNNING) playPad(i);
+	}
 	run(args);
 }
 
@@ -102,6 +110,7 @@ void CaptureModule::processBypass(const ProcessArgs& args) {
 	testHit = TestHit();
 	receiveMessages();
 	padTrigger.process(inputs[TRIG_INPUT].getVoltageSum(), 0.1f, 1.f);
+	for (int i = 0; i < SLOTS; i++) padButtons[i].process(params[PAD_PARAM + i].getValue(), 0.02f, 0.05f);
 	player.play(Playlist());
 	run(args);
 }
@@ -277,7 +286,7 @@ void CaptureModule::bringBack() {
 }
 
 bool CaptureModule::send(const Playlist& list) {
-	return send(Message{list, false, Pad()});
+	return send(Message{list, -1, Pad()});
 }
 
 bool CaptureModule::send(const Message& message) {
@@ -287,16 +296,16 @@ bool CaptureModule::send(const Message& message) {
 	return true;
 }
 
-bool CaptureModule::sendPad() {
-	Pad next;
-	if (isPadUsed(selectedPad)) {
-		next.slot = selectedPad;
-		next.take = current.takes[selectedPad].get();
-		if (!next.take) next.velocity = nextVelocity(selectedPad);
+bool CaptureModule::sendPads() {
+	for (int i = 0; i < SLOTS; i++) {
+		Pad next;
+		next.used = isPadUsed(i);
+		next.take = current.takes[i].get();
+		if (next.used && !next.take) next.velocity = nextVelocity(i);
+		if (next == sentPads[i]) continue;
+		if (!send(Message{Playlist(), i, next})) return false;
+		sentPads[i] = next;
 	}
-	if (next == sentPad) return true;
-	if (!send(Message{Playlist(), true, next})) return false;
-	sentPad = next;
 	return true;
 }
 
@@ -348,8 +357,8 @@ void CaptureModule::update() {
 	// Rack's autosave keeps dataToJson() but doesn't call onSave(). Waiting for that
 	// could leave older takes under these ones' name after a restart.
 	if (storageDirty && !storageFailed) storeTakes();
-	// TRIG IN has to let go of a take before that is freed.
-	if (sendPad()) freeUnused();
+	// The pads have to let go of a take before that is freed.
+	if (sendPads()) freeUnused();
 }
 
 bool CaptureModule::isAlreadySaved(const std::string& name) {
@@ -517,7 +526,7 @@ void CaptureModule::onSave(const SaveEvent& e) {
 
 void CaptureModule::onAdd(const AddEvent& e) {
 	if (!count(current)) loadTakes();
-	sendPad(); // TRIG IN has to work even if the panel is never shown
+	sendPads(); // TRIG IN and MIDI have to work even if the panel is never shown
 }
 
 void CaptureModule::loadTakes() {

@@ -41,25 +41,28 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 }
 
 /** A pad. A click selects it, and plays its take or hits the drum if it is empty. With Shift or Cmd (Ctrl on Windows and Linux) it
-chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone. */
-struct TakeArea : widget::OpaqueWidget {
+chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone.
+It is a ParamWidget so that modules such as MIDI-CAT can map a button to it. */
+struct TakeArea : app::ParamWidget {
 	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
 	int slot = 0;
-	M* module = nullptr;
 	Selection* selection = nullptr;
 	/** What the button that is down can still do. */
 	bool canPlay = false, canDrag = false;
 	math::Vec moved;
 
+	M* getModule() { return static_cast<M*>(module); }
 	void play() {
 		selection->clear(slot);
-		module->clickPad(slot);
+		getModule()->clickPad(slot);
 	}
 
 	void onButton(const ButtonEvent& e) override {
 		if (e.action != GLFW_PRESS || (e.button != GLFW_MOUSE_BUTTON_LEFT && e.button != GLFW_MOUSE_BUTTON_RIGHT)) return;
 		e.consume(this);
+		M* module = getModule();
 		bool right = e.button == GLFW_MOUSE_BUTTON_RIGHT, usable = bool(module->getTake(slot));
+		if (!right) ParamWidget::onButton(e); // a plain click picks it for mapping
 		bool toggles = !right && (e.mods & RACK_MOD_CTRL);
 		canPlay = canDrag = false;
 		if (right) addSlotItems(createMenu(), module, slot);
@@ -75,13 +78,16 @@ struct TakeArea : widget::OpaqueWidget {
 		// Not the take that this click has just left out.
 		canDrag = !right && (!toggles || selection->chosen[slot]);
 	}
+	/** No tooltip, which would cover the other pads. */
+	void onEnter(const EnterEvent& e) override {}
+	void onLeave(const LeaveEvent& e) override {}
 	void onDragStart(const DragStartEvent& e) override { moved = math::Vec(); }
 	void onDragMove(const DragMoveEvent& e) override {
 		moved = moved.plus(e.mouseDelta);
 		if (!canDrag || moved.norm() < CLICK_DISTANCE) return;
 		canPlay = canDrag = false; // only one try for each press
 		if (!dragout::isSupported()) return;
-		std::vector<std::string> files = module->getFiles(selection->chosen[slot] ? selection->slots() : std::vector<int>{slot});
+		std::vector<std::string> files = getModule()->getFiles(selection->chosen[slot] ? selection->slots() : std::vector<int>{slot});
 		if (!files.empty()) dragout::start(files);
 	}
 	void onDragEnd(const DragEndEvent& e) override {
@@ -118,10 +124,12 @@ struct CaptureWidget : app::ModuleWidget {
 			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
 			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
 			for (int i = 0; i < SLOTS; i++) {
-				auto* take = addArea<TakeArea>(slot(i));
+				const standard::Rect r = slot(i);
+				auto* take = createParam<TakeArea>(Vec(r.x, r.y), module, M::PAD_PARAM + i);
+				take->box.size = Vec(r.w, r.h);
 				take->slot = i;
-				take->module = module;
 				take->selection = &display->screen.selection;
+				addParam(take);
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
 			addClick(PLAY, [=]() { module->pressPlayAll(); });
