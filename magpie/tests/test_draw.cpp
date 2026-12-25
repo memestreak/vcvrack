@@ -215,6 +215,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		screen.status = status[side];
 		screen.warns = side == 2;
 		screen.showsNameHint = side == 3;
+		if (side == 2) screen.selection.chooseTo(1), screen.selection.chooseTo(2);
 
 		nvgSave(vg);
 		nvgTranslate(vg, side * (cl::WIDTH + GAP), 0);

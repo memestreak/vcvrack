@@ -156,6 +156,19 @@ static int nextNumber(const std::string& folder, const std::string& prefix) {
 	return number;
 }
 
+/** A take's file, such as kick-2-1.wav or kick-2-v-1.wav. `take` counts from 0. */
+static std::string fileName(const std::string& name, const std::string& number, bool byVelocity, int take) {
+	return numberPrefix(name + "-" + number, byVelocity) + std::to_string(take + 1) + ".wav";
+}
+
+std::vector<std::string> soundFiles(const std::string& folder, const std::string& rawName, const std::string& savedAs, int count, bool byVelocity) {
+	std::string name = cleanName(rawName), prefix = numberPrefix(name, byVelocity);
+	std::vector<std::string> paths;
+	if (savedAs.compare(0, prefix.size(), prefix)) return paths;
+	for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, fileName(name, savedAs.substr(prefix.size()), byVelocity, i)));
+	return paths;
+}
+
 SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
 	const float PEAK = std::pow(10.f, -1 / 20.f);
 	const int TRIES = 5;
@@ -166,12 +179,11 @@ SaveResult saveSound(const std::string& folder, const std::string& rawName, cons
 	for (int i = 0; i < TRIES; i++) {
 		int number = nextNumber(folder, prefix);
 		std::string set = prefix + std::to_string(number), target = system::join(folder, set);
-		std::string filePrefix = numberPrefix(name + "-" + std::to_string(number), byVelocity);
 		system::removeRecursively(incoming);
 		bool written = system::createDirectories(incoming);
 		for (size_t t = 0; written && t < takes.size(); t++) {
 			const Take& take = *takes[t];
-			std::string path = system::join(incoming, filePrefix + std::to_string(t + 1) + ".wav");
+			std::string path = system::join(incoming, fileName(name, std::to_string(number), byVelocity, t));
 			written = writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0);
 		}
 		// This fails if another program has put something there by now.

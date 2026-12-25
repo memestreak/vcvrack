@@ -7,6 +7,7 @@
 using namespace rack;
 using namespace capture;
 
+constexpr const char* CaptureModule::UNNAMED;
 constexpr int CaptureModule::SILENCE_DB[5];
 constexpr int CaptureModule::LONGEST_SECONDS[5];
 constexpr float CaptureModule::SOFTEST_VOLTS[6];
@@ -261,31 +262,59 @@ void CaptureModule::update() {
 	freeUnused();
 }
 
-bool CaptureModule::isAlreadySaved() {
-	return !current.savedAs.empty() && current.savedIn == folder && current.savedName == cleanName(getText(NAME_TEXT))
+bool CaptureModule::isAlreadySaved(const std::string& name) {
+	return !current.savedAs.empty() && current.savedIn == folder && current.savedName == cleanName(name)
 		&& system::isDirectory(system::join(folder, current.savedAs));
 }
 
 SaveResult CaptureModule::save() {
 	update();
 	if (isRecording()) return SaveResult::NO_TAKES;
-	std::string savedAs = current.savedAs;
-	SaveResult result = isAlreadySaved() ? SaveResult::ALREADY_SAVED
-		: saveSound(folder, getText(NAME_TEXT), getTakes(), current.mode == VELOCITY, savedAs);
+	if (!isAlreadySaved(getText(NAME_TEXT))) return saveNew(getText(NAME_TEXT));
+	say("Already saved as " + current.savedAs);
+	return SaveResult::ALREADY_SAVED;
+}
+
+SaveResult CaptureModule::saveNew(const std::string& name) {
+	std::string savedAs;
+	SaveResult result = saveSound(folder, name, getTakes(), current.mode == VELOCITY, savedAs);
 	switch (result) {
 		case SaveResult::SAVED:
 			current.saved = true;
 			current.savedIn = folder;
-			current.savedName = cleanName(getText(NAME_TEXT));
+			current.savedName = cleanName(name);
 			current.savedAs = savedAs;
 			say("Saved " + savedAs);
 			break;
-		case SaveResult::ALREADY_SAVED: say("Already saved as " + savedAs); break;
+		case SaveResult::ALREADY_SAVED: break; // saveSound() always makes a new one
 		case SaveResult::NO_NAME: say("Type a name at the top first", true); break;
 		case SaveResult::NO_TAKES: say("There is nothing to save yet", true); break;
 		case SaveResult::FAILED: say("Couldn't save. Check the folder in the menu", true); break;
 	}
 	return result;
+}
+
+std::vector<std::string> CaptureModule::savedFiles() {
+	return soundFiles(current.savedIn, current.savedName, current.savedAs, count(current), current.mode == VELOCITY);
+}
+
+std::vector<std::string> CaptureModule::getFiles(const std::vector<int>& slots) {
+	update();
+	if (isRecording() || std::none_of(slots.begin(), slots.end(), [&](int slot) { return bool(current.takes[slot]); })) return {};
+	std::string name = getText(NAME_TEXT);
+	if (cleanName(name).empty()) name = UNNAMED;
+	std::vector<std::string> files = savedFiles();
+	// Someone may have moved or renamed single files.
+	bool complete = !files.empty() && std::all_of(files.begin(), files.end(), [](const std::string& path) { return system::isFile(path); });
+	if (!isAlreadySaved(name) || !complete) {
+		if (saveNew(name) != SaveResult::SAVED) return {};
+		files = savedFiles();
+	}
+	std::vector<std::string> wanted;
+	// The files are numbered without gaps, even if a slot before one is empty.
+	for (int slot : slots)
+		if (current.takes[slot]) wanted.push_back(files[std::count_if(current.takes.begin(), current.takes.begin() + slot, [](const TakePtr& take) { return bool(take); })]);
+	return wanted;
 }
 
 ////////////////////

@@ -207,6 +207,43 @@ inline Take makeTake(const Recording& r, int channels, float rate) {
 }
 
 ////////////////////
+// Choosing
+////////////////////
+
+/** Which takes are chosen, to drag them together. */
+struct Selection {
+	bool chosen[SLOTS] = {};
+	/** Where a range starts: the take clicked last, or -1. */
+	int anchor = -1;
+
+	void clear(int newAnchor = -1) {
+		std::fill(chosen, chosen + SLOTS, false);
+		anchor = newAnchor;
+	}
+	void toggle(int slot) {
+		chosen[slot] = !chosen[slot];
+		anchor = slot;
+	}
+	/** Chooses everything from the anchor to here, and nothing else. */
+	void chooseTo(int slot) {
+		int start = anchor < 0 ? slot : anchor;
+		clear(start);
+		for (int i = std::min(start, slot); i <= std::max(start, slot); i++) chosen[i] = true;
+	}
+	/** The take in this slot isn't the same any more. */
+	void drop(int slot) {
+		chosen[slot] = false;
+		if (anchor == slot) anchor = -1;
+	}
+	std::vector<int> slots() const {
+		std::vector<int> slots;
+		for (int i = 0; i < SLOTS; i++)
+			if (chosen[i]) slots.push_back(i);
+		return slots;
+	}
+};
+
+////////////////////
 // Playing
 ////////////////////
 
