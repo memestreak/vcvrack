@@ -10,13 +10,13 @@
 //     "columns": [{"label": "HARM", "low": 0, "high": 10}, ...],
 //     "sounds": [{
 //       "name": "Snare", "note": "...",
-//       "knobs": [3, ...], "velocity": [2, ...], "variation": [0.1, ...],
-//       "trigger": 8, "triggerVelocity": 2
+//       "knobs": [3, ...], "velocity": [2, ...], "variation": [0.1, ...]
 //     }]
 //   }
 //
-// The numbers of a sound are volts, as in Settings. Those left out are 0, and a
-// "trigger" left out is 5. A column that is left out is unused.
+// The numbers of a sound are volts, as in Settings. Those left out are 0.
+// A column that is left out is unused. Sounds saved up to version 2.5.4 also have a
+// "trigger" and a "triggerVelocity", which do nothing now.
 //
 // A user's file for a factory module has no "columns". It has the user's "sounds",
 // the names of the knobs if the user changed any, null for each factory name, and

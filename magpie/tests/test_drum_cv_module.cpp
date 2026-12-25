@@ -85,16 +85,18 @@ static bool nearAll(const Numbers& a, float (*expected)(int)) {
 static void testPlaying() {
 	M* m = newModule(1);
 	// Saved patches rely on these numbers.
-	CHECK(M::VOLTS_PARAM == 0 && M::VELOCITY_PARAM == 10 && M::VARIATION_PARAM == 20 && M::TRIGGER_PARAM == 30 && M::TRIGGER_VELOCITY_PARAM == 31);
+	CHECK(M::VOLTS_PARAM == 0 && M::VELOCITY_PARAM == 10 && M::VARIATION_PARAM == 20 && M::OLD_TRIGGER_PARAMS == 30);
 	CHECK(M::MODE_PARAM == 32 && M::PLAY_PARAM == 33 && M::TRIG_INPUT == 0 && M::VELOCITY_INPUT == 1);
+	CHECK(M::CV_AMOUNT_PARAM == 34 && M::CV_INPUT == 2 && M::INPUTS_LEN == 12);
 	CHECK(M::TRIG_OUTPUT == 0 && M::CV_OUTPUT == 1 && M::OUTPUTS_LEN == 11);
 
 	for (int c = 0; c < COLUMNS; c++) {
 		set(m, M::VOLTS_PARAM + c, 2 + c * 0.1f);
 		set(m, M::VELOCITY_PARAM + c, -1.5f);
 	}
-	set(m, M::TRIGGER_PARAM, 8);
-	set(m, M::TRIGGER_VELOCITY_PARAM, -3);
+	// What older patches may have there does nothing.
+	set(m, M::OLD_TRIGGER_PARAMS, 9);
+	set(m, M::OLD_TRIGGER_PARAMS + 1, -3);
 	auto knob = [](int c) { return 2 + c * 0.1f; };
 	auto hardest = [](int c) { return 0.5f + c * 0.1f; };
 
@@ -105,8 +107,8 @@ static void testPlaying() {
 
 	// VARIATION: always the knobs alone, whatever the VELOCITY jack says. The strength
 	// buttons do nothing, not even later.
-	CHECK(nearAll(playJack(m, 8, 0), knob) && nearAll(playJack(m, 8, 5), knob));
-	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), knob));
+	CHECK(nearAll(playJack(m, 5, 0), knob) && nearAll(playJack(m, 5, 5), knob));
+	CHECK(nearAll(play(m, 5, [&]() { pressButton(m); }), knob));
 	for (int strength = 0; strength < STRENGTHS; strength++) {
 		m->playStrength(strength);
 		CHECK(secondsToTrigger(m) == -1 && m->lights[M::STRENGTH_LIGHT + strength].getBrightness() == 0);
@@ -117,7 +119,7 @@ static void testPlaying() {
 	// VELOCITY: the softest is the knob, the hardest has all of the amount added,
 	// and the buttons and the VELOCITY jack agree, both with TRIG IN and the trigger button.
 	for (int strength = 0; strength < STRENGTHS; strength++) {
-		float hardness = strength / 7.f, level = 8 - 3 * hardness;
+		float hardness = strength / 7.f, level = 4 + 4 * hardness;
 		Numbers fromKey = play(m, level, [&]() {
 			m->playStrength(strength);
 			run(m, 0.5f / 48000);
@@ -133,10 +135,10 @@ static void testPlaying() {
 	// Without the VELOCITY jack, TRIG IN and the trigger button play the hardest hit. The
 	// button pressed last isn't remembered.
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(nearAll(play(m, 8, [&]() { m->playStrength(0); }), knob));
-	CHECK(nearAll(play(m, 5, [&]() { pressButton(m); }), hardest));
-	CHECK(nearAll(play(m, 5, [&]() { m->playHit(); }), hardest));
-	CHECK(nearAll(play(m, 5, [&]() { setJack(m, M::TRIG_INPUT, 10); }), hardest));
+	CHECK(nearAll(play(m, 4, [&]() { m->playStrength(0); }), knob));
+	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), hardest));
+	CHECK(nearAll(play(m, 8, [&]() { m->playHit(); }), hardest));
+	CHECK(nearAll(play(m, 8, [&]() { setJack(m, M::TRIG_INPUT, 10); }), hardest));
 	CHECK(secondsToTrigger(m) == -1); // once for each rise
 	setJack(m, M::TRIG_INPUT, 0);
 
@@ -147,7 +149,7 @@ static void testPlaying() {
 	setJack(m, M::TRIG_INPUT, 10);
 	run(m, 0.0005f);
 	setJack(m, M::VELOCITY_INPUT, 10);
-	CHECK(near(secondsToTrigger(m), 0.005f) && near(cv(m, 0), 0.5f) && near(trigger(m), 5));
+	CHECK(near(secondsToTrigger(m), 0.005f) && near(cv(m, 0), 0.5f) && near(trigger(m), 8));
 	setJack(m, M::VELOCITY_INPUT, 3);
 	run(m, 0.05f);
 	CHECK(near(cv(m, 0), 0.5f) && trigger(m) == 0);
@@ -159,20 +161,20 @@ static void testPlaying() {
 	CHECK(m->getSettings() == before);
 	APP->history->undo();
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
-	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 8, [&]() { m->playStrength(0); }), knob));
+	CHECK(m->getMode() == M::VELOCITY && nearAll(play(m, 4, [&]() { m->playStrength(0); }), knob));
 
 	// After the softest hit, a turned knob is heard as it is.
 	set(m, M::VOLTS_PARAM, 3);
 	run(m, 0.001f);
 	CHECK(near(cv(m, 0), 3));
 	set(m, M::VOLTS_PARAM, 2);
-	CHECK(nearAll(play(m, 5, [&]() { m->playStrength(7); }), hardest));
+	CHECK(nearAll(play(m, 8, [&]() { m->playStrength(7); }), hardest));
 	m->setMode(M::VARIATION);
 
 	// A turned knob is heard at once, at the last hit's strength, without a trigger.
 	set(m, M::VOLTS_PARAM, 4.5f);
 	CHECK(secondsToTrigger(m) == -1 && near(cv(m, 0), 3) && near(cv(m, 1), 0.6f));
-	CHECK(near(play(m, 8, [&]() { pressButton(m); })[0], 4.5f));
+	CHECK(near(play(m, 5, [&]() { pressButton(m); })[0], 4.5f));
 
 	for (int ms : M::SETTLE_MS) {
 		m->setSettleMs(ms);
@@ -197,7 +199,7 @@ static void testPlaying() {
 	set(m, M::VOLTS_PARAM, 4);
 	CHECK(near(secondsToTrigger(m), 0.002f) && near(cv(m, 0), 4.5f));
 	run(m, 0.009f);
-	CHECK(near(cv(m, 0), 4.5f) && trigger(m) == 8);
+	CHECK(near(cv(m, 0), 4.5f) && trigger(m) == 5);
 	run(m, 0.002f);
 	CHECK(near(cv(m, 0), 4) && trigger(m) == 0);
 
@@ -214,13 +216,13 @@ static void testPlaying() {
 	set(m, M::VELOCITY_PARAM, -1);
 	run(m, 0.001f);
 	CHECK(near(cv(m, 0), 3.5f));
-	CHECK(near(play(m, 5, [&]() { m->playStrength(7); })[0], 2.5f));
+	CHECK(near(play(m, 8, [&]() { m->playStrength(7); })[0], 2.5f));
 	set(m, M::VELOCITY_PARAM, -2);
 	set(m, M::VOLTS_PARAM, 4);
 	run(m, 0.001f);
 	CHECK(near(cv(m, 0), 3));
 	m->setMode(M::VARIATION);
-	play(m, 8, [&]() { pressButton(m); });
+	play(m, 5, [&]() { pressButton(m); });
 
 	// An unused CV sends 0 V at once.
 	m->setUsed(0, false);
@@ -247,9 +249,9 @@ static void testVariation() {
 		for (M* each : {m, twin}) each->setMode(mode);
 		for (int i = 0; i < 20; i++) {
 			// play() checks that nothing changes until the next hit.
-			Numbers volts = play(m, 5, [&]() { start(m); });
+			Numbers volts = play(m, mode == M::VELOCITY ? 8 : 5, [&]() { start(m); });
 			CHECK(std::fabs(volts[0] - center) <= 0.5001f && volts[0] != last && volts[1] == 3);
-			CHECK(volts == play(twin, 5, [&]() { start(twin); })); // the same seed
+			CHECK(volts == play(twin, mode == M::VELOCITY ? 8 : 5, [&]() { start(twin); })); // the same seed
 			last = volts[0];
 		}
 		// A turned knob keeps the last hit's variation.
@@ -269,8 +271,8 @@ static void testVelocityWithoutVariation() {
 	set(m, M::VOLTS_PARAM, 2);
 	set(m, M::VARIATION_PARAM, 0.5f);
 	set(m, M::VELOCITY_PARAM, 1);
-	auto strength = [&](int i) { return play(m, 5, [&]() { m->playStrength(i); })[0]; };
-	auto button = [&]() { return play(m, 5, [&]() { pressButton(m); })[0]; };
+	auto strength = [&](int i) { return play(m, triggerFor(hardnessOf(i)), [&]() { m->playStrength(i); })[0]; };
+	auto button = [&]() { return play(m, m->getMode() == M::VELOCITY ? 8 : 5, [&]() { pressButton(m); })[0]; };
 	auto differs = [](std::function<float()> hit) {
 		float first = hit();
 		return hit() != first || hit() != first;
@@ -281,8 +283,8 @@ static void testVelocityWithoutVariation() {
 		m->inputs[M::VELOCITY_INPUT].channels = 0;
 		for (int i = 0; i < STRENGTHS; i++) CHECK(varies || near(strength(i), 2 + i / 7.f));
 		CHECK(differs([&]() { return strength(3); }) == varies && differs(button) == varies);
-		CHECK(varies || near(playJack(m, 5, 0)[0], 2) && near(playJack(m, 5, 10)[0], 3));
-		CHECK(differs([&]() { return playJack(m, 5, 4)[0]; }) == varies);
+		CHECK(varies || near(playJack(m, 4, 0)[0], 2) && near(playJack(m, 8, 10)[0], 3));
+		CHECK(differs([&]() { return playJack(m, 5.6f, 4)[0]; }) == varies);
 		m->setMode(M::VARIATION);
 		CHECK(differs(button));
 	}
@@ -329,7 +331,7 @@ static void testReset() {
 	const ModulePreset perc = *Library::load().findModule("SSF Entity Metalloid");
 	m->loadModule(perc);
 	const Settings before = m->getSettings();
-	CHECK(before.triggerVelocity != 0 && before.velocity != Numbers{} && before.variation != Numbers{});
+	CHECK(before.velocity != Numbers{} && before.variation != Numbers{});
 	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
 		for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 			m->setMode(shown);
@@ -337,16 +339,108 @@ static void testReset() {
 			m->resetAmounts(mode);
 			CHECK(!m->hasAmounts(mode));
 			Settings expected = before;
-			if (mode == M::VARIATION) expected.variation = {};
-			else {
-				expected.velocity = {};
-				expected.triggerVelocity = 0;
-			}
+			(mode == M::VARIATION ? expected.variation : expected.velocity) = {};
 			CHECK(m->getSettings() == expected && m->getMode() == shown && m->soundName() == perc.sounds[0].name);
 			m->resetAmounts(mode); // nothing left to do, and nothing to undo
 			APP->history->undo();
 			CHECK(m->getSettings() == before);
 		}
+}
+
+static void testCvInputs() {
+	M* m = newModule(11);
+	for (int c = 0; c < COLUMNS; c++) {
+		set(m, M::VOLTS_PARAM + c, 2);
+		set(m, M::VELOCITY_PARAM + c, 1);
+		set(m, M::VARIATION_PARAM + c, 0.5f);
+	}
+	const Settings before = m->getSettings();
+	auto now = [&](int c) {
+		run(m, 0.001f);
+		return cv(m, c);
+	};
+	auto hit = [&]() { return play(m, m->getMode() == M::VELOCITY ? 8 : 5, [&]() { pressButton(m); }); };
+	m->setMode(M::VELOCITY);
+	CHECK(near(hit()[0], 3)); // the hardest
+
+	// A cable alone turns off the velocity, also what the last hit added, and nothing more.
+	setJack(m, M::CV_INPUT, 2);
+	CHECK(near(now(0), 2) && near(cv(m, 1), 3) && near(hit()[0], 2));
+	// The input times its amount is added at once.
+	set(m, M::CV_AMOUNT_PARAM, 1);
+	CHECK(near(now(0), 4) && near(cv(m, 1), 3));
+	set(m, M::CV_AMOUNT_PARAM, -0.5f);
+	CHECK(near(now(0), 1) && near(hit()[0], 1) && near(hit()[1], 3));
+	// Within the range, and nothing from an unused CV.
+	setJack(m, M::CV_INPUT, 10);
+	CHECK(now(0) == 0);
+	set(m, M::CV_AMOUNT_PARAM, 1);
+	CHECK(now(0) == 5);
+	m->setUsed(0, false);
+	CHECK(now(0) == 0);
+	APP->history->undo();
+	// In VARIATION, no variation.
+	setJack(m, M::CV_INPUT, 1);
+	m->setMode(M::VARIATION);
+	for (int i = 0; i < 5; i++) {
+		Numbers volts = hit();
+		CHECK(near(volts[0], 3) && std::fabs(volts[1] - 2) <= 0.5001f);
+	}
+
+	// One sample late still counts, without a longer wait. Later, it is steady until
+	// the trigger ends.
+	pressButton(m);
+	run(m, 1.f / 48000);
+	setJack(m, M::CV_INPUT, 2);
+	run(m, 1.f / 48000);
+	CHECK(near(cv(m, 0), 4));
+	run(m, 0.002f);
+	setJack(m, M::CV_INPUT, 0);
+	CHECK(near(secondsToTrigger(m), 0.003f) && near(cv(m, 0), 4));
+	run(m, 0.02f);
+	CHECK(near(cv(m, 0), 2) && trigger(m) == 0);
+
+	// A CV that always moves doesn't hold back the trigger of fast repeats.
+	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
+	int pulses = 0;
+	bool was = false;
+	for (int i = 0; i < 48000; i++) {
+		setJack(m, M::CV_INPUT, std::sin(i * 0.01f));
+		setJack(m, M::TRIG_INPUT, i % 96 < 48 ? 10 : 0);
+		m->process(args);
+		bool is = trigger(m) > 0;
+		pulses += is && !was;
+		was = is;
+	}
+	CHECK(pulses > 100);
+	setJack(m, M::TRIG_INPUT, 0);
+	run(m, 0.05f);
+
+	// A new sound leaves the amount alone, and a patch keeps it.
+	set(m, M::CV_AMOUNT_PARAM, -0.5f);
+	json_t* saved = m->toJson();
+	const Program p = m->getProgram();
+	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
+	CHECK(m->getCvAmounts()[0] == -0.5f);
+	APP->history->undo();
+	CHECK(m->getProgram().cvAmounts == p.cvAmounts && m->getSettings() == before);
+	M* copy = newModule(12);
+	copy->fromJson(saved);
+	CHECK(copy->getCvAmounts()[0] == -0.5f && copy->getSettings() == before);
+
+	// Resetting the ring of a patched CV leaves its paused amounts.
+	m->setMode(M::VELOCITY);
+	m->resetRing(0);
+	CHECK(m->getCvAmounts()[0] == 0 && m->getSettings() == before);
+	APP->history->undo();
+	CHECK(m->getCvAmounts()[0] == -0.5f && m->getSettings() == before);
+
+	// Without the cable everything is back.
+	m->inputs[M::CV_INPUT].channels = 0;
+	CHECK(near(hit()[0], 3) && m->getSettings() == before);
+	CHECK(m->inputInfos[M::CV_INPUT]->name == "CV 1 CV" && m->paramQuantities[M::CV_AMOUNT_PARAM]->name == "CV 1 CV amount");
+	copy->onReset(engine::Module::ResetEvent());
+	CHECK(copy->getCvAmounts() == Numbers{});
 }
 
 static void testFactory() {
@@ -362,7 +456,7 @@ static void testFactory() {
 			const Settings& s = sound.settings;
 			Settings held = s;
 			clampSettings(held, preset.columns);
-			CHECK(held == s && near(TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity), s.trigger + s.triggerVelocity));
+			CHECK(held == s);
 			for (int c = 0; c < COLUMNS; c++) {
 				const Column& column = preset.columns[c];
 				// The hardest hit is inside the range as well.
@@ -383,8 +477,6 @@ static void testFactory() {
 	const ModulePreset* bia = library.findModule("Basimilus Iteritas Alter");
 	CHECK(bia && bia->columns[0].label == "PITCH" && bia->columns[0].range == Range(0, 8) && !bia->columns[9].used);
 	CHECK(bia->sounds[0].settings.volts[1] == 1.8f && bia->sounds[0].settings.velocity[1] == 0.6f && bia->sounds[0].settings.variation[1] == 0.05f);
-	const Settings& hat = library.findModule("SSF Entity Metalloid")->sounds[0].settings;
-	CHECK(hat.trigger == 8 && hat.triggerVelocity == 2 && bia->sounds[0].settings.trigger == 5);
 }
 
 static void testLoading() {
@@ -427,7 +519,6 @@ static void testSaving() {
 	set(m, M::VOLTS_PARAM + 1, -7.25f);
 	set(m, M::VELOCITY_PARAM + 1, 16.5f);
 	set(m, M::VARIATION_PARAM + 1, 0.75f);
-	set(m, M::TRIGGER_PARAM, 9);
 	m->setMode(M::VELOCITY);
 	m->setSettleMs(20);
 	m->setVariesInVelocity(true);
@@ -483,8 +574,6 @@ static void testUserPresets() {
 	p.settings.volts[4] = -1.5f;
 	p.settings.velocity[4] = 0.92f;
 	p.settings.variation[4] = 0.05f;
-	p.settings.trigger = 7;
-	p.settings.triggerVelocity = -2;
 
 	// Never over the factory's.
 	std::string factoryFile = Library::factoryFolder() + "/ssf_entity_ultra_perc.json", before = read(factoryFile);
@@ -524,6 +613,10 @@ static void testUserPresets() {
 	CHECK(saveSound("Clap", p, false) == SaveResult::SAVED && Library::load().findModule("From Elsewhere")->sounds.size() == 1);
 	CHECK(Library::load().problems.empty());
 
+	// The trigger's height, in files from before version 2.5.5, does no harm.
+	write("old.json", "{\"module\": \"Old\", \"columns\": [], \"sounds\": [{\"name\": \"x\", \"knobs\": [1], \"trigger\": 8, \"triggerVelocity\": 2}]}");
+	CHECK(Library::load().problems.empty() && Library::load().findModule("Old")->sounds[0].settings.volts[0] == 1);
+
 	// Broken files are listed, the rest still loads, and saving doesn't touch them.
 	size_t good = Library::load().modules.size();
 	write("broken.json", "{\"module\": \"Broken\", ");
@@ -549,7 +642,7 @@ static void testUserPresets() {
 	asset::userDir = folder;
 }
 
-/** Cmd-click on a knob, a ring or the trigger button resets the amount that shows in
+/** Cmd-click on a knob or a ring resets the amount that shows in
 its column. Cmd-drag still turns the knob. */
 static void testCommandClick(M* m, app::ModuleWidget* widget) {
 	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
@@ -558,7 +651,6 @@ static void testCommandClick(M* m, app::ModuleWidget* widget) {
 		set(m, M::VARIATION_PARAM + c, 0.25f);
 	}
 	const Settings before = m->getSettings();
-	CHECK(before.triggerVelocity != 0);
 	// Rack's knobs ask the window for the keys held. GLFW hasn't started here, so it
 	// says none without looking at the window, which only has to be there.
 	alignas(window::Window) static char emptyWindow[sizeof(window::Window)] = {};
@@ -617,21 +709,6 @@ static void testCommandClick(M* m, app::ModuleWidget* widget) {
 				CHECK(m->getSettings() == before);
 			}
 
-		// The trigger has a velocity amount only, and no hit is played.
-		math::Vec button = widget->getParam(M::PLAY_PARAM)->box.getCenter();
-		Settings expected = before;
-		if (mode == M::VELOCITY) expected.triggerVelocity = 0;
-		for (math::Vec offset : {STILL, RING}) {
-			if (offset.x != 0 && mode == M::VARIATION) continue; // no ring there
-			widget::Widget* pressed = drag(button.plus(offset), RACK_MOD_CTRL, {ONE});
-			CHECK((pressed == widget->getParam(M::PLAY_PARAM)) == (offset.x == 0));
-			CHECK(m->getSettings() == expected && m->params[M::PLAY_PARAM].getValue() == 0);
-			if (mode == M::VELOCITY) APP->history->undo();
-			CHECK(m->getSettings() == before);
-		}
-		drag(button, RACK_MOD_CTRL, {FAR}); // let go elsewhere
-		CHECK(m->getSettings() == before && m->params[M::PLAY_PARAM].getValue() == 0);
-
 		// Cmd-drag turns the knob or the ring, and resets nothing.
 		for (math::Vec offset : {STILL, RING}) {
 			auto* control = static_cast<app::ParamWidget*>(drag(widget->getParam(M::VOLTS_PARAM + 1)->box.getCenter().plus(offset), RACK_MOD_CTRL, {ONE, FAR, FAR}));
@@ -646,6 +723,33 @@ static void testCommandClick(M* m, app::ModuleWidget* widget) {
 			CHECK(m->getSettings() == before);
 		}
 	}
+
+	// With a cable in a CV's input, the ring turns both ways from zero, and Cmd-click on
+	// it or its knob takes it back there. Nothing else moves.
+	m->inputs[M::CV_INPUT + 1].channels = 1;
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
+		m->setMode(mode);
+		widget->step();
+		const math::Vec center = widget->getParam(M::VOLTS_PARAM + 1)->box.getCenter();
+		CHECK(m->getCvAmounts()[1] == 0);
+		for (float direction : {-1.f, 1.f})
+			for (math::Vec offset : {STILL, RING}) {
+				drag(center.plus(RING), 0, {math::Vec(0, 40 * direction)});
+				const float amount = m->getCvAmounts()[1];
+				CHECK(direction < 0 ? amount > 0 : amount < 0);
+				drag(center.plus(offset), RACK_MOD_CTRL, {ONE});
+				CHECK(m->getCvAmounts()[1] == 0);
+				int steps = APP->history->actionIndex;
+				drag(center.plus(offset), RACK_MOD_CTRL, {ONE});
+				CHECK(APP->history->actionIndex == steps);
+				APP->history->undo();
+				CHECK(m->getCvAmounts()[1] == amount);
+				set(m, M::CV_AMOUNT_PARAM + 1, 0);
+				CHECK(m->getSettings() == before);
+			}
+	}
+	m->inputs[M::CV_INPUT + 1].channels = 0;
+	widget->step();
 
 	// A double-click still sets the knob to its default, but not with Cmd.
 	auto* knob = widget->getParam(M::VOLTS_PARAM + 1);
@@ -683,7 +787,7 @@ static void testSpace(M* m, app::ModuleWidget* widget) {
 
 	for (math::Vec pos : {KNOB, RING, BUTTON, EMPTY}) {
 		CHECK(key(pos, GLFW_PRESS) && m->params[M::PLAY_PARAM].getValue() == 0);
-		CHECK(near(secondsToTrigger(m), 0.005f) && near(trigger(m), TRIGGER_RANGE.clamp(before.trigger + before.triggerVelocity))); // the hardest hit
+		CHECK(near(secondsToTrigger(m), 0.005f) && near(trigger(m), 8)); // the hardest hit
 		run(m, 0.05f);
 		// Held down it repeats, which plays nothing more, but goes nowhere else either.
 		CHECK(key(pos, GLFW_REPEAT) && !plays());
@@ -725,8 +829,8 @@ static void testPanel() {
 	delete modelDrumCv->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(8);
 	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
-	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 2 && widget->getOutputs().size() == 11);
-	CHECK(widget->getParams().size() == 33); // all but the mode, which has buttons
+	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 12 && widget->getOutputs().size() == 11);
+	CHECK(widget->getParams().size() == 41); // all but the mode, which has buttons
 	// These need Rack's window in every step.
 	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
 		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
@@ -736,7 +840,6 @@ static void testPanel() {
 		m->setMode(mode);
 		widget->step();
 		bool velocity = mode == M::VELOCITY;
-		CHECK(widget->getParam(M::TRIGGER_VELOCITY_PARAM)->visible == velocity && widget->getParam(M::TRIGGER_PARAM)->visible);
 		for (int c = 0; c < COLUMNS; c++) {
 			app::ParamWidget *knob = widget->getParam(M::VOLTS_PARAM + c), *ring = widget->getParam((velocity ? M::VELOCITY_PARAM : M::VARIATION_PARAM) + c);
 			CHECK(widget->getParam(M::VELOCITY_PARAM + c)->visible == velocity && widget->getParam(M::VARIATION_PARAM + c)->visible == !velocity);
@@ -753,21 +856,32 @@ static void testPanel() {
 		}
 	}
 
-	// RESET empties the rings that show.
-	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
-	for (M::Mode mode : {M::VELOCITY, M::VARIATION}) {
+	// With a cable in a CV's input, its only ring is the input's amount.
+	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 		m->setMode(mode);
-		Settings before = m->getSettings();
+		for (bool patched : {true, false}) {
+			m->inputs[M::CV_INPUT + 3].channels = patched;
+			widget->step();
+			for (int c = 0; c < COLUMNS; c++) {
+				const bool cv = patched && c == 3;
+				CHECK(widget->getParam(M::CV_AMOUNT_PARAM + c)->visible == cv);
+				CHECK(widget->getParam(M::VELOCITY_PARAM + c)->visible == (!cv && mode == M::VELOCITY));
+				CHECK(widget->getParam(M::VARIATION_PARAM + c)->visible == (!cv && mode == M::VARIATION));
+			}
+		}
+	}
+
+	// Each strength button plays its own strength, where it is drawn.
+	m->setMode(M::VELOCITY);
+	for (int i = 0; i < STRENGTHS; i++) {
+		const drumcvlayout::Point button = drumcvlayout::strengthButton(i);
 		widget::EventContext context;
 		widget::Widget::ButtonEvent e;
 		e.context = &context;
-		e.pos = math::Vec(290, 102);
+		e.pos = math::Vec(button.x, button.y);
 		e.button = GLFW_MOUSE_BUTTON_LEFT;
 		e.action = GLFW_PRESS;
-		widget->Widget::onButton(e);
-		Settings after = m->getSettings();
-		CHECK(after.volts == before.volts && after.trigger == before.trigger);
-		CHECK(mode == M::VELOCITY ? after.velocity == Numbers{} && after.triggerVelocity == 0 && after.variation == before.variation : after.variation == Numbers{});
+		play(m, triggerFor(hardnessOf(i)), [&]() { widget->Widget::onButton(e); });
 	}
 
 	APP->scene = new app::Scene;
@@ -798,7 +912,7 @@ static void testPanel() {
 			item->doAction(false);
 			const Settings after = m->getSettings();
 			CHECK(!m->hasAmounts(mode) && m->hasAmounts(mode == M::VARIATION ? M::VELOCITY : M::VARIATION));
-			CHECK(after.volts == before.volts && after.trigger == before.trigger && m->getMode() == shown);
+			CHECK(after.volts == before.volts && m->getMode() == shown);
 			CHECK(rightClick()->disabled);
 			APP->history->undo();
 			CHECK(m->getSettings() == before);
@@ -941,11 +1055,11 @@ static void testLabelFiles() {
 	// Sounds and labels keep each other.
 	Program p;
 	p.module = PERC;
-	p.settings.trigger = 7;
+	p.settings.volts[6] = 3;
 	CHECK(saveSound("Rim", p, false) == SaveResult::SAVED && labelsOf(find(PERC).columns) == mine);
 	mine[0] = "PITCH";
 	CHECK(saveLabels(PERC, mine) == SaveResult::SAVED && labelsOf(find(PERC).columns) == mine);
-	CHECK(find(PERC).findSound("Rim") && find(PERC).findSound("Rim")->settings.trigger == 7);
+	CHECK(find(PERC).findSound("Rim") && find(PERC).findSound("Rim")->settings.volts[6] == 3);
 
 	// The built-in labels again: no list.
 	CHECK(saveLabels(PERC, builtIn) == SaveResult::SAVED && labelsOf(find(PERC).columns) == builtIn && find(PERC).findSound("Rim"));
@@ -1297,8 +1411,8 @@ static void testDeleting() {
 	intact();
 	CHECK(saveNote(PERC, "Rim", "a note") == SaveResult::SAVED && inFiles("\"color\": \"red\""));
 	intact();
-	p.settings.trigger = 7;
-	CHECK(saveSound("Rim", p, true) == SaveResult::SAVED && find(PERC).findSound("Rim")->settings.trigger == 7 && inFiles("\"color\": \"red\""));
+	p.settings.volts[6] = 3;
+	CHECK(saveSound("Rim", p, true) == SaveResult::SAVED && find(PERC).findSound("Rim")->settings.volts[6] == 3 && inFiles("\"color\": \"red\""));
 	intact();
 	Labels labels = labelsOf(find(PERC).columns);
 	labels[5] = "SECOND";
@@ -1401,7 +1515,6 @@ static void testNotes() {
 	choose("Boom");
 	const Settings saved = m->getSettings();
 	set(m, M::VOLTS_PARAM + 1, 4.5f);
-	set(m, M::TRIGGER_PARAM, 9);
 	typeNote(m, "");
 	const SoundPreset boom = *find(bia.name).findSound("Boom");
 	CHECK(boom.note.empty() && !boom.noteChanged && boom.settings == saved && !(m->getSettings() == saved));
@@ -1720,6 +1833,7 @@ int main() {
 	testVelocityWithoutVariation();
 	testEditing();
 	testReset();
+	testCvInputs();
 	testFactory();
 	testLoading();
 	testSaving();

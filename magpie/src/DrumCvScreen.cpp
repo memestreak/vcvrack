@@ -28,16 +28,27 @@ void arc(NVGcontext* vg, Point c, float from, float to, NVGcolor color) {
 	nvgStroke(vg);
 }
 
+void ringDot(NVGcontext* vg, Point c, float position, NVGcolor color) {
+	dot(vg, c.x + RING_RADIUS * std::cos(angleAt(position)), c.y + RING_RADIUS * std::sin(angleAt(position)), RING_DOT_RADIUS, color);
+}
+
 /** From the knob's voltage to where the hardest hit lands, with a dot there. */
 void drawVelocityRing(NVGcontext* vg, Point c, const Range& range, float volts, float amount) {
 	float end = range.position(volts + amount);
 	if (amount != 0) arc(vg, c, range.position(volts), end, LAVENDER);
-	dot(vg, c.x + RING_RADIUS * std::cos(angleAt(end)), c.y + RING_RADIUS * std::sin(angleAt(end)), RING_DOT_RADIUS, LAVENDER);
+	ringDot(vg, c, end, LAVENDER);
 }
 
 /** As far as hits can vary, to both sides of the knob's voltage. */
 void drawVariationRing(NVGcontext* vg, Point c, const Range& range, float volts, float amount) {
 	if (amount > 0) arc(vg, c, range.position(volts - amount), range.position(volts + amount), ORANGE);
+}
+
+/** From zero at the top to a CV input's amount, with a dot there. */
+void drawCvRing(NVGcontext* vg, Point c, float amount) {
+	float end = 0.5f + amount / 2;
+	if (amount != 0) arc(vg, c, 0.5f, end, BLUE);
+	ringDot(vg, c, end, BLUE);
 }
 
 void drawKnob(NVGcontext* vg, Point c, float position) {
@@ -80,16 +91,14 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
 	for (int i = 0; i < STRENGTHS; i++) dot(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
-	box(vg, RESET, PLATE);
 	box(vg, VARIATION_MODE, PLATE);
 	box(vg, VELOCITY_MODE, PLATE);
-	arc(vg, knob(0), 0, 1, DARK);
-	if (velocityMode) drawVelocityRing(vg, knob(0), drumcv::TRIGGER_RANGE, settings.trigger, settings.triggerVelocity);
 	for (int c = 0; c < COLUMNS; c++) {
 		const Range& range = columns[c].range;
 		Point center = knob(c + 1);
 		arc(vg, center, 0, 1, DARK);
-		if (velocityMode) drawVelocityRing(vg, center, range, settings.volts[c], settings.velocity[c]);
+		if (patched[c]) drawCvRing(vg, center, cvAmounts[c]);
+		else if (velocityMode) drawVelocityRing(vg, center, range, settings.volts[c], settings.velocity[c]);
 		else drawVariationRing(vg, center, range, settings.volts[c], settings.variation[c]);
 		drawKnob(vg, center, range.position(settings.volts[c]));
 	}
@@ -106,28 +115,34 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 	for (int c = 0; c < COLUMNS; c++) {
 		if (columns[c].used) continue;
 		shade(around(columnX(c + 1), KNOBS, COLUMN_WIDTH, COLUMN_WIDTH), PANEL);
-		float top = OUT_LABELS - 5;
-		shade(around(columnX(c + 1), (top + OUT_JACKS + 13) / 2, 26, OUT_JACKS + 13 - top), PLATE);
+		shade(around(columnX(c + 1), (IN_LABELS - 5 + IN_JACKS + 13) / 2, 30, IN_JACKS + 13 - (IN_LABELS - 5)), PANEL);
+		float top = OUT_JACKS - 13, bottom = OUT_LABELS + 5;
+		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
-	if (!velocityMode) shade({8, 86, RESET.x - 4 - 8, PLAY_CAPTIONS + 5 - 86}, PANEL);
+	if (!velocityMode) shade({6, 86, VARIATION_MODE.x - 8 - 6, PLAY_CAPTIONS + 5 - 86}, PANEL);
 }
 
 std::string DrumCvScreen::readoutText(int column) const {
-	bool isTrigger = column == 0;
-	if (column != ringInUse) return voltsText("%.2f V", isTrigger ? settings.trigger : settings.volts[column - 1]);
-	if (velocityMode) return voltsText("%+.2f V", isTrigger ? settings.triggerVelocity : settings.velocity[column - 1]);
+	if (column != ringInUse) return voltsText("%.2f V", settings.volts[column - 1]);
+	if (patched[column - 1]) {
+		int percent = std::round(100 * cvAmounts[column - 1]);
+		return rack::string::f(percent ? "%+d%%" : "%d%%", percent);
+	}
+	if (velocityMode) return voltsText("%+.2f V", settings.velocity[column - 1]);
 	return voltsText("±%.2f V", settings.variation[column - 1]);
 }
 
 void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
-	const NVGcolor amount = velocityMode ? LAVENDER : ORANGE;
+	const bool showsCv = ringInUse > 0 && patched[ringInUse - 1];
+	const NVGcolor amount = showsCv ? BLUE : velocityMode ? LAVENDER : ORANGE;
 	nvgSave(vg);
 	nvgFontFaceId(vg, medium);
 	drawDisplay(vg, MODULE, module, "Choose a module");
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
-	for (int c = 0; c <= COLUMNS; c++) {
-		bool used = c == 0 || columns[c - 1].used;
+	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT, NVG_ALIGN_LEFT, QUIET);
+	for (int c = 1; c <= COLUMNS; c++) {
+		bool used = columns[c - 1].used;
 		Point p = center(readout(c));
 		text(vg, readoutText(c), p.x, p.y, LABEL_TEXT, NVG_ALIGN_CENTER, nvgTransRGBAf(c == ringInUse ? amount : INK, used ? 1 : FAINT));
 	}
@@ -142,7 +157,6 @@ void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 		if (lit) box(vg, r, light);
 		text(vg, name, center(r).x, center(r).y, LABEL_TEXT, NVG_ALIGN_CENTER, lit ? DARK : INK);
 	};
-	key(RESET, "RESET", false, ORANGE);
 	key(VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
 	key(VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
 	nvgRestore(vg);

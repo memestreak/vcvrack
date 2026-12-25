@@ -15,13 +15,14 @@ struct DrumCvModule : TextModule {
 		VOLTS_PARAM,
 		VELOCITY_PARAM = VOLTS_PARAM + drumcv::COLUMNS,
 		VARIATION_PARAM = VELOCITY_PARAM + drumcv::COLUMNS,
-		TRIGGER_PARAM = VARIATION_PARAM + drumcv::COLUMNS,
-		TRIGGER_VELOCITY_PARAM,
-		MODE_PARAM,
+		/** The trigger's height and velocity amount, up to version 2.5.4. Unused now. */
+		OLD_TRIGGER_PARAMS = VARIATION_PARAM + drumcv::COLUMNS,
+		MODE_PARAM = OLD_TRIGGER_PARAMS + 2,
 		PLAY_PARAM,
-		PARAMS_LEN
+		CV_AMOUNT_PARAM,
+		PARAMS_LEN = CV_AMOUNT_PARAM + drumcv::COLUMNS
 	};
-	enum InputId { TRIG_INPUT, VELOCITY_INPUT, INPUTS_LEN };
+	enum InputId { TRIG_INPUT, VELOCITY_INPUT, CV_INPUT, INPUTS_LEN = CV_INPUT + drumcv::COLUMNS };
 	enum OutputId { TRIG_OUTPUT, CV_OUTPUT, OUTPUTS_LEN = CV_OUTPUT + drumcv::COLUMNS };
 	enum LightId { HIT_LIGHT, STRENGTH_LIGHT, LIGHTS_LEN = STRENGTH_LIGHT + drumcv::STRENGTHS };
 	enum TextId { LABEL_TEXT, NOTE_TEXT = LABEL_TEXT + drumcv::COLUMNS, TEXTS_LEN };
@@ -59,6 +60,10 @@ struct DrumCvModule : TextModule {
 
 	const drumcv::Column& getColumn(int column) const { return columns[column]; }
 	drumcv::Settings getSettings();
+	/** Whether a CV has a cable in its input. Then its ring is the input's amount, and
+	its velocity and variation amounts wait unused. */
+	bool isPatched(int column) { return inputs[CV_INPUT + column].isConnected(); }
+	drumcv::Numbers getCvAmounts();
 	drumcv::Program getProgram();
 	void setText(int id, const std::string& text) override;
 	void onTextEdited(int id) override { (id == NOTE_TEXT ? noteEdited : labelsEdited) = true; }
@@ -73,10 +78,10 @@ struct DrumCvModule : TextModule {
 	as far as the new ranges allow. */
 	void loadModule(const drumcv::ModulePreset& preset);
 	void loadSound(const drumcv::SoundPreset& sound);
-	/** Sets all variation amounts to 0, or all velocity amounts with the trigger's. */
+	/** Sets all variation amounts to 0, or all velocity amounts. */
 	void resetAmounts(Mode mode);
-	/** Sets one amount to 0. Column 0 is the trigger, 1 to 10 are the CVs. */
-	void resetAmount(Mode mode, int column);
+	/** Sets the amount that a CV's ring shows to 0. */
+	void resetRing(int column);
 	/** Whether there is anything for resetAmounts() to do. */
 	bool hasAmounts(Mode mode);
 	/** Gives a factory module the labels it came with. */
@@ -121,11 +126,14 @@ private:
 	void setColumns(const drumcv::Columns& to);
 	void updateQuantities(int column);
 	struct VariesChange;
-	drumcv::Hit hitNow(float hardness, const drumcv::Numbers& offsets);
+	drumcv::CvInputs getCvInputs();
+	/** The knobs and rings, with the CV inputs added. */
+	drumcv::Settings getPlayed() { return drumcv::withInputs(getSettings(), getCvInputs(), getCvAmounts()); }
 	std::array<drumcv::Range, drumcv::COLUMNS> getLimits();
 	/** Whether the VELOCITY jack sets the strength. */
 	bool followsInput();
 	void processHits(float dt);
+	void followCvs();
 
 	drumcv::Columns columns;
 	std::string presetModule, presetSound;

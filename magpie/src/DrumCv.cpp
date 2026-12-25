@@ -383,14 +383,13 @@ struct HintArea : ClickArea {
 };
 
 /** Adds Cmd-click (Ctrl on Windows and Linux) to a control: it sets the amount that
-shows in its column, variation or velocity, to 0. Rack uses Cmd-drag for fine
+the column's ring shows to 0. Rack uses Cmd-drag for fine
 adjustment, so the control only hears of the click once the mouse has moved. */
 template <class Control>
 struct ResetsAmount : Control {
 	static constexpr float CLICK_DISTANCE = 3; // the mouse may move this much in a click
-	/** 0 for the trigger, or a CV from 1 to 10. */
+	/** The CV, from 1 to 10. */
 	int column = 0;
-	bool canDrag = true;
 
 	void onButton(const widget::Widget::ButtonEvent& e) override {
 		if (e.action == GLFW_PRESS)
@@ -407,7 +406,7 @@ struct ResetsAmount : Control {
 	void onDragMove(const widget::Widget::DragMoveEvent& e) override {
 		if (maybeClick) {
 			moved = moved.plus(e.mouseDelta);
-			if (!canDrag || moved.norm() <= CLICK_DISTANCE) return;
+			if (moved.norm() <= CLICK_DISTANCE) return;
 			maybeClick = false;
 			widget::Widget::DragStartEvent start;
 			start.context = e.context;
@@ -423,16 +422,12 @@ struct ResetsAmount : Control {
 		}
 		maybeClick = false;
 		M* m = static_cast<M*>(this->module);
-		if (m && moved.norm() <= CLICK_DISTANCE) m->resetAmount(m->getMode(), column);
+		if (m && moved.norm() <= CLICK_DISTANCE) m->resetRing(column - 1);
 	}
 
 private:
 	bool withCommand = false, maybeClick = false;
 	Vec moved;
-};
-
-struct TriggerButton : ResetsAmount<HitButton> {
-	TriggerButton() { canDrag = false; }
 };
 
 /** A knob, a ring, or a voltage to drag. */
@@ -449,7 +444,7 @@ struct VoltsControl : ResetsAmount<app::Knob> {
 	void onHoverScroll(const HoverScrollEvent& e) override { if (covers(e.pos)) Knob::onHoverScroll(e); }
 	void onButton(const ButtonEvent& e) override { if (covers(e.pos)) ResetsAmount::onButton(e); }
 	void appendContextMenu(ui::Menu* menu) override {
-		if (!module || column == 0) return;
+		if (!module) return;
 		menu->addChild(new ui::MenuSeparator);
 		addColumnItems(menu, static_cast<M*>(module), column - 1);
 	}
@@ -481,8 +476,10 @@ struct Shade : widget::TransparentWidget {
 
 struct DrumCvWidget : app::ModuleWidget {
 	Display* display;
-	/** For each mode. In VARIATION the trigger, column 0, has none. */
+	/** For each CV, by mode. */
 	std::vector<VoltsControl*> rings[2];
+	/** For each CV, the amount of its input. */
+	std::vector<VoltsControl*> cvRings;
 	LabelBox* labels[COLUMNS];
 	TextBox* note;
 
@@ -507,13 +504,13 @@ struct DrumCvWidget : app::ModuleWidget {
 		addParam(control);
 		return control;
 	}
-	/** Around the knob, or the trigger button. */
-	void addRing(M* module, M::Mode mode, int column, int param) {
+	/** Around the knob. */
+	void addRing(M* module, std::vector<VoltsControl*>& group, int column, int param) {
 		using namespace drumcvlayout;
 		VoltsControl* ring = addControl(module, column, param, around(knob(column).x, knob(column).y, COLUMN_WIDTH, COLUMN_WIDTH));
 		ring->inside = KNOB_RADIUS;
 		ring->outside = COLUMN_WIDTH / 2;
-		rings[mode].push_back(ring);
+		group.push_back(ring);
 	}
 
 	DrumCvWidget(M* module) {
@@ -527,9 +524,6 @@ struct DrumCvWidget : app::ModuleWidget {
 			addClick(SOUND, [=]() { addSoundItems(createMenu(), module); });
 			for (int i = 0; i < STRENGTHS; i++)
 				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
-			auto* reset = addArea<HintArea>(RESET);
-			reset->click = [=]() { module->resetAmounts(module->getMode()); };
-			reset->hint = [=]() { return resetText(module->getMode()); };
 			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 				bool velocity = mode == M::VELOCITY;
 				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);
@@ -547,23 +541,24 @@ struct DrumCvWidget : app::ModuleWidget {
 					[=]() { addColumnItems(createMenu(), module, c); }, GLFW_MOUSE_BUTTON_RIGHT);
 		}
 
-		// Only the rings of the current mode can be seen and used.
-		addRing(module, M::VELOCITY, 0, M::TRIGGER_VELOCITY_PARAM);
-		addControl(module, 0, M::TRIGGER_PARAM, readout(0));
+		// Of each column's rings, only one can be seen and used, see update().
 		for (int c = 0; c < COLUMNS; c++) {
-			addRing(module, M::VARIATION, c + 1, M::VARIATION_PARAM + c);
-			addRing(module, M::VELOCITY, c + 1, M::VELOCITY_PARAM + c);
+			addRing(module, rings[M::VARIATION], c + 1, M::VARIATION_PARAM + c);
+			addRing(module, rings[M::VELOCITY], c + 1, M::VELOCITY_PARAM + c);
+			addRing(module, cvRings, c + 1, M::CV_AMOUNT_PARAM + c);
 			Point p = knob(c + 1);
 			addControl(module, c + 1, M::VOLTS_PARAM + c, around(p.x, p.y, 2 * KNOB_RADIUS, 2 * KNOB_RADIUS))->outside = KNOB_RADIUS;
 		}
 		addTexts(module);
 
-		TriggerButton* button = createParamCentered<TriggerButton>(Vec(), module, M::PLAY_PARAM);
+		HitButton* button = createParamCentered<HitButton>(Vec(), module, M::PLAY_PARAM);
 		button->lightId = M::HIT_LIGHT;
 		button->setRadius(KNOB_RADIUS);
 		button->box.pos = Vec(knob(0).x, knob(0).y).minus(button->box.size.div(2));
 		addParam(button);
-		addInput(createInputCentered<TriggerJack>(Vec(columnX(0), TRIG_IN), module, M::TRIG_INPUT));
+		addInput(createInputCentered<TriggerJack>(Vec(columnX(0), IN_JACKS), module, M::TRIG_INPUT));
+		for (int c = 0; c < COLUMNS; c++)
+			addInput(createInputCentered<AudioJack>(Vec(columnX(c + 1), IN_JACKS), module, M::CV_INPUT + c));
 		addInput(createInputCentered<VelocityJack>(Vec(VELOCITY_IN.x, VELOCITY_IN.y), module, M::VELOCITY_INPUT));
 		addOutput(createOutputCentered<TriggerJack>(Vec(columnX(0), OUT_JACKS), module, M::TRIG_OUTPUT));
 		for (int c = 0; c < COLUMNS; c++)
@@ -592,7 +587,8 @@ struct DrumCvWidget : app::ModuleWidget {
 			labels[c]->nextField = labels[(c + 1) % COLUMNS];
 			labels[c]->prevField = labels[(c + COLUMNS - 1) % COLUMNS];
 		}
-		note = addArea<TextBox>(NOTE_BOX);
+		note = addArea<TextBox>(NOTE);
+		note->padX = NOTE_PAD;
 		note->module = module;
 		note->textId = M::NOTE_TEXT;
 		note->fontSize = DISPLAY_TEXT;
@@ -607,14 +603,21 @@ struct DrumCvWidget : app::ModuleWidget {
 			s.velocityMode = m->getMode() == M::VELOCITY;
 			for (int i = 0; i < STRENGTHS; i++) s.pressed[i] = math::clamp(m->lights[M::STRENGTH_LIGHT + i].getBrightness(), 0.f, 1.f);
 			s.settings = m->getSettings();
-			for (int c = 0; c < COLUMNS; c++) s.columns[c] = m->getColumn(c);
-		}
-		s.ringInUse = -1;
-		for (int mode : {M::VARIATION, M::VELOCITY})
-			for (VoltsControl* ring : rings[mode]) {
-				ring->visible = mode == s.velocityMode;
-				if (ring->isInUse()) s.ringInUse = ring->column;
+			s.cvAmounts = m->getCvAmounts();
+			for (int c = 0; c < COLUMNS; c++) {
+				s.columns[c] = m->getColumn(c);
+				s.patched[c] = m->isPatched(c);
 			}
+		}
+		s.showsNoteHint = note->text.empty() && APP->event->getSelectedWidget() != note;
+		s.ringInUse = -1;
+		auto show = [&](VoltsControl* ring, bool visible) {
+			ring->visible = visible;
+			if (ring->isInUse()) s.ringInUse = ring->column;
+		};
+		for (int mode : {M::VARIATION, M::VELOCITY})
+			for (VoltsControl* ring : rings[mode]) show(ring, mode == s.velocityMode && !s.patched[ring->column - 1]);
+		for (VoltsControl* ring : cvRings) show(ring, s.patched[ring->column - 1]);
 		for (int c = 0; c < COLUMNS; c++) labels[c]->color.a = s.columns[c].used ? 1.f : DrumCvScreen::FAINT;
 	}
 

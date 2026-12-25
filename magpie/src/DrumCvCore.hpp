@@ -19,8 +19,10 @@ namespace drumcv {
 
 constexpr int COLUMNS = 10;
 constexpr float LIMIT_VOLTS = 10.f, SMALLEST_RANGE = 0.1f;
-/** The trigger's height goes from 0 V to HIGHEST_TRIGGER. Some drums play harder for a higher one. */
-constexpr float DEFAULT_TRIGGER = 5.f, HIGHEST_TRIGGER = 10.f;
+/** The trigger's height. By velocity it goes from SOFTEST_TRIGGER to HARDEST_TRIGGER,
+because some drums play harder for a higher one. SSF's Metalloid is loudest from 8 V
+up. The rest only need it to be high enough, up to 2.5 V. */
+constexpr float STEADY_TRIGGER = 5.f, SOFTEST_TRIGGER = 4.f, HARDEST_TRIGGER = 8.f;
 /** The most characters in a column's label. */
 constexpr int LABEL_LENGTH = 8;
 
@@ -47,8 +49,6 @@ struct Range {
 	float mostVelocity() const { return size(); }
 	float mostVariation() const { return size() / 2; }
 };
-
-constexpr Range TRIGGER_RANGE(0.f, HIGHEST_TRIGGER);
 
 /** One CV: its name, its range, and whether the drum has it at all. */
 struct Column {
@@ -90,11 +90,9 @@ struct Settings {
 	Numbers velocity = {};
 	/** Each hit is off by a random part of this, up or down. */
 	Numbers variation = {};
-	float trigger = DEFAULT_TRIGGER, triggerVelocity = 0.f;
 
 	bool operator==(const Settings& other) const {
-		return volts == other.volts && velocity == other.velocity && variation == other.variation
-			&& trigger == other.trigger && triggerVelocity == other.triggerVelocity;
+		return volts == other.volts && velocity == other.velocity && variation == other.variation;
 	}
 };
 
@@ -106,20 +104,21 @@ inline void clampSettings(Settings& s, const Columns& columns) {
 		s.velocity[c] = within(s.velocity[c], range.mostVelocity());
 		s.variation[c] = std::max(within(s.variation[c], range.mostVariation()), 0.f);
 	}
-	s.trigger = TRIGGER_RANGE.clamp(s.trigger);
-	s.triggerVelocity = within(s.triggerVelocity, TRIGGER_RANGE.mostVelocity());
 }
 
 /** Everything that a preset or an edit can change. */
 struct Program {
 	/** The chosen presets, or empty. */
 	std::string module, sound;
-	/** What to set by hand on the drum module. */
+	/** Such as what to set by hand on the drum module. */
 	std::string note;
 	Columns columns = defaultColumns();
 	/** Whether the labels are this patch's own, rather than the drum module's. */
 	bool ownLabels = false;
 	Settings settings;
+	/** How much of each CV input counts, from -1 to 1. A sound doesn't include these,
+	because they belong to what is patched. */
+	Numbers cvAmounts = {};
 };
 
 ////////////////////
@@ -139,19 +138,37 @@ struct Hit {
 
 /** `hardness` is 1 for the hardest hit and 0 for the softest, which is the knobs
 alone. `offsets` are random, from -1 to 1, or all 0 for no variation. */
-inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, float hardness, const Numbers& offsets) {
+inline Hit makeHit(const Settings& s, const std::array<Range, COLUMNS>& limits, float hardness, const Numbers& offsets, float trigger = STEADY_TRIGGER) {
 	Hit hit;
+	hit.trigger = trigger;
 	for (int c = 0; c < COLUMNS; c++) {
 		hit.shifts[c] = s.velocity[c] * hardness + s.variation[c] * offsets[c];
 		hit.volts[c] = limits[c].clamp(s.volts[c] + hit.shifts[c]);
 	}
-	hit.trigger = TRIGGER_RANGE.clamp(s.trigger + s.triggerVelocity * hardness);
 	return hit;
+}
+
+/** The voltages that come in at the CV inputs, and which of them have a cable. */
+struct CvInputs {
+	std::array<bool, COLUMNS> patched = {};
+	Numbers volts = {};
+};
+
+/** With a cable in its CV input, a column has the CV instead of its velocity and
+variation: the knob, plus the input times its amount. */
+inline Settings withInputs(Settings s, const CvInputs& inputs, const Numbers& cvAmounts) {
+	for (int c = 0; c < COLUMNS; c++) {
+		if (!inputs.patched[c]) continue;
+		s.volts[c] += inputs.volts[c] * cvAmounts[c];
+		s.velocity[c] = s.variation[c] = 0.f;
+	}
+	return s;
 }
 
 /** The buttons 1 to 8, from the softest to the hardest, as MIDI velocity goes up. */
 constexpr int STRENGTHS = 8;
 inline float hardnessOf(int strength) { return strength / float(STRENGTHS - 1); }
+inline float triggerFor(float hardness) { return SOFTEST_TRIGGER + (HARDEST_TRIGGER - SOFTEST_TRIGGER) * hardness; }
 inline float hardnessFromVelocity(float volts) { return std::min(std::max(volts / 10.f, 0.f), 1.f); }
 
 /** Random numbers from -1 to 1, the same ones for the same seed. */
@@ -196,15 +213,18 @@ A hit always gets the full wait before its trigger, so a hit that arrives:
 - during the trigger pulse ends it and starts over. The wait is the gap that lets
   the drum see a new trigger.
 - during the wait, and differs, replaces the hit that was waiting.
-- during the wait, and is the same but for its random variation, is taken as the
-  same hit. The wait goes on, so even very fast repeats can't hold the trigger
-  back forever. */
+- during the wait, and is the same but for its random variation or its CV inputs,
+  is taken as the same hit. The wait goes on, so even very fast repeats can't
+  hold the trigger back forever. */
 struct Player {
 	static constexpr float PULSE_SECONDS = 0.010f;
+	/** A CV can arrive slightly after its trigger, because every cable takes a sample.
+	So early in the wait it still counts. */
+	static constexpr float LATE_SECONDS = 0.001f;
 
 	Hit held;
 
-	/** `plain` is the hit without its variation. */
+	/** `plain` is the hit without its variation and CV inputs. */
 	void hit(const Hit& plain, const Hit& varied) {
 		if (state == WAITING && plain == waiting) return;
 		waiting = plain;
@@ -212,7 +232,11 @@ struct Player {
 		state = WAITING;
 		time = 0.f;
 	}
-	/** Between hits, moves the voltages with the knobs. The last hit's velocity and
+	/** Takes a CV input's voltage as it is now, if the hit has only just come. The wait goes on. */
+	void takeLate(int column, float volts) {
+		if (state == WAITING && time < LATE_SECONDS) held.volts[column] = volts;
+	}
+	/** Between hits, moves the voltages with the knobs and CV inputs. The last hit's velocity and
 	variation stay added. */
 	void follow(const Numbers& knobs, const std::array<Range, COLUMNS>& limits) {
 		if (state != IDLE) return;

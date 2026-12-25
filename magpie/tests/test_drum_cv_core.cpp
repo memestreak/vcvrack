@@ -46,11 +46,9 @@ static void testRanges() {
 	s.velocity.fill(-8);
 	s.variation.fill(3);
 	s.variation[2] = -1;
-	s.trigger = 20;
-	s.triggerVelocity = -20;
 	clampSettings(s, columns);
 	CHECK(s.volts[0] == 0 && s.volts[1] == -4 && s.velocity[0] == -5 && s.velocity[1] == -8);
-	CHECK(s.variation[0] == 2.5f && s.variation[1] == 3 && s.variation[2] == 0 && s.trigger == 10 && s.triggerVelocity == -10);
+	CHECK(s.variation[0] == 2.5f && s.variation[1] == 3 && s.variation[2] == 0);
 }
 
 static void testVelocity() {
@@ -58,23 +56,22 @@ static void testVelocity() {
 	s.volts.fill(3);
 	s.velocity.fill(-1.5f);
 	s.velocity[1] = 1.5f;
-	s.trigger = 8;
-	s.triggerVelocity = -3;
 	auto at = [&](float hardness) { return makeHit(s, rangesOf(Range(0, 5)), hardness, {}); };
 	// The softest hit is the knob, and the hardest has all of the amount.
-	CHECK(at(0).volts[0] == 3 && at(0).volts[1] == 3 && at(0).trigger == 8);
-	CHECK(at(1).volts[0] == 1.5f && at(1).volts[1] == 4.5f && at(1).trigger == 5);
-	CHECK(near(at(1 / 3.f).volts[0], 2.5f) && near(at(1 / 3.f).volts[1], 3.5f) && near(at(1 / 3.f).trigger, 7));
+	CHECK(at(0).volts[0] == 3 && at(0).volts[1] == 3);
+	CHECK(at(1).volts[0] == 1.5f && at(1).volts[1] == 4.5f);
+	CHECK(near(at(1 / 3.f).volts[0], 2.5f) && near(at(1 / 3.f).volts[1], 3.5f));
+	CHECK(at(0).trigger == STEADY_TRIGGER && at(1).trigger == STEADY_TRIGGER);
+	CHECK(triggerFor(0) == 4 && triggerFor(0.5f) == 6 && triggerFor(1) == 8 && makeHit(s, rangesOf(Range(0, 5)), 1, {}, 8).trigger == 8);
 	CHECK(hardnessOf(0) == 0 && hardnessOf(7) == 1);
 	for (int i = 1; i < STRENGTHS; i++) CHECK(near(hardnessOf(i) - hardnessOf(i - 1), 1 / 7.f));
 	CHECK(hardnessFromVelocity(10) == 1 && hardnessFromVelocity(0) == 0 && hardnessFromVelocity(5) == 0.5f);
 	CHECK(hardnessFromVelocity(12) == 1 && hardnessFromVelocity(-3) == 0);
-	// Held within the range, and the trigger within 0 to 10 V.
+	// Held within the range.
 	s.velocity.fill(-4);
 	s.velocity[1] = 4;
-	s.triggerVelocity = -9;
-	CHECK(at(1).volts[0] == 0 && at(1).volts[1] == 5 && at(1).trigger == 0);
-	CHECK(at(0).volts[0] == 3 && at(0).volts[1] == 3 && at(0).trigger == 8);
+	CHECK(at(1).volts[0] == 0 && at(1).volts[1] == 5);
+	CHECK(at(0).volts[0] == 3 && at(0).volts[1] == 3);
 	CHECK(makeHit(s, rangesOf(Range(0, 0)), 0.5f, {}).volts[0] == 0); // unused
 }
 
@@ -93,7 +90,7 @@ static void testVariation() {
 		CHECK(offsets == same.nextOffsets());
 		for (float offset : offsets) CHECK(offset >= -1 && offset <= 1);
 		Hit hit = makeHit(s, rangesOf(Range(0, 5)), 1, offsets);
-		CHECK(std::fabs(hit.volts[0] - 2) <= 0.2001f && hit.volts[1] <= 5 && hit.volts[2] == 2 && hit.trigger == DEFAULT_TRIGGER);
+		CHECK(std::fabs(hit.volts[0] - 2) <= 0.2001f && hit.volts[1] <= 5 && hit.volts[2] == 2 && hit.trigger == STEADY_TRIGGER);
 		low = std::min(low, hit.volts[0]);
 		high = std::max(high, hit.volts[0]);
 		sum += hit.volts[0] - 2;
@@ -226,6 +223,42 @@ static void testFollowing() {
 	CHECK(knob(player, 1) == 1 && knob(player, 4) == 4);
 }
 
+static void testCvInputs() {
+	Settings s;
+	s.volts.fill(1);
+	s.velocity.fill(2);
+	s.variation.fill(0.5f);
+	CvInputs inputs;
+	inputs.patched[0] = inputs.patched[1] = inputs.patched[2] = true;
+	inputs.volts.fill(2);
+	Numbers amounts = {};
+	amounts[1] = amounts[3] = 1;
+	amounts[2] = -0.5f;
+	const Settings played = withInputs(s, inputs, amounts);
+	// The knob plus the input times its amount, without the velocity and variation.
+	CHECK(played.volts[0] == 1 && played.volts[1] == 3 && played.volts[2] == 0);
+	for (int c = 0; c < 3; c++) CHECK(played.velocity[c] == 0 && played.variation[c] == 0);
+	// Without a cable nothing changes.
+	CHECK(played.volts[3] == 1 && played.velocity[3] == 2 && played.variation[3] == 0.5f);
+	CHECK(withInputs(s, CvInputs(), amounts) == s);
+	inputs.volts.fill(9);
+	CHECK(makeHit(withInputs(s, inputs, amounts), rangesOf(Range(0, 5)), 1, {}).volts[1] == 5);
+	CHECK(makeHit(withInputs(s, inputs, amounts), rangesOf(Range(0, 5)), 1, {}).volts[2] == 0);
+
+	// An input that comes late still counts, and the trigger doesn't wait longer for it.
+	Player player;
+	play(player, hitOf(1));
+	for (int i = 0; i < 24; i++) player.process(SETTLE, DT);
+	player.takeLate(0, 4);
+	CHECK(player.held.volts[0] == 4 && player.held.volts[1] == 1);
+	for (int i = 0; i < 48; i++) player.process(SETTLE, DT);
+	player.takeLate(0, 3);
+	CHECK(player.held.volts[0] == 4);
+	CHECK(std::fabs(samplesUntil(player, true) + 72 - SETTLE / DT) <= 2);
+	player.takeLate(0, 3);
+	CHECK(player.held.volts[0] == 4);
+}
+
 int main() {
 	testRanges();
 	testVelocity();
@@ -234,5 +267,6 @@ int main() {
 	testOneHit();
 	testRetriggering();
 	testFollowing();
+	testCvInputs();
 	printf("drum cv core: %d checks passed\n", checks);
 }

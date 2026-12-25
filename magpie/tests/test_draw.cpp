@@ -61,18 +61,20 @@ static void savePicture(NVGcontext* vg, int w, int h, const char* path) {
 }
 
 /** Drum CV with every factory module, one below the other, the Ultra-Perc first,
-in VARIATION on the left and VELOCITY on the right. The first row is also saved as
-two pictures, for the guide. */
+in VARIATION on the left and VELOCITY on the right. The second row has cables in
+some CV inputs. The first row is also saved as
+two pictures, for the guide, and the second one's left as a third. */
 static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	namespace dr = drumcvlayout;
 	const int SCALE = 3, W = (2 * dr::WIDTH + 20) * SCALE;
 	const float ROW = HEIGHT + 20;
 	int bold = nvgCreateFont(vg, "bold", "res/fonts/Manrope-Bold.ttf");
 	CHECK(bold >= 0);
-	window::Svg panel, jack, velocityJack;
+	window::Svg panel, jack, velocityJack, cvJack;
 	panel.loadFile("res/DrumCv.svg");
 	jack.loadFile("res/JackTrigger.svg");
 	velocityJack.loadFile("res/JackVelocity.svg");
+	cvJack.loadFile("res/JackAudio.svg");
 	CHECK(panel.getSize().x == dr::WIDTH && panel.getSize().y == HEIGHT);
 
 	// Nothing touches: neighboring rings, even with both dots between them, and what
@@ -82,14 +84,28 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::readout(0).y + dr::READOUT_HEIGHT);
 	CHECK(dr::KNOBS + dr::KNOB_RADIUS < dr::readout(0).y);
 	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
-	CHECK(dr::columnX(0) + JACK_RADIUS < dr::NOTE.x && dr::TRIG_IN + JACK_RADIUS < dr::OUT_PLATE.y);
-	CHECK(dr::NOTE.y - (dr::readout(1).y + dr::READOUT_HEIGHT) == dr::OUT_PLATE.y - noteEnd);
-	// The velocity jack is between the buttons and RESET.
+	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
+	CHECK(dr::NOTE.y - (dr::IN_JACKS + JACK_RADIUS) == dr::OUT_PLATE.y - noteEnd && dr::OUT_PLATE.y - noteEnd > 5);
+	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
-	CHECK(dr::VELOCITY_IN.x - buttonsEnd == dr::RESET.x - dr::VELOCITY_IN.x && dr::RESET.x + dr::RESET.w < dr::VARIATION_MODE.x);
-	CHECK(dr::TRIG_IN == dr::NOTE.y + dr::NOTE.h / 2);
-	CHECK(dr::TRIG_IN_LABEL - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::TRIG_IN_LABEL + dr::LABEL_TEXT / 2 < dr::TRIG_IN - JACK_RADIUS);
-	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS && dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
+	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
+	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
+	// The outputs' heading, jacks and labels, from top to bottom.
+	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
+	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
+	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_LABELS - dr::LABEL_TEXT / 2);
+	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+	// The plate is behind the CVs' jacks, and clear of the trigger's.
+	CHECK(dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
+
+	// The trigger's box is around its button and jacks, and clear of the plate, the rings and the heading.
+	const float boxEnd = dr::TRIGGER_BOX.x + dr::TRIGGER_BOX.w;
+	const float around = std::max(JACK_RADIUS, dr::KNOB_RADIUS) + dr::TRIGGER_BOX_LINE + 2;
+	CHECK(dr::TRIGGER_BOX.x + around < dr::columnX(0) && dr::columnX(0) + around < boxEnd);
+	CHECK(boxEnd + 5 < dr::OUT_PLATE.x && boxEnd + 5 < dr::columnX(1) - RING);
+	CHECK(dr::SOUND_HEADING + dr::HEADING_TEXT / 2 < dr::TRIGGER_BOX.y && dr::TRIGGER_BOX.y + 2 < dr::LABELS - dr::LABEL_TEXT / 2);
+	CHECK(dr::TRIGGER_BOX.y + dr::TRIGGER_BOX.h == dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 
 	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
 	CHECK(modules.size() == 9);
@@ -110,6 +126,13 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.velocityMode = i % 2;
 		screen.pressed[2] = 0.6f; // as if just pressed
 		screen.ringInUse = 2; // as if the mouse were on its ring
+		screen.showsNoteHint = i / 2 == 2; // the third row, without a note
+		if (i / 2 == 1) {
+			screen.patched[0] = screen.patched[1] = screen.patched[3] = screen.patched[5] = true;
+			screen.cvAmounts[1] = 0.5f;
+			screen.cvAmounts[3] = -0.35f;
+			screen.cvAmounts[5] = 1;
+		}
 
 		nvgSave(vg);
 		nvgTranslate(vg, i % 2 * (dr::WIDTH + 20), i / 2 * ROW);
@@ -121,7 +144,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			window::svgDraw(vg, svg.handle);
 			nvgRestore(vg);
 		};
-		drawJack(dr::columnX(0), dr::TRIG_IN, jack);
+		drawJack(dr::columnX(0), dr::IN_JACKS, jack);
+		for (int c = 1; c <= drumcv::COLUMNS; c++) drawJack(dr::columnX(c), dr::IN_JACKS, cvJack);
 		drawJack(dr::VELOCITY_IN.x, dr::VELOCITY_IN.y, velocityJack);
 		for (int c = 0; c <= drumcv::COLUMNS; c++) drawJack(dr::columnX(c), dr::OUT_JACKS, jack);
 		nvgBeginPath(vg);
@@ -150,14 +174,15 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			drawText(label, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
 		}
 		TextBox note;
+		note.padX = dr::NOTE_PAD;
 		note.fontSize = dr::DISPLAY_TEXT;
 		note.smallestSize = dr::LABEL_TEXT;
-		drawText(note, dr::NOTE_BOX, sound.note, dr::DISPLAY_TEXT);
+		drawText(note, dr::NOTE, i / 2 == 2 ? "" : sound.note, dr::DISPLAY_TEXT);
 		for (const drumcv::SoundPreset& other : preset.sounds) {
 			note.text = other.note;
 			nvgFontFaceId(vg, medium);
 			TextLayout shown = note.layOut(vg);
-			CHECK(shown.width <= dr::NOTE_BOX.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
+			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
 		}
 
 		// Names and voltages fit, and so does the widest label a person can type.
@@ -177,6 +202,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	for (int mode = 0; mode < 2; mode++)
 		savePart(H, mode * (dr::WIDTH + 20) * SCALE, 0, dr::WIDTH * SCALE, HEIGHT * SCALE,
 			mode ? "build/drum-cv-velocity.png" : "build/drum-cv-variation.png");
+	savePart(H, 0, ROW * SCALE, dr::WIDTH * SCALE, HEIGHT * SCALE, "build/drum-cv-inputs.png");
+	savePart(H, 0, 2 * ROW * SCALE, dr::WIDTH * SCALE, HEIGHT * SCALE, "build/drum-cv-no-note.png");
 }
 
 /** Capture with takes to save, while recording by velocity, while playing, and as

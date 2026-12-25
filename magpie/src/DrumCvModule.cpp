@@ -35,24 +35,25 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 	for (int first : {VOLTS_PARAM, VELOCITY_PARAM, VARIATION_PARAM})
 		for (int c = 0; c < COLUMNS; c++)
 			configParam(first + c, 0.f, 1.f, 0.f, "", " V"); // see updateQuantities()
-	configParam(TRIGGER_PARAM, 0.f, HIGHEST_TRIGGER, DEFAULT_TRIGGER, "Trigger", " V");
-	configParam(TRIGGER_VELOCITY_PARAM, -TRIGGER_RANGE.mostVelocity(), TRIGGER_RANGE.mostVelocity(), 0.f, "Trigger velocity amount", " V");
 	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Hits change by", {"Variation", "Velocity"});
-	for (int param : {TRIGGER_PARAM, TRIGGER_VELOCITY_PARAM, MODE_PARAM}) paramQuantities[param]->randomizeEnabled = false;
+	paramQuantities[MODE_PARAM]->randomizeEnabled = false;
 	configButton(PLAY_PARAM, "Play a hit");
+	for (int c = 0; c < COLUMNS; c++) configParam(CV_AMOUNT_PARAM + c, -1.f, 1.f, 0.f, "", "%", 0.f, 100.f)->randomizeEnabled = false;
 	// What a Cmd-click does, for the tooltips.
 	const std::string click = RACK_MOD_CTRL_NAME "-click";
 	for (int c = 0; c < COLUMNS; c++) {
-		paramQuantities[VOLTS_PARAM + c]->description = click + " resets the variation or velocity amount that shows";
-		for (int first : {VELOCITY_PARAM, VARIATION_PARAM}) paramQuantities[first + c]->description = click + " resets it";
+		paramQuantities[VOLTS_PARAM + c]->description = click + " resets the amount that its ring shows";
+		for (int first : {VELOCITY_PARAM, VARIATION_PARAM, CV_AMOUNT_PARAM}) paramQuantities[first + c]->description = click + " resets it";
 	}
-	paramQuantities[TRIGGER_VELOCITY_PARAM]->description = click + " resets it";
-	paramQuantities[PLAY_PARAM]->description = "Space plays a hit too, with the mouse anywhere over the module\n" + click + " resets the trigger's velocity amount if it shows";
+	paramQuantities[PLAY_PARAM]->description = "Space plays a hit too, with the mouse anywhere over the module";
 	configInput(TRIG_INPUT, "Trigger");
 	configInput(VELOCITY_INPUT, "Velocity");
 	configOutput(TRIG_OUTPUT, "Trigger");
 	configLight(HIT_LIGHT, "Trigger");
-	for (int c = 0; c < COLUMNS; c++) configOutput(CV_OUTPUT + c, "");
+	for (int c = 0; c < COLUMNS; c++) {
+		configInput(CV_INPUT + c, "")->description = "Turns this CV's ring into the input's amount, from -100 to 100%";
+		configOutput(CV_OUTPUT + c, "");
+	}
 	setColumns(defaultColumns());
 	seed(rack::random::u32());
 }
@@ -61,8 +62,13 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 // The engine
 ////////////////////
 
-Hit DrumCvModule::hitNow(float hardness, const Numbers& offsets) {
-	return makeHit(getSettings(), getLimits(), hardness, offsets);
+CvInputs DrumCvModule::getCvInputs() {
+	CvInputs now;
+	for (int c = 0; c < COLUMNS; c++) {
+		now.patched[c] = isPatched(c);
+		now.volts[c] = inputs[CV_INPUT + c].getVoltage();
+	}
+	return now;
 }
 
 std::array<Range, COLUMNS> DrumCvModule::getLimits() {
@@ -76,7 +82,13 @@ bool DrumCvModule::followsInput() {
 }
 
 void DrumCvModule::processHits(float dt) {
-	auto play = [&](float hardness) { player.hit(hitNow(hardness, {}), hitNow(hardness, offsets)); };
+	auto play = [&](float hardness) {
+		CvInputs noCv = getCvInputs();
+		noCv.volts = {};
+		const auto limits = getLimits();
+		const float trigger = getMode() == VELOCITY ? triggerFor(hardness) : STEADY_TRIGGER;
+		player.hit(makeHit(withInputs(getSettings(), noCv, {}), limits, hardness, {}, trigger), makeHit(getPlayed(), limits, hardness, offsets, trigger));
+	};
 	auto start = [&](float hardness, float followSeconds) {
 		offsets = getMode() == VARIATION || velocityVaries ? random.nextOffsets() : Numbers{};
 		follow = followSeconds;
@@ -101,10 +113,21 @@ void DrumCvModule::processHits(float dt) {
 	}
 }
 
+void DrumCvModule::followCvs() {
+	const Numbers volts = getPlayed().volts;
+	const auto limits = getLimits();
+	for (int c = 0; c < COLUMNS; c++) {
+		if (!isPatched(c)) continue;
+		player.takeLate(c, limits[c].clamp(volts[c]));
+		player.held.shifts[c] = 0.f; // what the last hit added before the cable was there
+	}
+	player.follow(volts, limits);
+}
+
 void DrumCvModule::process(const ProcessArgs& args) {
 	processHits(args.sampleTime);
 	outputs[TRIG_OUTPUT].setVoltage(player.process(settleMs / 1000.f, args.sampleTime));
-	player.follow(getSettings().volts, getLimits());
+	followCvs();
 	for (int c = 0; c < COLUMNS; c++) outputs[CV_OUTPUT + c].setVoltage(player.held.volts[c]);
 	lights[HIT_LIGHT].setBrightnessSmooth(player.isPulsing() ? 1.f : 0.f, args.sampleTime);
 	for (int i = 0; i < STRENGTHS; i++) lights[STRENGTH_LIGHT + i].setBrightnessSmooth(0.f, args.sampleTime, 10.f);
@@ -168,9 +191,13 @@ Settings DrumCvModule::getSettings() {
 		s.velocity[c] = params[VELOCITY_PARAM + c].getValue();
 		s.variation[c] = params[VARIATION_PARAM + c].getValue();
 	}
-	s.trigger = params[TRIGGER_PARAM].getValue();
-	s.triggerVelocity = params[TRIGGER_VELOCITY_PARAM].getValue();
 	return s;
+}
+
+Numbers DrumCvModule::getCvAmounts() {
+	Numbers amounts;
+	for (int c = 0; c < COLUMNS; c++) amounts[c] = params[CV_AMOUNT_PARAM + c].getValue();
+	return amounts;
 }
 
 void DrumCvModule::updateQuantities(int column) {
@@ -187,6 +214,8 @@ void DrumCvModule::updateQuantities(int column) {
 	update(VOLTS_PARAM + column, name, range.low, range.high, range.clamp(0.f));
 	update(VELOCITY_PARAM + column, name + " velocity amount", -range.mostVelocity(), range.mostVelocity(), 0.f);
 	update(VARIATION_PARAM + column, name + " variation amount", 0.f, range.mostVariation(), 0.f);
+	paramQuantities[CV_AMOUNT_PARAM + column]->name = name + " CV amount";
+	inputInfos[CV_INPUT + column]->name = name + " CV";
 	outputInfos[CV_OUTPUT + column]->name = string::f("%d: ", column + 1) + name;
 }
 
@@ -252,6 +281,7 @@ Program DrumCvModule::getProgram() {
 	p.columns = columns;
 	p.ownLabels = ownLabels;
 	p.settings = getSettings();
+	p.cvAmounts = getCvAmounts();
 	return p;
 }
 
@@ -269,9 +299,8 @@ void DrumCvModule::changeProgram(const Program& from, const Program& to) {
 		change(VOLTS_PARAM + c, a.volts[c], b.volts[c]);
 		change(VELOCITY_PARAM + c, a.velocity[c], b.velocity[c]);
 		change(VARIATION_PARAM + c, a.variation[c], b.variation[c]);
+		change(CV_AMOUNT_PARAM + c, from.cvAmounts[c], to.cvAmounts[c]);
 	}
-	change(TRIGGER_PARAM, a.trigger, b.trigger);
-	change(TRIGGER_VELOCITY_PARAM, a.triggerVelocity, b.triggerVelocity);
 }
 
 void DrumCvModule::edit(const std::string& name, const Program& to, bool editsLabels, bool editsNote) {
@@ -323,11 +352,7 @@ void DrumCvModule::loadSound(const SoundPreset& sound) {
 }
 
 static Settings withoutAmounts(Settings s, DrumCvModule::Mode mode) {
-	if (mode == DrumCvModule::VARIATION) s.variation = {};
-	else {
-		s.velocity = {};
-		s.triggerVelocity = 0;
-	}
+	(mode == DrumCvModule::VARIATION ? s.variation : s.velocity) = {};
 	return s;
 }
 
@@ -343,13 +368,13 @@ void DrumCvModule::resetAmounts(Mode mode) {
 	edit(mode == VARIATION ? "reset all variation" : "reset all velocity", p);
 }
 
-void DrumCvModule::resetAmount(Mode mode, int column) {
-	if (column == 0 && mode == VARIATION) return; // the trigger doesn't vary
+void DrumCvModule::resetRing(int column) {
+	const bool patched = isPatched(column), varies = getMode() == VARIATION;
 	Program p = getProgram();
-	float& amount = column == 0 ? p.settings.triggerVelocity : (mode == VARIATION ? p.settings.variation : p.settings.velocity)[column - 1];
+	float& amount = (patched ? p.cvAmounts : varies ? p.settings.variation : p.settings.velocity)[column];
 	if (amount == 0) return; // no empty undo step
 	amount = 0;
-	edit(mode == VARIATION ? "reset variation" : "reset velocity", p);
+	edit(patched ? "reset CV amount" : varies ? "reset variation" : "reset velocity", p);
 }
 
 void DrumCvModule::restoreLabels(const ModulePreset& preset) {

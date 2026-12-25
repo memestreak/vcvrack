@@ -11,17 +11,17 @@ sampling it. It is meant for hardware: patch its outputs to
 - **SOUND** is a starting point for that drum: all the knobs and rings, and the
   note under them. Choosing a module loads its first sound. The factory's are
   estimates, to be tuned by ear.
-- **SET BY HAND** says how the drum's own knobs and switches should be. You can
-  type in it. The note belongs to the chosen sound, see [below](#notes).
+- The **notes** say how the drum's own knobs and switches should be set by hand. Click the
+  box to type. The note belongs to the chosen sound, see [below](#notes).
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
 - Click a **label** to rename it, up to 8 characters. The name belongs to the
   chosen module, see [below](#names-of-the-knobs). Right-click it for the voltage
   range.
+- Each **CV IN** jack adds a voltage from another module to the knob above it, see
+  [below](#cv-inputs).
 - The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
   over the module, unless you are typing in a label or the note.
-- The number under **TRIG** is the trigger's height, for drums that play harder
-  with a higher one. Drag it.
 
 ## Basimilus Iteritas sounds
 
@@ -61,31 +61,48 @@ double-click it to reset it, or right-click it to type. While the mouse is on it
 the number below is the ring's.
 
 **Cmd-click** a knob or its ring (Ctrl-click on Windows and Linux) to set the
-amount that shows, variation or velocity, to 0. The knob stays where it is. On the
-trigger button this resets the trigger's velocity amount, without playing a hit.
-Cmd-drag is still Rack's fine adjustment.
+amount that shows, variation or velocity, to 0. The knob stays where it is. Cmd-drag is still Rack's fine adjustment.
 
 - **VARIATION**, the default. Every hit is off by a random part of this amount, up
   or down. The velocity amounts wait unused.
 - **VELOCITY**. The knob is the softest hit, and the dot on the ring is where the
-  hardest one lands. Strengths in between are in proportion, and the trigger has a
-  ring of its own. The same strength always gives the same voltages. To add the
+  hardest one lands. Strengths in between are in proportion. The same strength always gives the same voltages. To add the
   random variation here as well, right-click **VELOCITY** or the panel and turn on
   **Add variation in velocity mode**.
 
 ![Hits that change by velocity](drum-cv-velocity.png)
 
 In VELOCITY, the buttons **1** to **8** light up, and each plays a strength in even
-steps from soft to hard. The trigger button and the **TRIG IN** jack play the
+steps from soft to hard. The trigger button and the trigger's **IN** jack play the
 hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
 their strength, from 10 V for the hardest to 0 V for the softest.
 
-**RESET** sets all the rings you see to zero, in one undo step: the variation, or
-the velocity with the trigger's. The knobs and the other mode's amounts stay.
-To reset either one in any mode, right-click its button, **VARIATION** or
-**VELOCITY**, or the panel.
+The trigger rises with the strength too, from 4 V to 8 V, because some drums play
+harder for a higher trigger, such as SSF's Metalloid. The others need no more than
+that it is high enough. In VARIATION the trigger is always 5 V.
+
+To set all the variation or all the velocity amounts to zero in one undo step,
+right-click **VARIATION**, **VELOCITY** or the panel. The knobs and the other
+mode's amounts stay.
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
+
+## CV inputs
+
+A cable in a **CV IN** jack turns the ring above it blue. The ring is then the
+input's amount, from -100% to +100%, with zero at the top. It starts at zero, so
+turn it to hear the CV.
+
+![CV inputs in use](drum-cv-inputs.png)
+
+- Drag the ring up for more of the CV, or down to turn the CV upside down.
+  **Cmd-click** the ring or its knob to go back to zero.
+- The knob sends its own voltage plus the input times the amount. At +100%, a
+  knob at 1 V with 2 V coming in sends 3 V. At -50% it sends 0 V.
+- That knob's velocity and variation are paused, and come back when you pull the
+  cable out.
+- The amounts are saved with the patch. Choosing another sound doesn't change
+  them.
 
 ## Timing
 
@@ -93,13 +110,15 @@ A hit sets the voltages first, waits 5 ms so that the drum has them, and then
 sends a 10 ms trigger. The right-click menu can make the wait 20 or 50 ms. The
 voltages are steady until the trigger ends.
 
-At any other time a knob you turn changes its voltage at once, without waiting for a
+At any other time a knob you turn, or a CV input, changes its voltage at once, without waiting for a
 hit, so you hear it while a sound still rings. What the last hit added for velocity
-or variation stays added. Rings and the trigger's height count from the next hit.
+or variation stays added. Rings count from the next hit.
 
 - A hit during the trigger ends it and starts over.
 - A hit during the wait replaces the one that was waiting, and the wait starts
-  over. If only its random part would differ, it counts as the same hit.
+  over. If only its random part or its CV inputs would differ, it counts as the same hit.
+- A CV input may come up to 1 ms after the trigger. That doesn't make the wait
+  longer.
 - Velocity may come up to 1 ms after the trigger. The wait then starts at the
   velocity.
 

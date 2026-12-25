@@ -110,9 +110,8 @@ static bool numbersFromJson(json_t* list, Numbers& numbers) {
 
 static json_t* soundToJson(const SoundPreset& sound) {
 	const Settings& s = sound.settings;
-	return json_pack("{s:s, s:s, s:o, s:o, s:o, s:f, s:f}", "name", sound.name.c_str(), "note", sound.note.c_str(),
-		"knobs", numbersToJson(s.volts), "velocity", numbersToJson(s.velocity), "variation", numbersToJson(s.variation),
-		"trigger", s.trigger, "triggerVelocity", s.triggerVelocity);
+	return json_pack("{s:s, s:s, s:o, s:o, s:o}", "name", sound.name.c_str(), "note", sound.note.c_str(),
+		"knobs", numbersToJson(s.volts), "velocity", numbersToJson(s.velocity), "variation", numbersToJson(s.variation));
 }
 
 static bool soundFromJson(json_t* root, SoundPreset& sound) {
@@ -122,14 +121,8 @@ static bool soundFromJson(json_t* root, SoundPreset& sound) {
 	if (json_is_string(note)) sound.note = json_string_value(note);
 
 	Settings& s = sound.settings;
-	auto number = [&](const char* key, float& to) {
-		json_t* value = json_object_get(root, key);
-		if (json_is_number(value)) to = json_number_value(value);
-		return !value || json_is_number(value);
-	};
 	return numbersFromJson(json_object_get(root, "knobs"), s.volts) && numbersFromJson(json_object_get(root, "velocity"), s.velocity)
-		&& numbersFromJson(json_object_get(root, "variation"), s.variation)
-		&& number("trigger", s.trigger) && number("triggerVelocity", s.triggerVelocity);
+		&& numbersFromJson(json_object_get(root, "variation"), s.variation);
 }
 
 ////////////////////
