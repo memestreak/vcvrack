@@ -61,7 +61,7 @@ struct DrumCvModule : TextModule {
 	drumcv::Settings getSettings();
 	drumcv::Program getProgram();
 	void setText(int id, const std::string& text) override;
-	void onTextEdited(int id) override { if (id != NOTE_TEXT) labelsEdited = true; }
+	void onTextEdited(int id) override { (id == NOTE_TEXT ? noteEdited : labelsEdited) = true; }
 	const std::string& moduleName() const { return presetModule; }
 	const std::string& soundName() const { return presetSound; }
 
@@ -81,6 +81,8 @@ struct DrumCvModule : TextModule {
 	bool hasAmounts(Mode mode);
 	/** Gives a factory module the labels it came with. */
 	void restoreLabels(const drumcv::ModulePreset& preset);
+	/** Gives a factory sound the note it came with. */
+	void restoreNote(const drumcv::SoundPreset& sound);
 	/** Shows the names that the current settings were saved under. */
 	void setPresetNames(const std::string& module, const std::string& sound, bool ownLabels);
 
@@ -92,11 +94,19 @@ struct DrumCvModule : TextModule {
 	/** Whether the labels are only in this patch because they couldn't be saved. */
 	bool couldNotSaveLabels() const { return saveFailed && ownLabels; }
 
+	/** If the user edited the note, saves it as the chosen sound's, and nothing else of the
+	sound. Without a sound on this computer, or if that fails, it stays in the patch
+	alone. Not for the engine's thread, because it writes a file. */
+	void saveNote();
+	/** Whether the note is only in this patch because it couldn't be saved. */
+	bool couldNotSaveNote() const;
+
 	/** Goes from one program to another. Knobs that are the same in both are left
 	alone, so undoing a step never moves a knob that the step didn't. */
 	void changeProgram(const drumcv::Program& from, const drumcv::Program& to);
 	/** For an undo step that changes the labels as if they were typed. */
 	void setLabelsEdited() { labelsEdited = true; }
+	void setNoteEdited() { noteEdited = true; }
 
 protected:
 	std::string textEditName(int id) const override;
@@ -106,7 +116,8 @@ private:
 	this long, as Pad Strip does. */
 	static constexpr float FOLLOW_SECONDS = 0.001f;
 
-	void edit(const std::string& name, const drumcv::Program& to, bool editsLabels = false);
+	/** `editsLabels` and `editsNote`: as if they were typed. */
+	void edit(const std::string& name, const drumcv::Program& to, bool editsLabels = false, bool editsNote = false);
 	void setColumns(const drumcv::Columns& to);
 	void updateQuantities(int column);
 	struct VariesChange;
@@ -123,6 +134,10 @@ private:
 	/** Since they were last saved. */
 	bool labelsEdited = false;
 	bool saveFailed = false;
+	/** Since it was last saved. */
+	bool noteEdited = false;
+	/** The module, sound and note of the last failure. */
+	std::array<std::string, 3> unsavedNote;
 	/** The columns' limits, for the engine. */
 	std::atomic<drumcv::Range> limits[drumcv::COLUMNS];
 	std::atomic<int> settleMs{SETTLE_MS[0]};

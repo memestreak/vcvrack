@@ -12,14 +12,17 @@ namespace {
 
 struct ProgramEdit : history::ModuleAction {
 	Program before, after;
-	bool editsLabels = false;
+	bool editsLabels = false, editsNote = false;
 
 	void change(const Program& from, const Program& to) {
 		auto* module = dynamic_cast<DrumCvModule*>(APP->engine->getModule(moduleId));
 		if (!module) return;
-		module->saveLabels(); // while their drum module is still chosen
+		// While their drum module and sound are still chosen.
+		module->saveLabels();
+		module->saveNote();
 		module->changeProgram(from, to);
 		if (editsLabels) module->setLabelsEdited();
+		if (editsNote) module->setNoteEdited();
 	}
 	void undo() override { change(after, before); }
 	void redo() override { change(before, after); }
@@ -225,6 +228,18 @@ void DrumCvModule::saveLabels() {
 	}
 }
 
+void DrumCvModule::saveNote() {
+	if (!noteEdited) return;
+	noteEdited = false;
+	const std::string& note = getText(NOTE_TEXT);
+	unsavedNote = {};
+	if (drumcv::saveNote(presetModule, presetSound, note) == SaveResult::FAILED) unsavedNote = {presetModule, presetSound, note};
+}
+
+bool DrumCvModule::couldNotSaveNote() const {
+	return !presetSound.empty() && unsavedNote == std::array<std::string, 3>{presetModule, presetSound, getText(NOTE_TEXT)};
+}
+
 ////////////////////
 // Programs
 ////////////////////
@@ -259,13 +274,14 @@ void DrumCvModule::changeProgram(const Program& from, const Program& to) {
 	change(TRIGGER_VELOCITY_PARAM, a.triggerVelocity, b.triggerVelocity);
 }
 
-void DrumCvModule::edit(const std::string& name, const Program& to, bool editsLabels) {
+void DrumCvModule::edit(const std::string& name, const Program& to, bool editsLabels, bool editsNote) {
 	auto* action = new ProgramEdit;
 	action->name = name;
 	action->moduleId = id;
 	action->before = getProgram();
 	action->after = to;
 	action->editsLabels = editsLabels;
+	action->editsNote = editsNote;
 	clampSettings(action->after.settings, action->after.columns);
 	action->redo();
 	APP->history->push(action);
@@ -342,6 +358,12 @@ void DrumCvModule::restoreLabels(const ModulePreset& preset) {
 	edit("restore built-in CV names", p, true);
 }
 
+void DrumCvModule::restoreNote(const SoundPreset& sound) {
+	Program p = getProgram();
+	p.note = sound.factoryNote;
+	edit("restore built-in note", p, false, true);
+}
+
 void DrumCvModule::setPresetNames(const std::string& module, const std::string& sound, bool ownLabels) {
 	Program p = getProgram();
 	p.module = module;
@@ -358,7 +380,7 @@ void DrumCvModule::onReset(const ResetEvent& e) {
 	setColumns(defaultColumns());
 	setText(NOTE_TEXT, "");
 	presetModule = presetSound = "";
-	ownLabels = labelsEdited = false;
+	ownLabels = labelsEdited = noteEdited = false;
 	settleMs = SETTLE_MS[0];
 	velocityVaries = false;
 	Module::onReset(e); // the knobs, to the defaults of the ranges above
@@ -404,7 +426,7 @@ void DrumCvModule::dataFromJson(json_t* root) {
 		if (saved == current || (preset->factory && saved == preset->factoryLabels)) after.ownLabels = false;
 		if (!after.ownLabels) setLabels(after.columns, current);
 	}
-	labelsEdited = saveFailed = false;
+	labelsEdited = saveFailed = noteEdited = false;
 	clampSettings(after.settings, after.columns);
 	changeProgram(before, after);
 	int ms = json_integer_value(json_object_get(root, "settleMs"));
