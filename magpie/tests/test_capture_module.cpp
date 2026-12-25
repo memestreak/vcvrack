@@ -645,10 +645,10 @@ static void testPanel() {
 	click(91, 137);
 	drum.step();
 	CHECK(m->activeSlot() == 1);
-	click(136, 252);
+	click(99, 252);
 	drum.step();
 	CHECK(m->isPlayingAll());
-	click(136, 252);
+	click(99, 252);
 	drum.step();
 	CHECK(!m->isPlayingAll());
 
@@ -686,7 +686,7 @@ static void testPanel() {
 	widget->step();
 	CHECK(chosen() == Slots{2});
 	// CLEAR, and then the empty slots hit the drum.
-	click(165, 252);
+	click(153, 252);
 	CHECK(m->getTakes().empty() && chosen().empty());
 	drum.hits = 0;
 	click(slotX(1), 137, RACK_MOD_CTRL);

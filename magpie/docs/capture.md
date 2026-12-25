@@ -46,7 +46,7 @@ length.
 
 ## Takes
 
-- Click a take to hear it. **PLAY ALL** plays them in order.
+- Click a take to hear it. **PLAY** plays them all in order.
 - Right-click a take to record only that one again, at the velocity it had.
 - Drag a take to another program to use it there, for example to Finder, Magpie or a
   track in REAPER. This works on a Mac.

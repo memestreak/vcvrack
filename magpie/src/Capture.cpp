@@ -124,7 +124,7 @@ struct CaptureWidget : app::ModuleWidget {
 				take->selection = &display->screen.selection;
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
-			addClick(PLAY_ALL, [=]() { module->pressPlayAll(); });
+			addClick(PLAY, [=]() { module->pressPlayAll(); });
 			addClick(CLEAR, [=]() { module->clear(); });
 			addClick(SAVE, [=]() { module->save(); });
 		}
