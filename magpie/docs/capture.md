@@ -25,9 +25,16 @@ sounds inside Rack.
 - **CAPTURE** listens to the noise for a moment, then plays and records each hit
   until it is silent. Pressing it again cancels.
 
+Click an empty slot to hear its hit before you record. It sends the same trigger and
+velocity that **CAPTURE** would for that slot, and records nothing. Slots past the
+number of **LAYERS** do nothing.
+
 A new recording replaces the takes. **Bring back previous takes** in the
 right-click menu swaps them back, until the next recording. A recording that is
 canceled or hears nothing changes nothing.
+
+**CLEAR** removes the takes, which leaves the slots empty. Sounds that you saved stay
+in their folder, and **Bring back previous takes** undoes it.
 
 Every take starts 1 ms before its sound, however long the drum and the audio
 interface took to answer. It ends when the sound has been below the silence level,
@@ -39,7 +46,7 @@ length.
 
 ## Takes
 
-- Click a take to hear it. **PLAY ALL** plays them in order.
+- Click a take to hear it. **PLAY** plays them all in order.
 - Right-click a take to record only that one again, at the velocity it had.
 - Drag a take to another program to use it there, for example to Finder, Magpie or a
   track in REAPER. This works on a Mac.

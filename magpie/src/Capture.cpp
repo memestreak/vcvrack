@@ -40,7 +40,7 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
-/** A take. A click plays it. With Shift or Cmd (Ctrl on Windows and Linux) it
+/** A take. A click plays it, or hits the drum if the slot is empty. With Shift or Cmd (Ctrl on Windows and Linux) it
 chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone. */
 struct TakeArea : widget::OpaqueWidget {
 	static constexpr float CLICK_DISTANCE = 4; // the mouse may move this much in a click
@@ -63,7 +63,10 @@ struct TakeArea : widget::OpaqueWidget {
 		bool toggles = !right && (e.mods & RACK_MOD_CTRL);
 		canPlay = canDrag = false;
 		if (right) addSlotItems(createMenu(), module, slot);
-		else if (!usable) return;
+		else if (!usable) {
+			if (!toggles && !(e.mods & GLFW_MOD_SHIFT)) module->hitSlot(slot);
+			return;
+		}
 		else if (toggles) selection->toggle(slot);
 		else if (e.mods & GLFW_MOD_SHIFT) selection->chooseTo(slot);
 		// The start of a drag looks the same, so a chosen take waits for the release.
@@ -121,7 +124,8 @@ struct CaptureWidget : app::ModuleWidget {
 				take->selection = &display->screen.selection;
 			}
 			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
-			addClick(PLAY_ALL, [=]() { module->pressPlayAll(); });
+			addClick(PLAY, [=]() { module->pressPlayAll(); });
+			addClick(CLEAR, [=]() { module->clear(); });
 			addClick(SAVE, [=]() { module->save(); });
 		}
 

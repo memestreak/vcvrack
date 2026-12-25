@@ -157,6 +157,39 @@ private:
 };
 
 ////////////////////
+// Hitting without recording
+////////////////////
+
+/** One hit on the drum, just to hear it. */
+struct TestHit {
+	/** VEL is there this long before the trigger, which also keeps two quick hits apart. */
+	static constexpr float LEAD_SECONDS = 0.01f;
+	/** Its slot stays lit this long. */
+	static constexpr float LIT_SECONDS = 0.15f;
+
+	/** The slot it is for, or -1 when it is over. */
+	int slot = -1;
+	float velocity = HARDEST_VOLTS;
+
+	void start(int slot, float velocity) {
+		this->slot = slot;
+		this->velocity = velocity;
+		seconds = 0;
+	}
+	/** Returns the trigger to send in this frame. */
+	float process(float rate) {
+		if (slot < 0) return 0;
+		bool high = seconds >= LEAD_SECONDS && seconds < LEAD_SECONDS + Recorder::TRIGGER_SECONDS;
+		seconds += 1 / rate;
+		if (seconds >= LIT_SECONDS) slot = -1;
+		return high ? Recorder::TRIGGER_VOLTS : 0;
+	}
+
+private:
+	float seconds = 0;
+};
+
+////////////////////
 // Takes
 ////////////////////
 

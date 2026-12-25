@@ -192,7 +192,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	velocity.loadFile("res/JackVelocity.svg");
 	audio.loadFile("res/JackAudio.svg");
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
-	const std::pair<float, window::Svg*> jacks[] = {{cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}, {cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}};
+	const std::pair<float, window::Svg*> jacks[] = {{cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
 
 	auto drum = [](float volts, float decay) {
@@ -243,7 +243,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	nvgFontSize(vg, cl::STATUS_TEXT * TextLayout::NANOVG_SIZE);
 	for (const char* text : {"Patch the drum's sound to AUDIO IN first", "Canceled. The takes from before are still here", "No sound from hit 8. Nothing was changed",
 			"No sound came in. Nothing was changed", "Too loud, clipped: take 1 2 3 4 5 6 7 8", "Cut off at 30 s: take 1 2 3 4 5 6 7 8", "Already saved as bia-simple-snare-v-12",
-			"Couldn't save. Check the folder in the menu", "Couldn't keep the takes in the patch", "Records a drum's hits for a sampler"}) {
+			"Couldn't save. Check the folder in the menu", "Cleared. The menu can bring the takes back", "Couldn't keep the takes in the patch", "Records a drum's hits for a sampler"}) {
 		float width = nvgTextBounds(vg, 0, 0, text, NULL, NULL);
 		printf("  %-48s %.1f of %.0f px wide\n", text, width, cl::STATUS.w - 8);
 		CHECK(width <= cl::STATUS.w - 8 && CaptureScreen::fitStatus(vg, text) == text);
