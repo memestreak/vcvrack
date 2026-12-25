@@ -253,8 +253,8 @@ int main(int argc, char** argv) {
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
 	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
 	const Rect box = dr::TRIGGER_BOX;
-	const float line = dr::TRIGGER_BOX_LINE;
-	p += rect(box, 4, "#6b6661") + rect({box.x + line, box.y + line, box.w - 2 * line, box.h - 2 * line}, 4 - line, "#23201e");
+	const float edge = dr::TRIGGER_BOX_LINE;
+	p += rect(box, 4, "#6b6661") + rect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, 4 - edge, "#23201e");
 	label("TRIG", dr::columnX(0), dr::LABELS);
 	p += rect(dr::NOTE, 3, field);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
