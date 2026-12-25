@@ -61,6 +61,7 @@ struct DrumCvModule : TextModule {
 	drumcv::Settings getSettings();
 	drumcv::Program getProgram();
 	void setText(int id, const std::string& text) override;
+	void onTextEdited(int id) override { if (id != NOTE_TEXT) labelsEdited = true; }
 	const std::string& moduleName() const { return presetModule; }
 	const std::string& soundName() const { return presetSound; }
 
@@ -78,12 +79,24 @@ struct DrumCvModule : TextModule {
 	void resetAmount(Mode mode, int column);
 	/** Whether there is anything for resetAmounts() to do. */
 	bool hasAmounts(Mode mode);
+	/** Gives a factory module the labels it came with. */
+	void restoreLabels(const drumcv::ModulePreset& preset);
 	/** Shows the names that the current settings were saved under. */
-	void setPresetNames(const std::string& module, const std::string& sound);
+	void setPresetNames(const std::string& module, const std::string& sound, bool ownLabels);
+
+	/** If the user edited labels, saves them all as the drum module's, and shows them in the
+	other Drum CVs that have it. Without a drum module on this computer, or if that
+	fails, they stay in the patch alone. Not for the engine's events, because it
+	looks for other modules. */
+	void saveLabels();
+	/** Whether the labels are only in this patch because they couldn't be saved. */
+	bool couldNotSaveLabels() const { return saveFailed && ownLabels; }
 
 	/** Goes from one program to another. Knobs that are the same in both are left
 	alone, so undoing a step never moves a knob that the step didn't. */
 	void changeProgram(const drumcv::Program& from, const drumcv::Program& to);
+	/** For an undo step that changes the labels as if they were typed. */
+	void setLabelsEdited() { labelsEdited = true; }
 
 protected:
 	std::string textEditName(int id) const override;
@@ -93,7 +106,7 @@ private:
 	this long, as Pad Strip does. */
 	static constexpr float FOLLOW_SECONDS = 0.001f;
 
-	void edit(const std::string& name, const drumcv::Program& to);
+	void edit(const std::string& name, const drumcv::Program& to, bool editsLabels = false);
 	void setColumns(const drumcv::Columns& to);
 	void updateQuantities(int column);
 	struct VariesChange;
@@ -105,6 +118,11 @@ private:
 
 	drumcv::Columns columns;
 	std::string presetModule, presetSound;
+	/** See Program. */
+	bool ownLabels = false;
+	/** Since they were last saved. */
+	bool labelsEdited = false;
+	bool saveFailed = false;
 	/** The columns' limits, for the engine. */
 	std::atomic<drumcv::Range> limits[drumcv::COLUMNS];
 	std::atomic<int> settleMs{SETTLE_MS[0]};

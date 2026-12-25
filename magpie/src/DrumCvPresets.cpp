@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "DrumCvPresets.hpp"
+#include <map>
 #include <rack.hpp>
 
 using namespace rack;
@@ -13,6 +14,10 @@ namespace drumcv {
 ////////////////////
 // JSON
 ////////////////////
+
+std::string shortLabel(const std::string& label) {
+	return label.substr(0, string::UTF8CodepointPos(label, LABEL_LENGTH));
+}
 
 json_t* columnsToJson(const Columns& columns) {
 	json_t* list = json_array();
@@ -31,12 +36,35 @@ bool columnsFromJson(json_t* list, Columns& columns) {
 		json_t *label = json_object_get(item, "label"), *low = json_object_get(item, "low"), *high = json_object_get(item, "high");
 		if (!json_is_string(label) || !json_is_number(low) || !json_is_number(high)) return false;
 		Column& c = found[i];
-		c.label = json_string_value(label);
+		c.label = shortLabel(json_string_value(label));
 		c.range = Range(json_number_value(low), json_number_value(high));
 		c.used = !json_is_false(json_object_get(item, "used"));
 		if (!c.range.isValid()) return false;
 	}
 	columns = found;
+	return true;
+}
+
+/** The labels the user gave to a factory module, by column. */
+typedef std::map<int, std::string> ChangedLabels;
+
+static json_t* labelsToJson(const ChangedLabels& labels) {
+	json_t* list = json_array();
+	for (int c = 0; c < COLUMNS; c++) {
+		auto label = labels.find(c);
+		json_array_append_new(list, label == labels.end() ? json_null() : json_string(label->second.c_str()));
+	}
+	return list;
+}
+
+static bool labelsFromJson(json_t* list, ChangedLabels& labels) {
+	if (!list) return true;
+	if (!json_is_array(list) || json_array_size(list) > COLUMNS) return false;
+	for (size_t i = 0; i < json_array_size(list); i++) {
+		json_t* label = json_array_get(list, i);
+		if (json_is_string(label)) labels[i] = shortLabel(json_string_value(label));
+		else if (!json_is_null(label)) return false;
+	}
 	return true;
 }
 
@@ -93,6 +121,7 @@ struct File {
 	std::string path;
 	ModulePreset preset;
 	bool hasColumns = false;
+	ChangedLabels labels;
 
 	/** Returns what is wrong with it, or nothing. */
 	std::string read() {
@@ -105,6 +134,7 @@ struct File {
 		preset.name = json_string_value(name);
 		hasColumns = columns;
 		if (hasColumns && !columnsFromJson(columns, preset.columns)) return "bad columns";
+		if (!labelsFromJson(json_object_get(root, "labels"), labels)) return "bad labels";
 		size_t i;
 		json_t* item;
 		json_array_foreach(json_object_get(root, "sounds"), i, item) {
@@ -120,6 +150,7 @@ struct File {
 		DEFER({ json_decref(root); });
 		json_object_set_new(root, "module", json_string(preset.name.c_str()));
 		if (hasColumns) json_object_set_new(root, "columns", columnsToJson(preset.columns));
+		if (!labels.empty()) json_object_set_new(root, "labels", labelsToJson(labels));
 		json_t* sounds = json_array();
 		for (const SoundPreset& sound : preset.sounds) json_array_append_new(sounds, soundToJson(sound));
 		json_object_set_new(root, "sounds", sounds);
@@ -195,9 +226,12 @@ Library Library::load() {
 			for (SoundPreset& sound : file.preset.sounds) sound.factory = factory;
 			if (!known) {
 				file.preset.factory = factory;
+				if (factory) file.preset.factoryLabels = labelsOf(file.preset.columns);
 				library.modules.push_back(file.preset);
 				continue;
 			}
+			if (known->factory)
+				for (const auto& label : file.labels) known->columns[label.first].label = label.second;
 			for (const SoundPreset& sound : file.preset.sounds)
 				if (!known->findSound(sound.name)) known->sounds.push_back(sound);
 		}
@@ -239,6 +273,27 @@ SaveResult saveSound(const std::string& name, const Program& program, bool repla
 	if (old != sounds.end()) *old = sound;
 	else sounds.push_back(sound);
 	return file.write() ? SaveResult::SAVED : SaveResult::FAILED;
+}
+
+SaveResult saveLabels(const std::string& name, const Labels& labels) {
+	Library library = Library::load();
+	const ModulePreset* module = library.findModule(name);
+	if (!module) return SaveResult::NO_NAME;
+	if (labelsOf(module->columns) == labels) return SaveResult::SAVED;
+	File file = userFile(name); // keeps the sounds it has
+	if (module->factory) {
+		file.labels.clear();
+		for (int c = 0; c < COLUMNS; c++)
+			if (labels[c] != module->factoryLabels[c]) file.labels[c] = labels[c];
+	}
+	else {
+		file.preset.columns = module->columns;
+		setLabels(file.preset.columns, labels);
+		file.hasColumns = true;
+	}
+	if (file.write()) return SaveResult::SAVED;
+	WARN("Drum CV couldn't save the knob names of %s to %s", name.c_str(), file.path.c_str());
+	return SaveResult::FAILED;
 }
 
 } // namespace drumcv

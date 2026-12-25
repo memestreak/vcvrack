@@ -16,8 +16,12 @@
 //   }
 //
 // The numbers of a sound are volts, as in Settings. Those left out are 0, and a
-// "trigger" left out is 5. A column that is left out is unused. A user's file for
-// a factory module has only "sounds".
+// "trigger" left out is 5. A column that is left out is unused.
+//
+// A user's file for a factory module has no "columns". It has the user's "sounds",
+// and the names of the knobs if the user changed any, null for each factory name:
+//
+//   "labels": [null, null, "TONE", null, null, null, null, null, null, null]
 
 #include <string>
 #include <vector>
@@ -34,7 +38,10 @@ struct SoundPreset {
 
 struct ModulePreset {
 	std::string name;
+	/** With the user's own labels. */
 	Columns columns;
+	/** Of a factory module: the labels it came with. */
+	Labels factoryLabels;
 	/** The factory's first, then the user's. */
 	std::vector<SoundPreset> sounds;
 	bool factory = false;
@@ -62,6 +69,12 @@ SaveResult saveModule(const std::string& name, const Columns& columns, bool repl
 /** Saves a program as a sound of its module, and the module too if there is no
 preset of it on this computer. */
 SaveResult saveSound(const std::string& name, const Program& program, bool replace);
+/** Changes the labels of a module, the factory's too. Returns NO_NAME if there is no
+such module on this computer. */
+SaveResult saveLabels(const std::string& module, const Labels& labels);
+
+/** As much of a label as fits. */
+std::string shortLabel(const std::string& label);
 
 json_t* columnsToJson(const Columns& columns);
 /** Returns false, and changes nothing, if they make no sense. */

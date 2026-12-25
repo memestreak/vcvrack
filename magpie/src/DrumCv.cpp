@@ -134,8 +134,8 @@ struct SaveMenu : TypingMenu {
 		SaveResult result = savesModule ? saveModule(typed, m->getProgram().columns, replace) : saveSound(typed, m->getProgram(), replace);
 		switch (result) {
 			case SaveResult::SAVED:
-				if (savesModule) m->setPresetNames(typed, typed == m->moduleName() ? m->soundName() : "");
-				else m->setPresetNames(m->moduleName(), typed);
+				if (savesModule) m->setPresetNames(typed, typed == m->moduleName() ? m->soundName() : "", false);
+				else m->setPresetNames(m->moduleName(), typed, m->getProgram().ownLabels);
 				close();
 				break;
 			case SaveResult::EXISTS:
@@ -189,10 +189,20 @@ void addModuleItems(ui::Menu* menu, M* module) {
 		if (M* m = findModule(id)) m->loadModule(preset);
 	});
 	addSaveItem(menu, module, true);
+	const ModulePreset* chosen = library.findModule(module->moduleName());
+	if (chosen && chosen->factory) {
+		const ModulePreset preset = *chosen;
+		menu->addChild(createMenuItem("Restore built-in names", "", [=]() { if (M* m = findModule(id)) m->restoreLabels(preset); },
+			labelsOf(module->getProgram().columns) == preset.factoryLabels));
+	}
 	menu->addChild(createMenuItem("Open the folder with yours", "", []() {
 		system::createDirectories(Library::userFolder());
 		system::openDirectory(Library::userFolder());
 	}));
+	if (module->couldNotSaveLabels()) {
+		menu->addChild(new ui::MenuSeparator);
+		menu->addChild(createMenuLabel("Couldn't save the new knob names, so they are only in this patch"));
+	}
 	addProblems(menu, library);
 }
 
@@ -477,6 +487,16 @@ struct DrumCvWidget : app::ModuleWidget {
 		update();
 	}
 
+	/** Rack may delete the panel while a label is still being edited. */
+	~DrumCvWidget() { saveLabels(); }
+
+	void saveLabels() {
+		if (module) drumModule()->saveLabels();
+	}
+	bool isEditingLabel() {
+		return std::find(std::begin(labels), std::end(labels), APP->event->selectedWidget) != std::end(labels);
+	}
+
 	void addTexts(M* module) {
 		using namespace drumcvlayout;
 		for (int c = 0; c < COLUMNS; c++) {
@@ -517,6 +537,7 @@ struct DrumCvWidget : app::ModuleWidget {
 	}
 
 	void step() override {
+		if (!isEditingLabel()) saveLabels();
 		update();
 		ModuleWidget::step();
 	}
