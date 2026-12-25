@@ -91,7 +91,6 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
 	for (int i = 0; i < STRENGTHS; i++) dot(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
-	box(vg, RESET, PLATE);
 	box(vg, VARIATION_MODE, PLATE);
 	box(vg, VELOCITY_MODE, PLATE);
 	for (int c = 0; c < COLUMNS; c++) {
@@ -121,7 +120,7 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		shade(around(columnX(c + 1), (top + OUT_JACKS + 13) / 2, 26, OUT_JACKS + 13 - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
-	if (!velocityMode) shade({8, 86, RESET.x - 4 - 8, PLAY_CAPTIONS + 5 - 86}, PANEL);
+	if (!velocityMode) shade({8, 86, VARIATION_MODE.x - 8 - 8, PLAY_CAPTIONS + 5 - 86}, PANEL);
 }
 
 std::string DrumCvScreen::readoutText(int column) const {
@@ -157,7 +156,6 @@ void DrumCvScreen::drawLit(NVGcontext* vg, int medium, int bold) const {
 		if (lit) box(vg, r, light);
 		text(vg, name, center(r).x, center(r).y, LABEL_TEXT, NVG_ALIGN_CENTER, lit ? DARK : INK);
 	};
-	key(RESET, "RESET", false, ORANGE);
 	key(VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
 	key(VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
 	nvgRestore(vg);

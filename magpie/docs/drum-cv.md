@@ -81,10 +81,9 @@ The trigger rises with the strength too, from 4 V to 8 V, because some drums pla
 harder for a higher trigger, such as SSF's Metalloid. The others need no more than
 that it is high enough. In VARIATION the trigger is always 5 V.
 
-**RESET** sets all the rings you see to zero, in one undo step: the variation, or
-the velocity. The knobs and the other mode's amounts stay.
-To reset either one in any mode, right-click its button, **VARIATION** or
-**VELOCITY**, or the panel.
+To set all the variation or all the velocity amounts to zero in one undo step,
+right-click **VARIATION**, **VELOCITY** or the panel. The knobs and the other
+mode's amounts stay.
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
 
@@ -101,7 +100,7 @@ turn it to hear the CV.
 - The knob sends its own voltage plus the input times the amount. At +100%, a
   knob at 1 V with 2 V coming in sends 3 V. At -50% it sends 0 V.
 - That knob's velocity and variation are paused, and come back when you pull the
-  cable out. **RESET** leaves them alone, and sets the blue rings to zero with the others.
+  cable out.
 - The amounts are saved with the patch. Choosing another sound doesn't change
   them.
 

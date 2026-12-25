@@ -21,12 +21,12 @@ constexpr float DISPLAY_CAPTIONS = 27;
 constexpr Rect MODULE{8, 34, 282, 24}, SOUND{298, 34, 144, 24};
 
 constexpr float PLAY_HEADING = 76;
+/** Above the trigger column. */
+constexpr Point VELOCITY_IN{28, 102};
 /** The strengths, from the softest. */
-constexpr Point strengthButton(int strength) { return {20 + 25.f * strength, 102}; }
+constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 102}; }
 constexpr float STRENGTH_RADIUS = 8;
-/** In the middle between the buttons and the keys. */
-constexpr Point VELOCITY_IN{235.5f, 102};
-constexpr Rect RESET{268, 88, 44, 28}, VARIATION_MODE{318, 88, 60, 28}, VELOCITY_MODE{382, 88, 60, 28};
+constexpr Rect VARIATION_MODE{318, 88, 60, 28}, VELOCITY_MODE{382, 88, 60, 28};
 constexpr float PLAY_CAPTIONS = 123;
 
 constexpr float SOUND_HEADING = 142;

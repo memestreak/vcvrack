@@ -251,7 +251,6 @@ int main(int argc, char** argv) {
 	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
 	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
-	caption("RINGS", dr::RESET.x + dr::RESET.w / 2, dr::PLAY_CAPTIONS);
 	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
 	label("TRIG", dr::columnX(0), dr::LABELS);
 	p += rect(dr::NOTE, 3, field) + semi.from("SET BY HAND", dr::NOTE_CAPTION, dr::NOTE.y + dr::NOTE.h / 2, dr::CAPTION_TEXT, soft);

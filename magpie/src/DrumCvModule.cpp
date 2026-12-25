@@ -368,26 +368,13 @@ void DrumCvModule::resetAmounts(Mode mode) {
 	edit(mode == VARIATION ? "reset all variation" : "reset all velocity", p);
 }
 
-/** Sets the amount that a ring shows to 0. Returns whether it wasn't yet. */
-static bool clearRing(Program& p, DrumCvModule::Mode mode, bool patched, int column) {
-	Numbers& amounts = patched ? p.cvAmounts : mode == DrumCvModule::VARIATION ? p.settings.variation : p.settings.velocity;
-	if (amounts[column] == 0) return false;
-	amounts[column] = 0;
-	return true;
-}
-
-void DrumCvModule::resetRings() {
-	Program p = getProgram();
-	bool changed = false;
-	for (int c = 0; c < COLUMNS; c++) changed |= clearRing(p, getMode(), isPatched(c), c);
-	if (changed) edit("reset rings", p); // no empty undo step
-}
-
 void DrumCvModule::resetRing(int column) {
-	const bool patched = isPatched(column);
+	const bool patched = isPatched(column), varies = getMode() == VARIATION;
 	Program p = getProgram();
-	if (clearRing(p, getMode(), patched, column))
-		edit(patched ? "reset CV amount" : getMode() == VARIATION ? "reset variation" : "reset velocity", p);
+	float& amount = (patched ? p.cvAmounts : varies ? p.settings.variation : p.settings.velocity)[column];
+	if (amount == 0) return; // no empty undo step
+	amount = 0;
+	edit(patched ? "reset CV amount" : varies ? "reset variation" : "reset velocity", p);
 }
 
 void DrumCvModule::restoreLabels(const ModulePreset& preset) {

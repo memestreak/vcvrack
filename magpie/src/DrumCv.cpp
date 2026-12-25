@@ -524,13 +524,6 @@ struct DrumCvWidget : app::ModuleWidget {
 			addClick(SOUND, [=]() { addSoundItems(createMenu(), module); });
 			for (int i = 0; i < STRENGTHS; i++)
 				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
-			auto* reset = addArea<HintArea>(RESET);
-			reset->click = [=]() { module->resetRings(); };
-			reset->hint = [=]() {
-				bool patched = false;
-				for (int c = 0; c < COLUMNS; c++) patched |= module->isPatched(c);
-				return resetText(module->getMode()) + (patched ? ",\nand the amounts of patched CV inputs" : "");
-			};
 			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 				bool velocity = mode == M::VELOCITY;
 				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);

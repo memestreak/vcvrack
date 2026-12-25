@@ -86,9 +86,10 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
 	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
 	CHECK(dr::NOTE.y - (dr::IN_JACKS + JACK_RADIUS) == dr::OUT_PLATE.y - noteEnd && dr::OUT_PLATE.y - noteEnd > 5);
-	// The velocity jack is between the buttons and RESET.
+	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
-	CHECK(dr::VELOCITY_IN.x - buttonsEnd == dr::RESET.x - dr::VELOCITY_IN.x && dr::RESET.x + dr::RESET.w < dr::VARIATION_MODE.x);
+	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
+	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
 	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
 	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS && dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 

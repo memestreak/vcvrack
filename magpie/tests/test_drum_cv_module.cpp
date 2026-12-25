@@ -428,15 +428,10 @@ static void testCvInputs() {
 	copy->fromJson(saved);
 	CHECK(copy->getCvAmounts()[0] == -0.5f && copy->getSettings() == before);
 
-	// RESET takes only the rings that show, in one step: the paused amounts stay.
+	// Resetting the ring of a patched CV leaves its paused amounts.
 	m->setMode(M::VELOCITY);
-	set(m, M::CV_AMOUNT_PARAM + 1, 0.5f); // no cable, so it doesn't show
-	m->resetRings();
-	Settings s = m->getSettings();
-	CHECK(m->getCvAmounts()[0] == 0 && m->getCvAmounts()[1] == 0.5f && s.velocity[0] == 1 && s.velocity[1] == 0 && s.variation == before.variation);
-	int steps = APP->history->actionIndex;
-	m->resetRings();
-	CHECK(APP->history->actionIndex == steps);
+	m->resetRing(0);
+	CHECK(m->getCvAmounts()[0] == 0 && m->getSettings() == before);
 	APP->history->undo();
 	CHECK(m->getCvAmounts()[0] == -0.5f && m->getSettings() == before);
 
@@ -876,21 +871,17 @@ static void testPanel() {
 		}
 	}
 
-	// RESET empties the rings that show.
-	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
-	for (M::Mode mode : {M::VELOCITY, M::VARIATION}) {
-		m->setMode(mode);
-		Settings before = m->getSettings();
+	// Each strength button plays its own strength, where it is drawn.
+	m->setMode(M::VELOCITY);
+	for (int i = 0; i < STRENGTHS; i++) {
+		const drumcvlayout::Point button = drumcvlayout::strengthButton(i);
 		widget::EventContext context;
 		widget::Widget::ButtonEvent e;
 		e.context = &context;
-		e.pos = math::Vec(290, 102);
+		e.pos = math::Vec(button.x, button.y);
 		e.button = GLFW_MOUSE_BUTTON_LEFT;
 		e.action = GLFW_PRESS;
-		widget->Widget::onButton(e);
-		Settings after = m->getSettings();
-		CHECK(after.volts == before.volts);
-		CHECK(mode == M::VELOCITY ? after.velocity == Numbers{} && after.variation == before.variation : after.variation == Numbers{});
+		play(m, triggerFor(hardnessOf(i)), [&]() { widget->Widget::onButton(e); });
 	}
 
 	APP->scene = new app::Scene;
