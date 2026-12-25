@@ -61,6 +61,17 @@ struct Column {
 };
 
 typedef std::array<Column, COLUMNS> Columns;
+typedef std::array<std::string, COLUMNS> Labels;
+
+inline Labels labelsOf(const Columns& columns) {
+	Labels labels;
+	for (int c = 0; c < COLUMNS; c++) labels[c] = columns[c].label;
+	return labels;
+}
+
+inline void setLabels(Columns& columns, const Labels& labels) {
+	for (int c = 0; c < COLUMNS; c++) columns[c].label = labels[c];
+}
 
 inline Columns defaultColumns() {
 	Columns columns;
@@ -106,6 +117,8 @@ struct Program {
 	/** What to set by hand on the drum module. */
 	std::string note;
 	Columns columns = defaultColumns();
+	/** Whether the labels are this patch's own, rather than the drum module's. */
+	bool ownLabels = false;
 	Settings settings;
 };
 

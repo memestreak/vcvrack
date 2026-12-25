@@ -4,6 +4,7 @@
 // The real Drum CV module, its presets and its panel, without Rack running.
 #include <fstream>
 #include <unistd.h>
+#include "DrumCvLayout.hpp"
 #include "DrumCvModule.hpp"
 #include "check.hpp"
 
@@ -854,6 +855,393 @@ static void testPanel() {
 	CHECK(submenus == 2);
 }
 
+////////////////////
+// The knobs' names
+////////////////////
+
+/** Gives a test a user folder of its own, inside the one that main() made. */
+struct UserFolder {
+	std::string before = asset::userDir;
+	explicit UserFolder(const std::string& name) {
+		asset::userDir += "/" + name;
+		system::createDirectories(asset::userDir);
+	}
+	~UserFolder() { asset::userDir = before; }
+	/** From here on nothing can be written. */
+	void breakIt() {
+		std::ofstream(before + "/no-folder") << "x";
+		asset::userDir = before + "/no-folder";
+	}
+};
+
+static ModulePreset find(const std::string& module) {
+	const Library library = Library::load();
+	const ModulePreset* preset = library.findModule(module);
+	CHECK(preset);
+	return *preset;
+}
+static std::string savedLabel(const std::string& module, int column) { return find(module).columns[column].label; }
+static std::string label(M* m, int column) {
+	CHECK(m->getText(M::LABEL_TEXT + column) == m->getColumn(column).label);
+	return m->getColumn(column).label;
+}
+/** Types a name and leaves the label. */
+static void rename(M* m, int column, const std::string& name) {
+	m->editText(M::LABEL_TEXT + column, name);
+	m->saveLabels();
+}
+static void undo(M* m) {
+	APP->history->undo();
+	m->saveLabels();
+}
+static void redo(M* m) {
+	APP->history->redo();
+	m->saveLabels();
+}
+/** What a patch from before version 2.5.1 has. */
+static json_t* oldPatch(M* m) {
+	json_t* root = m->toJson();
+	CHECK(json_object_del(json_object_get(root, "data"), "labelsFollowModule") == 0);
+	return root;
+}
+static size_t userFiles() { return system::getEntries(Library::userFolder()).size(); }
+
+static const std::string PERC = "SSF Entity Ultra-Perc", METALLOID = "SSF Entity Metalloid";
+
+static void testLabelFiles() {
+	UserFolder folder("label-files");
+	const ModulePreset factory = find(PERC);
+	const Labels builtIn = labelsOf(factory.columns);
+	CHECK(factory.factoryLabels == builtIn);
+
+	// Unchanged labels need no file.
+	CHECK(saveLabels(PERC, builtIn) == SaveResult::SAVED && userFiles() == 0);
+	CHECK(saveLabels("Nobody", builtIn) == SaveResult::NO_NAME && saveLabels("", builtIn) == SaveResult::NO_NAME && userFiles() == 0);
+
+	Labels mine = builtIn;
+	mine[2] = "TONE";
+	mine[4] = ""; // no name is a name too
+	CHECK(saveLabels(PERC, mine) == SaveResult::SAVED && userFiles() == 1);
+	const std::string path = system::getEntries(Library::userFolder())[0];
+	json_t* root = json_load_file(path.c_str(), 0, NULL);
+	json_t* list = json_object_get(root, "labels");
+	CHECK(json_array_size(list) == COLUMNS && !json_object_get(root, "columns"));
+	for (int c = 0; c < COLUMNS; c++) {
+		json_t* item = json_array_get(list, c);
+		CHECK(c == 2 || c == 4 ? json_string_value(item) == mine[c] : json_is_null(item));
+	}
+	json_decref(root);
+
+	// Only the labels change.
+	ModulePreset changed = find(PERC);
+	CHECK(changed.factory && labelsOf(changed.columns) == mine && changed.factoryLabels == builtIn && changed.sounds.size() == factory.sounds.size());
+	for (int c = 0; c < COLUMNS; c++) CHECK(changed.columns[c].range == factory.columns[c].range && changed.columns[c].used == factory.columns[c].used);
+
+	// Sounds and labels keep each other.
+	Program p;
+	p.module = PERC;
+	p.settings.trigger = 7;
+	CHECK(saveSound("Rim", p, false) == SaveResult::SAVED && labelsOf(find(PERC).columns) == mine);
+	mine[0] = "PITCH";
+	CHECK(saveLabels(PERC, mine) == SaveResult::SAVED && labelsOf(find(PERC).columns) == mine);
+	CHECK(find(PERC).findSound("Rim") && find(PERC).findSound("Rim")->settings.trigger == 7);
+
+	// The built-in labels again: no list.
+	CHECK(saveLabels(PERC, builtIn) == SaveResult::SAVED && labelsOf(find(PERC).columns) == builtIn && find(PERC).findSound("Rim"));
+	CHECK(read(path).find("labels") == std::string::npos && userFiles() == 1);
+
+	// The user's own module has them in its columns.
+	Columns columns = defaultColumns();
+	columns[3].range = Range(-2, 3);
+	columns[9].used = false;
+	CHECK(saveModule("Mine", columns, false) == SaveResult::SAVED);
+	p.module = "Mine";
+	CHECK(saveSound("Tom", p, false) == SaveResult::SAVED);
+	CHECK(saveLabels("Mine", mine) == SaveResult::SAVED);
+	const ModulePreset own = find("Mine");
+	CHECK(labelsOf(own.columns) == mine && own.columns[3].range == Range(-2, 3) && !own.columns[9].used && own.sounds.size() == 1);
+	for (const std::string& file : system::getEntries(Library::userFolder())) CHECK(read(file).find("\"labels\"") == std::string::npos);
+
+	// By hand: a short list, a name that is too long, and lists that make no sense.
+	system::removeRecursively(Library::userFolder());
+	write("a.json", "{\"module\": \"" + PERC + "\", \"labels\": [null, \"MUCH TOO LONG\"]}");
+	CHECK(savedLabel(PERC, 0) == "V/OCT" && savedLabel(PERC, 1) == "MUCH TOO" && savedLabel(PERC, 2) == "HARM" && Library::load().problems.empty());
+	for (const char* bad : {"5", "[1]", "[null,null,null,null,null,null,null,null,null,null,null]"}) {
+		write("a.json", "{\"module\": \"" + PERC + "\", \"labels\": " + bad + "}");
+		CHECK(Library::load().problems.size() == 1 && savedLabel(PERC, 1) == "DETUNE");
+	}
+}
+
+static void testRenaming() {
+	UserFolder folder("renaming");
+	M *m = newModule(20), *same = newModule(21), *different = newModule(22);
+	m->loadModule(find(PERC));
+	same->loadModule(find(PERC));
+	different->loadModule(find(METALLOID));
+	const std::string otherLabel = label(different, 2);
+	m->saveLabels();
+	CHECK(userFiles() == 0); // choosing a module writes nothing
+
+	// Typing alone writes nothing. Leaving the label does, for every Drum CV with the module.
+	m->editText(M::LABEL_TEXT + 2, "TONE");
+	CHECK(userFiles() == 0 && label(same, 2) == "HARM");
+	m->saveLabels();
+	CHECK(savedLabel(PERC, 2) == "TONE" && label(m, 2) == "TONE" && label(same, 2) == "TONE" && label(different, 2) == otherLabel);
+	CHECK(same->paramQuantities[M::VOLTS_PARAM + 2]->name == "TONE");
+	undo(m);
+	CHECK(savedLabel(PERC, 2) == "HARM" && label(m, 2) == "HARM" && label(same, 2) == "HARM");
+	redo(m);
+	CHECK(savedLabel(PERC, 2) == "TONE" && label(m, 2) == "TONE" && label(same, 2) == "TONE");
+
+	// It stays with the module: for its sounds, and when it is chosen again.
+	m->loadSound(find(PERC).sounds[0]);
+	CHECK(label(m, 2) == "TONE");
+	m->loadModule(find(METALLOID));
+	CHECK(label(m, 2) == otherLabel);
+	m->loadModule(find(PERC));
+	CHECK(label(m, 2) == "TONE");
+
+	// The note isn't a label.
+	const std::string before = read(system::getEntries(Library::userFolder())[0]);
+	m->editText(M::NOTE_TEXT, "a note");
+	m->saveLabels();
+	CHECK(read(system::getEntries(Library::userFolder())[0]) == before);
+
+	// Undoing a rename, and then the choice before it, both without leaving the label.
+	m->loadModule(find(METALLOID));
+	rename(m, 0, "X");
+	CHECK(savedLabel(METALLOID, 0) == "X" && label(different, 0) == "X");
+	APP->history->undo();
+	APP->history->undo();
+	m->saveLabels();
+	CHECK(m->moduleName() == PERC && label(m, 2) == "TONE" && savedLabel(PERC, 2) == "TONE");
+	const std::string builtIn = find(METALLOID).factoryLabels[0];
+	CHECK(savedLabel(METALLOID, 0) == builtIn && label(different, 0) == builtIn);
+
+	// Restoring is one undo step, saved in the same way.
+	rename(m, 5, "SECOND");
+	const int steps = APP->history->actionIndex;
+	m->restoreLabels(find(PERC));
+	m->saveLabels();
+	CHECK(APP->history->actionIndex == steps + 1 && labelsOf(find(PERC).columns) == find(PERC).factoryLabels);
+	CHECK(label(m, 2) == "HARM" && label(m, 5) == "B-DECAY" && label(same, 2) == "HARM");
+	undo(m);
+	CHECK(label(m, 2) == "TONE" && label(m, 5) == "SECOND" && savedLabel(PERC, 2) == "TONE" && savedLabel(PERC, 5) == "SECOND" && label(same, 5) == "SECOND");
+	redo(m);
+	CHECK(label(m, 2) == "HARM" && savedLabel(PERC, 2) == "HARM" && label(same, 2) == "HARM");
+
+	// The user's own module.
+	CHECK(saveModule("Mine", defaultColumns(), false) == SaveResult::SAVED);
+	m->loadModule(find("Mine"));
+	rename(m, 9, "LAST");
+	CHECK(savedLabel("Mine", 9) == "LAST" && !find("Mine").factory);
+	undo(m);
+	CHECK(savedLabel("Mine", 9) == "CV 10");
+
+	// Without a drum module, or with one that isn't here, a name stays in the patch.
+	const size_t files = userFiles();
+	for (const char* name : {"", "Not Here"}) {
+		ModulePreset none;
+		none.name = name;
+		none.columns = defaultColumns();
+		m->loadModule(none);
+		rename(m, 1, "LOCAL");
+		CHECK(label(m, 1) == "LOCAL" && userFiles() == files && !m->couldNotSaveLabels());
+		M* copy = newModule(name[0] ? 24 : 23);
+		copy->fromJson(m->toJson());
+		CHECK(label(copy, 1) == "LOCAL");
+	}
+}
+
+static void testLabelsInPatches() {
+	UserFolder folder("label-patches");
+	M *m = newModule(30), *copy = newModule(31);
+	m->loadModule(find(PERC));
+	json_t *patch = m->toJson(), *old = oldPatch(m);
+	M* typed = newModule(32);
+	typed->loadModule(find(PERC));
+	typed->editText(M::LABEL_TEXT + 6, "MINE"); // still being edited
+	json_t *unsaved = typed->toJson(), *oldTyped = oldPatch(typed);
+	auto open = [&](json_t* root) {
+		copy->fromJson(root);
+		copy->saveLabels(); // nothing to save
+	};
+	open(patch);
+	open(oldTyped);
+	CHECK(userFiles() == 0 && label(copy, 6) == "MINE");
+
+	rename(m, 2, "TONE");
+	const std::string path = system::getEntries(Library::userFolder())[0], before = read(path);
+	// A patch shows the module's current names, also an old one that has the built-in names.
+	for (json_t* root : {patch, old}) {
+		open(root);
+		CHECK(label(copy, 2) == "TONE" && label(copy, 6) == "N-FREQ");
+		open(copy->toJson());
+		CHECK(label(copy, 2) == "TONE");
+	}
+	// Names that were typed in an old patch are kept, and so are names that weren't saved.
+	for (json_t* root : {oldTyped, unsaved}) {
+		open(root);
+		CHECK(label(copy, 2) == "HARM" && label(copy, 6) == "MINE");
+		open(copy->toJson());
+		CHECK(label(copy, 2) == "HARM" && label(copy, 6) == "MINE");
+		copy->loadSound(find(PERC).sounds[0]);
+		CHECK(label(copy, 6) == "MINE");
+		// Another Drum CV's rename leaves them alone.
+		rename(m, 3, "LONG");
+		CHECK(label(copy, 3) == "LENGTH");
+		undo(m);
+	}
+	CHECK(read(path) == before);
+
+	// Choosing the module takes its names. Undoing that gives back the patch's own.
+	open(oldTyped);
+	copy->loadModule(find(PERC));
+	CHECK(label(copy, 2) == "TONE" && label(copy, 6) == "N-FREQ");
+	undo(copy);
+	CHECK(label(copy, 6) == "MINE" && read(path) == before);
+	open(copy->toJson());
+	CHECK(label(copy, 6) == "MINE" && label(copy, 2) == "HARM");
+
+	// A rename makes the whole set the module's.
+	rename(copy, 0, "PITCH");
+	for (M* each : {copy, m}) CHECK(label(each, 0) == "PITCH" && label(each, 2) == "HARM" && label(each, 6) == "MINE");
+	CHECK(labelsOf(find(PERC).columns) == labelsOf(copy->getProgram().columns));
+	// From then on that patch follows the module, and so does an old one with the same names.
+	json_t *follows = copy->toJson(), *sameNames = oldPatch(copy);
+	rename(m, 0, "NOTE");
+	CHECK(label(copy, 0) == "NOTE");
+	open(follows);
+	CHECK(label(copy, 0) == "NOTE");
+	rename(m, 0, "PITCH");
+	open(sameNames);
+	rename(m, 0, "NOTE");
+	CHECK(label(copy, 0) == "NOTE");
+
+	// Without the module, the patch's names are all there is.
+	CHECK(saveModule("Mine", defaultColumns(), false) == SaveResult::SAVED);
+	m->loadModule(find("Mine"));
+	rename(m, 4, "FOUR");
+	json_t *mine = m->toJson(), *oldMine = oldPatch(m);
+	rename(m, 4, "FIVE");
+	open(mine);
+	CHECK(label(copy, 4) == "FIVE");
+	open(oldMine);
+	CHECK(label(copy, 4) == "FOUR");
+	UserFolder elsewhere("elsewhere");
+	open(mine);
+	CHECK(label(copy, 4) == "FOUR" && copy->moduleName() == "Mine" && userFiles() == 0);
+}
+
+static void testLabelsNotSaved() {
+	UserFolder folder("labels-not-saved");
+	M* m = newModule(40);
+	m->loadModule(find(PERC));
+	const std::string good = asset::userDir;
+	folder.breakIt();
+	rename(m, 2, "TONE");
+	CHECK(m->couldNotSaveLabels() && label(m, 2) == "TONE" && savedLabel(PERC, 2) == "HARM");
+	m->loadSound(find(PERC).sounds[0]);
+	CHECK(m->couldNotSaveLabels() && label(m, 2) == "TONE");
+	M* copy = newModule(41);
+	copy->fromJson(m->toJson());
+	CHECK(label(copy, 2) == "TONE" && !copy->couldNotSaveLabels());
+	// The next rename tries again, with all the names.
+	asset::userDir = good;
+	rename(m, 3, "LONG");
+	CHECK(!m->couldNotSaveLabels() && savedLabel(PERC, 2) == "TONE" && savedLabel(PERC, 3) == "LONG");
+}
+
+/** The panel saves once no label is selected any more, and the MODULE menu can restore. */
+static void testLabelPanel() {
+	UserFolder folder("label-panel");
+	M* m = newModule(50);
+	m->loadModule(find(PERC));
+	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
+	std::vector<ui::TextField*> fields;
+	for (widget::Widget* child : std::list<widget::Widget*>(widget->children)) {
+		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
+		if (auto* field = dynamic_cast<ui::TextField*>(child)) fields.push_back(field);
+	}
+	CHECK(fields.size() == COLUMNS + 1);
+	widget->step();
+	CHECK(fields[2]->text == "HARM");
+
+	APP->event->setSelectedWidget(fields[2]);
+	for (const char* text : {"T", "TO", "TONE"}) {
+		fields[2]->setText(text);
+		widget->step();
+	}
+	APP->event->setSelectedWidget(fields[3]); // as Tab does
+	fields[3]->setText("LONG");
+	widget->step();
+	CHECK(userFiles() == 0);
+	APP->event->setSelectedWidget(fields[COLUMNS]); // the note
+	widget->step();
+	CHECK(savedLabel(PERC, 2) == "TONE" && savedLabel(PERC, 3) == "LONG");
+	APP->event->setSelectedWidget(NULL);
+	APP->history->undo();
+	widget->step();
+	CHECK(savedLabel(PERC, 2) == "TONE" && savedLabel(PERC, 3) == "LENGTH");
+
+	auto openMenu = [&]() {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = math::Vec(drumcvlayout::MODULE.x + 5, drumcvlayout::MODULE.y + 5);
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		auto* menu = APP->scene->children.back()->getFirstDescendantOfType<ui::Menu>();
+		CHECK(menu);
+		return menu;
+	};
+	auto restoreItem = [&]() -> ui::MenuItem* {
+		for (widget::Widget* child : openMenu()->children)
+			if (auto* item = dynamic_cast<ui::MenuItem*>(child))
+				if (item->text == "Restore built-in names") return item;
+		return nullptr;
+	};
+	auto saysNotSaved = [&]() {
+		for (widget::Widget* child : openMenu()->children)
+			if (auto* text = dynamic_cast<ui::MenuLabel*>(child))
+				if (text->text.find("Couldn't save the new knob names") == 0) return true;
+		return false;
+	};
+	CHECK(restoreItem() && !restoreItem()->disabled && !saysNotSaved());
+	restoreItem()->doAction(false);
+	widget->step();
+	CHECK(fields[2]->text == "HARM" && savedLabel(PERC, 2) == "HARM" && restoreItem()->disabled);
+	APP->history->undo();
+	widget->step();
+	CHECK(fields[2]->text == "TONE" && savedLabel(PERC, 2) == "TONE" && !restoreItem()->disabled);
+
+	// Only for built-in modules.
+	CHECK(saveModule("Mine", defaultColumns(), false) == SaveResult::SAVED);
+	m->loadModule(find("Mine"));
+	CHECK(!restoreItem());
+	m->loadModule(find(PERC));
+
+	const std::string good = asset::userDir;
+	folder.breakIt();
+	m->editText(M::LABEL_TEXT, "PITCH");
+	widget->step();
+	CHECK(saysNotSaved() && fields[0]->text == "PITCH");
+	asset::userDir = good;
+	m->editText(M::LABEL_TEXT + 1, "TUNE");
+	widget->step();
+	CHECK(!saysNotSaved() && savedLabel(PERC, 0) == "PITCH");
+
+	// Deleted while a label is being edited.
+	APP->event->setSelectedWidget(fields[4]);
+	fields[4]->setText("GONE");
+	widget->step();
+	CHECK(savedLabel(PERC, 4) == "GAIN");
+	APP->event->setSelectedWidget(NULL);
+	delete widget;
+	CHECK(savedLabel(PERC, 4) == "GONE");
+}
+
 int main() {
 	const char* temp = getenv("TMPDIR");
 	std::string made = std::string(temp ? temp : "/tmp") + "/drum-cv-test-XXXXXX";
@@ -880,6 +1268,11 @@ int main() {
 	testSaving();
 	testUserPresets();
 	testPanel();
+	testLabelFiles();
+	testRenaming();
+	testLabelsInPatches();
+	testLabelsNotSaved();
+	testLabelPanel();
 	system::removeRecursively(made);
 
 	printf("drum cv module: %d checks passed\n", checks);

@@ -12,6 +12,8 @@ struct TextModule : rack::engine::Module {
 	void editText(int id, const std::string& text);
 	/** Goes up whenever a text changes, so that text boxes can follow. */
 	int getTextRevision() const { return textRevision; }
+	/** Called after the user changed a text: by typing, undo or redo, but not by loading. */
+	virtual void onTextEdited(int id) {}
 
 protected:
 	explicit TextModule(int count) : texts(count) {}

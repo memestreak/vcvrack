@@ -12,10 +12,14 @@ namespace {
 
 struct ProgramEdit : history::ModuleAction {
 	Program before, after;
+	bool editsLabels = false;
 
 	void change(const Program& from, const Program& to) {
-		if (auto* module = dynamic_cast<DrumCvModule*>(APP->engine->getModule(moduleId)))
-			module->changeProgram(from, to);
+		auto* module = dynamic_cast<DrumCvModule*>(APP->engine->getModule(moduleId));
+		if (!module) return;
+		module->saveLabels(); // while their drum module is still chosen
+		module->changeProgram(from, to);
+		if (editsLabels) module->setLabelsEdited();
 	}
 	void undo() override { change(after, before); }
 	void redo() override { change(before, after); }
@@ -188,7 +192,7 @@ void DrumCvModule::setText(int id, const std::string& text) {
 		TextModule::setText(id, text);
 		return;
 	}
-	std::string label = text.substr(0, string::UTF8CodepointPos(text, LABEL_LENGTH));
+	std::string label = shortLabel(text);
 	TextModule::setText(id, label);
 	columns[id - LABEL_TEXT].label = label;
 	updateQuantities(id - LABEL_TEXT);
@@ -206,6 +210,21 @@ void DrumCvModule::setColumns(const Columns& to) {
 	}
 }
 
+void DrumCvModule::saveLabels() {
+	if (!labelsEdited) return;
+	labelsEdited = false;
+	const Labels labels = labelsOf(columns);
+	SaveResult result = drumcv::saveLabels(presetModule, labels);
+	saveFailed = result == SaveResult::FAILED;
+	ownLabels = result != SaveResult::SAVED;
+	if (ownLabels) return;
+	for (int64_t otherId : APP->engine->getModuleIds()) {
+		auto* other = dynamic_cast<DrumCvModule*>(APP->engine->getModule(otherId));
+		if (!other || other->presetModule != presetModule || other->ownLabels) continue;
+		for (int c = 0; c < COLUMNS; c++) other->setText(LABEL_TEXT + c, labels[c]);
+	}
+}
+
 ////////////////////
 // Programs
 ////////////////////
@@ -216,6 +235,7 @@ Program DrumCvModule::getProgram() {
 	p.sound = presetSound;
 	p.note = getText(NOTE_TEXT);
 	p.columns = columns;
+	p.ownLabels = ownLabels;
 	p.settings = getSettings();
 	return p;
 }
@@ -223,6 +243,7 @@ Program DrumCvModule::getProgram() {
 void DrumCvModule::changeProgram(const Program& from, const Program& to) {
 	presetModule = to.module;
 	presetSound = to.sound;
+	ownLabels = to.ownLabels;
 	setText(NOTE_TEXT, to.note);
 	setColumns(to.columns);
 	auto change = [&](int param, float before, float after) {
@@ -238,14 +259,15 @@ void DrumCvModule::changeProgram(const Program& from, const Program& to) {
 	change(TRIGGER_VELOCITY_PARAM, a.triggerVelocity, b.triggerVelocity);
 }
 
-void DrumCvModule::edit(const std::string& name, const Program& to) {
+void DrumCvModule::edit(const std::string& name, const Program& to, bool editsLabels) {
 	auto* action = new ProgramEdit;
 	action->name = name;
 	action->moduleId = id;
 	action->before = getProgram();
 	action->after = to;
+	action->editsLabels = editsLabels;
 	clampSettings(action->after.settings, action->after.columns);
-	changeProgram(action->before, action->after);
+	action->redo();
 	APP->history->push(action);
 }
 
@@ -272,6 +294,7 @@ void DrumCvModule::loadModule(const ModulePreset& preset) {
 	Program p = getProgram();
 	p.module = preset.name;
 	p.columns = preset.columns;
+	p.ownLabels = false;
 	p.sound = p.note = "";
 	if (!preset.sounds.empty()) putSound(p, preset.sounds.front());
 	edit("load drum module", p);
@@ -313,10 +336,17 @@ void DrumCvModule::resetAmount(Mode mode, int column) {
 	edit(mode == VARIATION ? "reset variation" : "reset velocity", p);
 }
 
-void DrumCvModule::setPresetNames(const std::string& module, const std::string& sound) {
+void DrumCvModule::restoreLabels(const ModulePreset& preset) {
+	Program p = getProgram();
+	setLabels(p.columns, preset.factoryLabels);
+	edit("restore built-in CV names", p, true);
+}
+
+void DrumCvModule::setPresetNames(const std::string& module, const std::string& sound, bool ownLabels) {
 	Program p = getProgram();
 	p.module = module;
 	p.sound = sound;
+	p.ownLabels = ownLabels;
 	edit("name drum preset", p);
 }
 
@@ -328,6 +358,7 @@ void DrumCvModule::onReset(const ResetEvent& e) {
 	setColumns(defaultColumns());
 	setText(NOTE_TEXT, "");
 	presetModule = presetSound = "";
+	ownLabels = labelsEdited = false;
 	settleMs = SETTLE_MS[0];
 	velocityVaries = false;
 	Module::onReset(e); // the knobs, to the defaults of the ranges above
@@ -339,6 +370,8 @@ json_t* DrumCvModule::dataToJson() {
 	json_object_set_new(root, "sound", json_string(presetSound.c_str()));
 	json_object_set_new(root, "note", json_string(getText(NOTE_TEXT).c_str()));
 	json_object_set_new(root, "columns", columnsToJson(columns));
+	// Edited labels aren't the drum module's until they are saved.
+	json_object_set_new(root, "labelsFollowModule", json_boolean(!ownLabels && !labelsEdited));
 	json_object_set_new(root, "settleMs", json_integer(settleMs));
 	json_object_set_new(root, "variesInVelocity", json_boolean(velocityVaries));
 	return root;
@@ -362,6 +395,16 @@ void DrumCvModule::dataFromJson(json_t* root) {
 	after.sound = text("sound", before.sound);
 	after.note = text("note", before.note);
 	columnsFromJson(json_object_get(root, "columns"), after.columns);
+	// Before version 2.5.1 labels were only in the patch, so any that aren't the drum module's
+	// were typed there.
+	after.ownLabels = !json_is_true(json_object_get(root, "labelsFollowModule"));
+	Library library = Library::load();
+	if (const ModulePreset* preset = library.findModule(after.module)) {
+		const Labels saved = labelsOf(after.columns), current = labelsOf(preset->columns);
+		if (saved == current || (preset->factory && saved == preset->factoryLabels)) after.ownLabels = false;
+		if (!after.ownLabels) setLabels(after.columns, current);
+	}
+	labelsEdited = saveFailed = false;
 	clampSettings(after.settings, after.columns);
 	changeProgram(before, after);
 	int ms = json_integer_value(json_object_get(root, "settleMs"));

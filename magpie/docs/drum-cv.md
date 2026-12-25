@@ -15,8 +15,9 @@ sampling it. It is meant for hardware: patch its outputs to
   type in it.
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
-- Click a **label** to rename it, up to 8 characters. Right-click it for the
-  voltage range.
+- Click a **label** to rename it, up to 8 characters. The name belongs to the
+  chosen module, see [below](#names-of-the-knobs). Right-click it for the voltage
+  range.
 - The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
   over the module, unless you are typing in a label or the note.
 - The number under **TRIG** is the trigger's height, for drums that play harder
@@ -101,6 +102,23 @@ or variation stays added. Rings and the trigger's height count from the next hit
   over. If only its random part would differ, it counts as the same hit.
 - Velocity may come up to 1 ms after the trigger. The wait then starts at the
   velocity.
+
+## Names of the knobs
+
+A label you rename belongs to the chosen module, a built-in one too. It is saved
+when you leave the label, and shows for all of the module's sounds, in every patch
+and in the other Drum CVs that have the module. Undo and redo save it too.
+
+**Restore built-in names** in the MODULE menu brings back the names that a built-in
+module came with, in one undo step. It is gray when there is nothing to restore.
+
+- Without a module, or with one that isn't on this computer, a name stays in the
+  patch.
+- Before version 2.5.1 names were only in the patch. A patch in which you had
+  renamed a label keeps its names, until you choose the module again. Rename a
+  label there, and all the names you see become the module's.
+- If the names can't be saved, the MODULE menu says so. They stay in the patch, and
+  the next rename tries again.
 
 ## Your own presets
 

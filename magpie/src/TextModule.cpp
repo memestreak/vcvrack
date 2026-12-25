@@ -14,8 +14,10 @@ struct TextEdit : history::ModuleAction {
 	double time = 0;
 
 	void apply(const std::string& text) {
-		if (auto* module = dynamic_cast<TextModule*>(APP->engine->getModule(moduleId)))
+		if (auto* module = dynamic_cast<TextModule*>(APP->engine->getModule(moduleId))) {
 			module->setText(textId, text);
+			module->onTextEdited(textId);
+		}
 	}
 	void undo() override { apply(oldText); }
 	void redo() override { apply(newText); }
@@ -52,4 +54,5 @@ void TextModule::editText(int id, const std::string& text) {
 		history->push(edit);
 	}
 	setText(id, text);
+	onTextEdited(id);
 }
