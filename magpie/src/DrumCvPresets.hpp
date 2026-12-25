@@ -19,9 +19,14 @@
 // "trigger" left out is 5. A column that is left out is unused.
 //
 // A user's file for a factory module has no "columns". It has the user's "sounds",
-// and the names of the knobs if the user changed any, null for each factory name:
+// the names of the knobs if the user changed any, null for each factory name, and
+// the notes that the user changed, by the factory sound they belong to:
 //
-//   "labels": [null, null, "TONE", null, null, null, null, null, null, null]
+//   "labels": [null, null, "TONE", null, null, null, null, null, null, null],
+//   "notes": {"Snare": "..."}
+//
+// Saving keeps whatever else is in a file. One with nothing left but its "module" is
+// removed. The files of deleted modules are moved to the folder "deleted".
 
 #include <string>
 #include <vector>
@@ -31,9 +36,13 @@
 namespace drumcv {
 
 struct SoundPreset {
+	/** The note is the user's own if they changed it. */
 	std::string name, note;
 	Settings settings;
 	bool factory = false;
+	/** Of a factory sound: the note it came with, and whether the user changed it. */
+	std::string factoryNote;
+	bool noteChanged = false;
 };
 
 struct ModulePreset {
@@ -58,6 +67,8 @@ struct Library {
 
 	static std::string factoryFolder();
 	static std::string userFolder();
+	/** Where the files of deleted modules are. Nothing reads them there. */
+	static std::string deletedFolder();
 	/** Reads every preset file there is now. */
 	static Library load();
 	const ModulePreset* findModule(const std::string& name) const;
@@ -72,6 +83,14 @@ SaveResult saveSound(const std::string& name, const Program& program, bool repla
 /** Changes the labels of a module, the factory's too. Returns NO_NAME if there is no
 such module on this computer. */
 SaveResult saveLabels(const std::string& module, const Labels& labels);
+/** Changes only the note of a sound, the factory's too. Returns NO_NAME if there is
+no such sound on this computer. */
+SaveResult saveNote(const std::string& module, const std::string& sound, const std::string& note);
+
+/** Both delete the user's own presets only, and return NO_NAME if there is none. A
+module goes with its sounds, to deletedFolder(). */
+SaveResult deleteModule(const std::string& name);
+SaveResult deleteSound(const std::string& module, const std::string& name);
 
 /** As much of a label as fits. */
 std::string shortLabel(const std::string& label);

@@ -3,6 +3,7 @@
 
 #include "DrumCvPresets.hpp"
 #include <map>
+#include <memory>
 #include <rack.hpp>
 
 using namespace rack;
@@ -68,6 +69,27 @@ static bool labelsFromJson(json_t* list, ChangedLabels& labels) {
 	return true;
 }
 
+/** The notes the user gave to factory sounds, by the sound's name. */
+typedef std::map<std::string, std::string> ChangedNotes;
+
+static json_t* notesToJson(const ChangedNotes& notes) {
+	json_t* root = json_object();
+	for (const auto& note : notes) json_object_set_new(root, note.first.c_str(), json_string(note.second.c_str()));
+	return root;
+}
+
+static bool notesFromJson(json_t* root, ChangedNotes& notes) {
+	if (!root) return true;
+	if (!json_is_object(root)) return false;
+	const char* sound;
+	json_t* note;
+	json_object_foreach(root, sound, note) {
+		if (!json_is_string(note)) return false;
+		notes[sound] = json_string_value(note);
+	}
+	return true;
+}
+
 static json_t* numbersToJson(const Numbers& numbers) {
 	json_t* list = json_array();
 	for (float number : numbers) json_array_append_new(list, json_real(number));
@@ -122,19 +144,23 @@ struct File {
 	ModulePreset preset;
 	bool hasColumns = false;
 	ChangedLabels labels;
+	ChangedNotes notes;
+	/** All that was read, for what this version doesn't know. */
+	std::shared_ptr<json_t> original;
 
 	/** Returns what is wrong with it, or nothing. */
 	std::string read() {
 		json_error_t error;
 		json_t* root = json_load_file(path.c_str(), 0, &error);
 		if (!root) return error.line > 0 ? string::f("mistake in line %d", error.line) : "can't be read";
-		DEFER({ json_decref(root); });
+		original.reset(root, [](json_t* root) { json_decref(root); });
 		json_t *name = json_object_get(root, "module"), *columns = json_object_get(root, "columns");
 		if (!json_is_string(name) || !json_string_length(name)) return "no module name";
 		preset.name = json_string_value(name);
 		hasColumns = columns;
 		if (hasColumns && !columnsFromJson(columns, preset.columns)) return "bad columns";
 		if (!labelsFromJson(json_object_get(root, "labels"), labels)) return "bad labels";
+		if (!notesFromJson(json_object_get(root, "notes"), notes)) return "bad notes";
 		size_t i;
 		json_t* item;
 		json_array_foreach(json_object_get(root, "sounds"), i, item) {
@@ -145,15 +171,46 @@ struct File {
 		return "";
 	}
 
+	std::vector<SoundPreset>::iterator findSound(const std::string& name) {
+		return std::find_if(preset.sounds.begin(), preset.sounds.end(), [&](const SoundPreset& s) { return s.name == name; });
+	}
+
+	json_t* soundsToJson() const {
+		json_t* list = json_array();
+		for (const SoundPreset& sound : preset.sounds) {
+			json_t* item = soundToJson(sound);
+			size_t i;
+			json_t* old;
+			json_array_foreach(json_object_get(original.get(), "sounds"), i, old) {
+				json_t* name = json_object_get(old, "name");
+				if (json_is_string(name) && json_string_value(name) == sound.name) json_object_update_missing(item, old);
+			}
+			json_array_append_new(list, item);
+		}
+		return list;
+	}
+
+	json_t* allColumnsToJson() const {
+		json_t* list = columnsToJson(preset.columns);
+		size_t i;
+		json_t* old;
+		json_array_foreach(json_object_get(original.get(), "columns"), i, old)
+			json_object_update_missing(json_array_get(list, i), old);
+		return list;
+	}
+
+	/** Removes the file instead if nothing is left in it. */
 	bool write() const {
-		json_t* root = json_object();
+		json_t* root = original ? json_copy(original.get()) : json_object();
 		DEFER({ json_decref(root); });
 		json_object_set_new(root, "module", json_string(preset.name.c_str()));
-		if (hasColumns) json_object_set_new(root, "columns", columnsToJson(preset.columns));
+		for (const char* key : {"columns", "labels", "notes", "sounds"}) json_object_del(root, key);
+		if (json_object_size(root) == 1 && !hasColumns && labels.empty() && notes.empty() && preset.sounds.empty())
+			return !system::exists(path) || system::remove(path);
+		if (hasColumns) json_object_set_new(root, "columns", allColumnsToJson());
 		if (!labels.empty()) json_object_set_new(root, "labels", labelsToJson(labels));
-		json_t* sounds = json_array();
-		for (const SoundPreset& sound : preset.sounds) json_array_append_new(sounds, soundToJson(sound));
-		json_object_set_new(root, "sounds", sounds);
+		if (!notes.empty()) json_object_set_new(root, "notes", notesToJson(notes));
+		json_object_set_new(root, "sounds", soundsToJson());
 		// Written beside the old file first, so that a full disk can't spoil that.
 		system::createDirectories(system::getDirectory(path));
 		std::string temporary = path + ".tmp";
@@ -170,13 +227,22 @@ std::vector<std::string> filesIn(const std::string& folder) {
 	return paths;
 }
 
-/** The user's file for a module, or a new one that isn't on the disk yet. */
-File userFile(const std::string& module) {
+/** The user's files for a module. There may be several if they were copied there by
+hand. The first one counts. */
+std::vector<File> userFiles(const std::string& module) {
+	std::vector<File> files;
 	for (const std::string& path : filesIn(Library::userFolder())) {
 		File file;
 		file.path = path;
-		if (file.read().empty() && file.preset.name == module) return file;
+		if (file.read().empty() && file.preset.name == module) files.push_back(file);
 	}
+	return files;
+}
+
+/** The user's file for a module, or a new one that isn't on the disk yet. */
+File userFile(const std::string& module) {
+	std::vector<File> files = userFiles(module);
+	if (!files.empty()) return files.front();
 	std::string stem;
 	for (char c : module) stem += std::isalnum((unsigned char) c) ? std::tolower((unsigned char) c) : '_';
 	File file;
@@ -210,6 +276,8 @@ std::string Library::factoryFolder() { return asset::plugin(pluginInstance, "res
 // Not in the plugin's own folder, which Rack replaces with every update.
 std::string Library::userFolder() { return asset::user("Magpie/drum-cv"); }
 
+std::string Library::deletedFolder() { return system::join(userFolder(), "deleted"); }
+
 Library Library::load() {
 	Library library;
 	for (bool factory : {true, false})
@@ -223,7 +291,10 @@ Library Library::load() {
 				library.problems.push_back(system::getFilename(path) + ": " + problem);
 				continue;
 			}
-			for (SoundPreset& sound : file.preset.sounds) sound.factory = factory;
+			for (SoundPreset& sound : file.preset.sounds) {
+				sound.factory = factory;
+				if (factory) sound.factoryNote = sound.note;
+			}
 			if (!known) {
 				file.preset.factory = factory;
 				if (factory) file.preset.factoryLabels = labelsOf(file.preset.columns);
@@ -234,6 +305,12 @@ Library Library::load() {
 				for (const auto& label : file.labels) known->columns[label.first].label = label.second;
 			for (const SoundPreset& sound : file.preset.sounds)
 				if (!known->findSound(sound.name)) known->sounds.push_back(sound);
+			for (SoundPreset& sound : known->sounds) {
+				auto note = file.notes.find(sound.name);
+				if (!sound.factory || sound.noteChanged || note == file.notes.end()) continue;
+				sound.note = note->second;
+				sound.noteChanged = true;
+			}
 		}
 	return library;
 }
@@ -268,10 +345,9 @@ SaveResult saveSound(const std::string& name, const Program& program, bool repla
 	sound.name = name;
 	sound.note = program.note;
 	sound.settings = program.settings;
-	auto& sounds = file.preset.sounds;
-	auto old = std::find_if(sounds.begin(), sounds.end(), [&](const SoundPreset& s) { return s.name == name; });
-	if (old != sounds.end()) *old = sound;
-	else sounds.push_back(sound);
+	auto old = file.findSound(name);
+	if (old != file.preset.sounds.end()) *old = sound;
+	else file.preset.sounds.push_back(sound);
 	return file.write() ? SaveResult::SAVED : SaveResult::FAILED;
 }
 
@@ -294,6 +370,74 @@ SaveResult saveLabels(const std::string& name, const Labels& labels) {
 	if (file.write()) return SaveResult::SAVED;
 	WARN("Drum CV couldn't save the knob names of %s to %s", name.c_str(), file.path.c_str());
 	return SaveResult::FAILED;
+}
+
+SaveResult saveNote(const std::string& moduleName, const std::string& soundName, const std::string& note) {
+	Library library = Library::load();
+	const ModulePreset* module = library.findModule(moduleName);
+	const SoundPreset* sound = module ? module->findSound(soundName) : nullptr;
+	if (!sound) return SaveResult::NO_NAME;
+	if (sound->note == note && !(sound->noteChanged && note == sound->factoryNote)) return SaveResult::SAVED;
+
+	bool saved = true;
+	if (sound->factory && note != sound->factoryNote) {
+		File file = userFile(moduleName);
+		file.notes[soundName] = note;
+		saved = file.write();
+	}
+	else for (File& file : userFiles(moduleName)) {
+		if (sound->factory) {
+			if (file.notes.erase(soundName)) saved = file.write() && saved;
+			continue;
+		}
+		auto own = file.findSound(soundName);
+		if (own == file.preset.sounds.end()) continue;
+		own->note = note;
+		saved = file.write();
+		break;
+	}
+	if (saved) return SaveResult::SAVED;
+	WARN("Drum CV couldn't save the note of %s, %s to %s", moduleName.c_str(), soundName.c_str(), Library::userFolder().c_str());
+	return SaveResult::FAILED;
+}
+
+////////////////////
+// Deleting
+////////////////////
+
+SaveResult deleteModule(const std::string& name) {
+	Library library = Library::load();
+	const ModulePreset* module = library.findModule(name);
+	if (!module) return SaveResult::NO_NAME;
+	if (module->factory) return SaveResult::IS_FACTORY;
+	const std::string folder = Library::deletedFolder();
+	system::createDirectories(folder);
+	bool moved = true;
+	for (const File& file : userFiles(name)) {
+		const std::string stem = system::getStem(file.path);
+		std::string to;
+		for (int i = 1; to.empty() || system::exists(to); i++)
+			to = system::join(folder, stem + (i > 1 ? string::f("_%d", i) : "") + ".json");
+		moved = system::rename(file.path, to) && moved;
+	}
+	return moved ? SaveResult::SAVED : SaveResult::FAILED;
+}
+
+SaveResult deleteSound(const std::string& moduleName, const std::string& name) {
+	Library library = Library::load();
+	const ModulePreset* module = library.findModule(moduleName);
+	const SoundPreset* sound = module ? module->findSound(name) : nullptr;
+	if (!sound) return SaveResult::NO_NAME;
+	if (sound->factory) return SaveResult::IS_FACTORY;
+	bool deleted = true;
+	for (File& file : userFiles(moduleName)) {
+		auto& sounds = file.preset.sounds;
+		auto first = std::remove_if(sounds.begin(), sounds.end(), [&](const SoundPreset& s) { return s.name == name; });
+		if (first == sounds.end()) continue;
+		sounds.erase(first, sounds.end());
+		deleted = file.write() && deleted;
+	}
+	return deleted ? SaveResult::SAVED : SaveResult::FAILED;
 }
 
 } // namespace drumcv

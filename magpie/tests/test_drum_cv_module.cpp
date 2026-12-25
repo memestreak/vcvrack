@@ -3,6 +3,7 @@
 
 // The real Drum CV module, its presets and its panel, without Rack running.
 #include <fstream>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "DrumCvLayout.hpp"
 #include "DrumCvModule.hpp"
@@ -1242,6 +1243,462 @@ static void testLabelPanel() {
 	CHECK(savedLabel(PERC, 4) == "GONE");
 }
 
+////////////////////
+// Adding and deleting, and the sounds' notes
+////////////////////
+
+static std::string savedNote(const std::string& module, const std::string& sound) {
+	const ModulePreset preset = find(module);
+	const SoundPreset* found = preset.findSound(sound);
+	CHECK(found);
+	return found->note;
+}
+/** Whether a user's file has this text. */
+static bool inFiles(const std::string& text) {
+	for (const std::string& path : system::getEntries(Library::userFolder()))
+		if (system::isFile(path) && read(path).find(text) != std::string::npos) return true;
+	return false;
+}
+/** Types a note and leaves the box. */
+static void typeNote(M* m, const std::string& note) {
+	m->editText(M::NOTE_TEXT, note);
+	m->saveNote();
+}
+
+static void testDeleting() {
+	UserFolder folder("deleting");
+	const std::string factoryFile = Library::factoryFolder() + "/ssf_entity_ultra_perc.json", factory = read(factoryFile);
+	Program p;
+	p.module = PERC;
+	CHECK(deleteModule(PERC) == SaveResult::IS_FACTORY && deleteSound(PERC, "Snare") == SaveResult::IS_FACTORY);
+	CHECK(deleteModule("Nobody") == SaveResult::NO_NAME && deleteSound(PERC, "Nothing") == SaveResult::NO_NAME && deleteSound("Nobody", "x") == SaveResult::NO_NAME);
+	CHECK(userFiles() == 0);
+
+	// The last sound takes the file with it.
+	CHECK(saveSound("Rim", p, false) == SaveResult::SAVED && saveSound("Tick", p, false) == SaveResult::SAVED && userFiles() == 1);
+	CHECK(deleteSound(PERC, "Rim") == SaveResult::SAVED && !find(PERC).findSound("Rim") && find(PERC).findSound("Tick") && userFiles() == 1);
+	CHECK(deleteSound(PERC, "Tick") == SaveResult::SAVED && userFiles() == 0 && read(factoryFile) == factory);
+
+	// Labels, notes and what this version doesn't know all stay, whatever is saved.
+	const std::string LABELS = "\"labels\": [null, \"MINE\"]", NOTES = "\"notes\": {\"Snare\": \"by hand\", \"Later\": \"unknown sound\"}";
+	write("a.json", "{\"module\": \"" + PERC + "\", \"future\": {\"x\": [1, 2]}, " + LABELS + ", " + NOTES
+		+ ", \"sounds\": [{\"name\": \"Rim\", \"color\": \"red\"}, {\"name\": \"Tick\"}]}");
+	auto intact = [&]() {
+		json_t* root = json_load_file((Library::userFolder() + "/a.json").c_str(), 0, NULL);
+		CHECK(root);
+		json_t* notes = json_object_get(root, "notes");
+		CHECK(json_array_size(json_object_get(json_object_get(root, "future"), "x")) == 2);
+		CHECK(json_string_value(json_object_get(notes, "Later")) == std::string("unknown sound"));
+		CHECK(savedLabel(PERC, 1) == "MINE" && savedNote(PERC, "Snare") == "by hand" && userFiles() == 1 && Library::load().problems.empty());
+		json_decref(root);
+	};
+	intact();
+	CHECK(deleteSound(PERC, "Tick") == SaveResult::SAVED);
+	intact();
+	CHECK(saveNote(PERC, "Rim", "a note") == SaveResult::SAVED && inFiles("\"color\": \"red\""));
+	intact();
+	p.settings.trigger = 7;
+	CHECK(saveSound("Rim", p, true) == SaveResult::SAVED && find(PERC).findSound("Rim")->settings.trigger == 7 && inFiles("\"color\": \"red\""));
+	intact();
+	Labels labels = labelsOf(find(PERC).columns);
+	labels[5] = "SECOND";
+	CHECK(saveLabels(PERC, labels) == SaveResult::SAVED);
+	intact();
+	CHECK(deleteSound(PERC, "Rim") == SaveResult::SAVED && !inFiles("red"));
+	intact();
+	// A file with nothing else to it but something unknown isn't removed.
+	write("a.json", "{\"module\": \"" + PERC + "\", \"future\": 1, \"sounds\": [{\"name\": \"Rim\"}]}");
+	CHECK(deleteSound(PERC, "Rim") == SaveResult::SAVED && inFiles("future"));
+	system::removeRecursively(Library::userFolder());
+
+	// My module stays without its sounds. Deleted, its file can be put back.
+	Columns columns = defaultColumns();
+	columns[0].range = Range(-3, 3);
+	p.module = "Mine";
+	write("broken.json", "{\"module\": \"Mine\", ");
+	write("others.json", "{\"module\": \"Other\", \"columns\": []}");
+	for (int round = 0; round < 2; round++) {
+		CHECK(saveModule("Mine", columns, false) == SaveResult::SAVED && saveSound("Tom", p, false) == SaveResult::SAVED);
+		if (round == 0) CHECK(deleteSound("Mine", "Tom") == SaveResult::SAVED && find("Mine").sounds.empty() && find("Mine").columns[0].range == Range(-3, 3));
+		CHECK(deleteModule("Mine") == SaveResult::SAVED && !Library::load().findModule("Mine"));
+		CHECK(system::getEntries(Library::deletedFolder()).size() == size_t(round + 1));
+	}
+	CHECK(read(Library::userFolder() + "/broken.json") == "{\"module\": \"Mine\", " && Library::load().findModule("Other") && Library::load().problems.size() == 1);
+	CHECK(system::rename(Library::deletedFolder() + "/mine_2.json", Library::userFolder() + "/mine.json") && find("Mine").findSound("Tom"));
+}
+
+static void testNoteFiles() {
+	UserFolder folder("note-files");
+	const std::string factoryFile = Library::factoryFolder() + "/ssf_entity_ultra_perc.json", factory = read(factoryFile);
+	const std::string builtIn = savedNote(PERC, "Snare");
+	auto snare = []() { return *find(PERC).findSound("Snare"); };
+	CHECK(!snare().noteChanged && snare().factoryNote == builtIn);
+	CHECK(saveNote(PERC, "Snare", builtIn) == SaveResult::SAVED && userFiles() == 0);
+	CHECK(saveNote(PERC, "Nothing", "x") == SaveResult::NO_NAME && saveNote("Nobody", "Snare", "x") == SaveResult::NO_NAME && saveNote("", "", "x") == SaveResult::NO_NAME && userFiles() == 0);
+
+	for (const char* note : {"Say \"when\"\nü", ""}) { // no note is a note too
+		CHECK(saveNote(PERC, "Snare", note) == SaveResult::SAVED && snare().note == note && snare().noteChanged && snare().factoryNote == builtIn);
+		CHECK(snare().factory && snare().settings == find(PERC).sounds[0].settings && userFiles() == 1);
+	}
+	CHECK(saveNote(PERC, "Snare", builtIn) == SaveResult::SAVED && !snare().noteChanged && snare().note == builtIn && userFiles() == 0);
+	CHECK(read(factoryFile) == factory);
+
+	for (const char* bad : {"5", "[]", "{\"Snare\": 1}"}) {
+		write("a.json", "{\"module\": \"" + PERC + "\", \"notes\": " + bad + "}");
+		CHECK(Library::load().problems.size() == 1 && snare().note == builtIn);
+	}
+}
+
+static void testNotes() {
+	UserFolder folder("notes");
+	M* m = newModule(60);
+	const ModulePreset bia = find("Basimilus Iteritas Alter");
+	const std::string snareNote = bia.findSound("Snare")->note, kickNote = bia.findSound("Kick")->note;
+	auto choose = [&](const std::string& sound) { m->loadSound(*find(bia.name).findSound(sound)); };
+	auto note = [&]() { return m->getText(M::NOTE_TEXT); };
+	m->loadModule(bia);
+	m->saveNote();
+	CHECK(userFiles() == 0 && m->soundName() == "Snare"); // choosing writes nothing
+
+	// It is saved when the edit ends, and belongs to the sound.
+	m->editText(M::NOTE_TEXT, "my snare");
+	CHECK(userFiles() == 0);
+	m->saveNote();
+	CHECK(savedNote(bia.name, "Snare") == "my snare" && savedNote(bia.name, "Kick") == kickNote);
+	choose("Kick");
+	CHECK(note() == kickNote);
+	choose("Snare");
+	CHECK(note() == "my snare");
+	APP->history->undo();
+	APP->history->undo();
+	m->saveNote();
+	CHECK(note() == "my snare" && savedNote(bia.name, "Snare") == "my snare");
+	APP->history->undo();
+	m->saveNote();
+	CHECK(note() == snareNote && savedNote(bia.name, "Snare") == snareNote && userFiles() == 0);
+	APP->history->redo();
+	m->saveNote();
+	CHECK(note() == "my snare" && savedNote(bia.name, "Snare") == "my snare");
+
+	// Another sound or module chosen in the middle of an edit.
+	m->editText(M::NOTE_TEXT, "half");
+	choose("Kick");
+	CHECK(savedNote(bia.name, "Snare") == "half" && savedNote(bia.name, "Kick") == kickNote && note() == kickNote);
+	m->editText(M::NOTE_TEXT, "kick half");
+	m->loadModule(find(PERC));
+	CHECK(savedNote(bia.name, "Kick") == "kick half" && note() == savedNote(PERC, "Snare") && !inFiles(PERC));
+	// Undoing a text edit and the choice before it, both before anything is saved.
+	m->editText(M::NOTE_TEXT, "perc");
+	m->saveNote();
+	APP->history->undo();
+	APP->history->undo();
+	m->saveNote();
+	CHECK(m->soundName() == "Kick" && note() == "kick half" && savedNote(bia.name, "Kick") == "kick half" && !inFiles(PERC));
+
+	// Of my own sound, only the note is saved.
+	Program p = m->getProgram();
+	CHECK(saveSound("Boom", p, false) == SaveResult::SAVED);
+	choose("Boom");
+	const Settings saved = m->getSettings();
+	set(m, M::VOLTS_PARAM + 1, 4.5f);
+	set(m, M::TRIGGER_PARAM, 9);
+	typeNote(m, "");
+	const SoundPreset boom = *find(bia.name).findSound("Boom");
+	CHECK(boom.note.empty() && !boom.noteChanged && boom.settings == saved && !(m->getSettings() == saved));
+	APP->history->undo();
+	m->saveNote();
+	CHECK(savedNote(bia.name, "Boom") == "kick half");
+
+	// Restoring is one undo step, and leaves the labels.
+	choose("Snare");
+	rename(m, 0, "NOTE");
+	const int steps = APP->history->actionIndex;
+	m->restoreNote(*find(bia.name).findSound("Snare"));
+	m->saveNote();
+	CHECK(APP->history->actionIndex == steps + 1 && note() == snareNote && !find(bia.name).findSound("Snare")->noteChanged && savedLabel(bia.name, 0) == "NOTE");
+	APP->history->undo();
+	m->saveNote();
+	CHECK(note() == "half" && savedNote(bia.name, "Snare") == "half" && savedNote(bia.name, "Kick") == "kick half");
+	m->restoreLabels(find(bia.name));
+	m->saveLabels();
+	CHECK(savedLabel(bia.name, 0) == "PITCH" && savedNote(bia.name, "Snare") == "half");
+
+	// A patch with another note keeps it, writes nothing, and saves it once it's edited.
+	json_t* patch = m->toJson();
+	typeNote(m, "newer");
+	M* copy = newModule(61);
+	copy->fromJson(patch);
+	copy->saveNote();
+	CHECK(copy->getText(M::NOTE_TEXT) == "half" && savedNote(bia.name, "Snare") == "newer");
+	typeNote(copy, "half!");
+	CHECK(savedNote(bia.name, "Snare") == "half!");
+	// An edit that hadn't ended is dropped with the settings it was for.
+	copy->editText(M::NOTE_TEXT, "gone");
+	copy->fromJson(patch);
+	copy->saveNote();
+	CHECK(savedNote(bia.name, "Snare") == "half!");
+	copy->editText(M::NOTE_TEXT, "gone");
+	copy->onReset(engine::Module::ResetEvent());
+	copy->saveNote();
+	CHECK(savedNote(bia.name, "Snare") == "half!");
+
+	// Without a sound, or with one that isn't here, it stays in the patch.
+	m->setPresetNames(bia.name, "", false);
+	typeNote(m, "nowhere");
+	m->setPresetNames(bia.name, "Not Here", false);
+	typeNote(m, "nowhere either");
+	CHECK(note() == "nowhere either" && !inFiles("nowhere") && !m->couldNotSaveNote());
+
+	// It couldn't be saved: the patch has it, and the next edit tries again.
+	choose("Snare");
+	const std::string good = asset::userDir;
+	folder.breakIt();
+	typeNote(m, "kept");
+	CHECK(m->couldNotSaveNote() && note() == "kept");
+	json_t* kept = m->toJson();
+	copy->fromJson(kept);
+	CHECK(copy->getText(M::NOTE_TEXT) == "kept");
+	asset::userDir = good;
+	CHECK(savedNote(bia.name, "Snare") == "half!");
+	typeNote(m, "kept too");
+	CHECK(!m->couldNotSaveNote() && savedNote(bia.name, "Snare") == "kept too");
+}
+
+/** The menus as they are used, with the mouse and the keys. */
+static void testMenus() {
+	UserFolder folder("menus");
+	M* m = newModule(70);
+	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
+	std::vector<ui::TextField*> fields;
+	for (widget::Widget* child : std::list<widget::Widget*>(widget->children)) {
+		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
+		if (auto* field = dynamic_cast<ui::TextField*>(child)) fields.push_back(field);
+	}
+	ui::TextField* note = fields.back();
+	typedef std::vector<std::string> Texts;
+	auto lastMenu = []() {
+		auto* menu = APP->scene->children.back()->getFirstDescendantOfType<ui::Menu>();
+		CHECK(menu);
+		return menu;
+	};
+	auto open = [&](drumcvlayout::Rect r) {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = math::Vec(r.x + 5, r.y + 5);
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		return lastMenu();
+	};
+	auto item = [](ui::Menu* menu, const std::string& text) -> ui::MenuItem* {
+		for (widget::Widget* child : menu->children)
+			if (auto* item = dynamic_cast<ui::MenuItem*>(child))
+				if (item->text == text) return item;
+		return nullptr;
+	};
+	auto says = [](ui::Menu* menu, const std::string& text) {
+		for (widget::Widget* child : menu->children)
+			if (auto* label = dynamic_cast<ui::MenuLabel*>(child))
+				if (label->text.find(text) != std::string::npos) return true;
+		return false;
+	};
+	/** Clicks as Rack does it. Returns whether the menu closes. */
+	auto click = [](ui::MenuItem* item) {
+		CHECK(item && !item->disabled);
+		widget::EventContext context;
+		widget::Widget::ActionEvent e;
+		e.context = &context;
+		e.consume(item);
+		item->onAction(e);
+		return context.consumed;
+	};
+	/** The items below the lists that change with what is chosen. */
+	auto actions = [&](drumcvlayout::Rect r) {
+		Texts texts;
+		bool below = false;
+		for (widget::Widget* child : open(r)->children) {
+			if (dynamic_cast<ui::MenuSeparator*>(child)) below = true;
+			auto* item = dynamic_cast<ui::MenuItem*>(child);
+			if (below && item && item->text != "Open the folder with yours") texts.push_back(item->text);
+		}
+		return texts;
+	};
+	/** Opens a menu with something to type, and checks what the box has in it. */
+	auto dialog = [&](drumcvlayout::Rect r, const std::string& text, const std::string& suggestion) {
+		CHECK(click(item(open(r), text)));
+		ui::Menu* menu = lastMenu();
+		auto* field = menu->getFirstDescendantOfType<ui::TextField>();
+		CHECK(field && field->text == suggestion && APP->event->selectedWidget == field);
+		return menu;
+	};
+	auto type = [&](ui::Menu* menu, const std::string& name) {
+		menu->getFirstDescendantOfType<ui::TextField>()->setText(name);
+		widget::EventContext context;
+		widget::Widget::SelectKeyEvent e;
+		e.context = &context;
+		e.action = GLFW_PRESS;
+		e.key = GLFW_KEY_ENTER;
+		menu->getFirstDescendantOfType<ui::TextField>()->onSelectKey(e);
+	};
+	using drumcvlayout::MODULE;
+	using drumcvlayout::SOUND;
+	const Texts ADD = {"Add a module…", "Save a copy of this module…"};
+
+	// Without a module.
+	CHECK(actions(MODULE) == ADD);
+	ui::Menu* empty = open(SOUND);
+	CHECK(empty->children.size() == 1 && says(empty, "Add a module…"));
+
+	// Adding a module. No name that is taken is ever replaced.
+	set(m, M::VOLTS_PARAM, 4);
+	int steps = APP->history->actionIndex;
+	ui::Menu* menu = dialog(MODULE, "Add a module…", "");
+	type(menu, " ");
+	CHECK(says(menu, "Type a name"));
+	for (int i = 0; i < 2; i++) {
+		type(menu, PERC);
+		CHECK(says(menu, "A factory preset has this name"));
+	}
+	CHECK(userFiles() == 0 && m->moduleName().empty());
+	type(menu, " My Drum ");
+	CHECK(m->moduleName() == "My Drum" && m->soundName().empty() && APP->history->actionIndex == steps + 1 && m->getSettings().volts[0] == 4);
+	CHECK(!find("My Drum").factory && find("My Drum").sounds.empty() && labelsOf(find("My Drum").columns) == labelsOf(defaultColumns()));
+	menu = dialog(MODULE, "Add a module…", "");
+	for (int i = 0; i < 2; i++) {
+		type(menu, "My Drum");
+		CHECK(says(menu, "You have a module with this name"));
+	}
+	APP->history->undo();
+	CHECK(m->moduleName().empty());
+	APP->history->redo();
+	// The names of its knobs are its own from the start.
+	APP->event->setSelectedWidget(fields[0]);
+	widget->step();
+	fields[0]->setText("PITCH");
+	APP->event->setSelectedWidget(NULL);
+	widget->step();
+	CHECK(savedLabel("My Drum", 0) == "PITCH" && !m->getProgram().ownLabels);
+
+	// Adding sounds.
+	CHECK(actions(SOUND) == Texts{"Add a sound…"} && says(open(SOUND), "No sounds for My Drum yet"));
+	type(dialog(SOUND, "Add a sound…", ""), "Tom");
+	CHECK(m->soundName() == "Tom" && find("My Drum").findSound("Tom")->settings == m->getSettings());
+	CHECK((actions(SOUND) == Texts{"Add a sound…", "Update Tom", "Delete Tom…"}));
+	set(m, M::VOLTS_PARAM, 1);
+	menu = dialog(SOUND, "Add a sound…", "");
+	type(menu, "Tom");
+	CHECK(says(menu, "Replace it?") && find("My Drum").findSound("Tom")->settings.volts[0] == 4);
+	type(menu, "Tom");
+	CHECK(find("My Drum").findSound("Tom")->settings.volts[0] == 1);
+	set(m, M::VOLTS_PARAM, 2);
+	CHECK(click(item(open(SOUND), "Update Tom")) && find("My Drum").findSound("Tom")->settings.volts[0] == 2 && savedLabel("My Drum", 0) == "PITCH");
+
+	// The user's own can be replaced by a copy of itself, which keeps the sounds.
+	m->setRange(3, Range(0, 8));
+	menu = dialog(MODULE, "Save a copy of this module…", "My Drum");
+	type(menu, "My Drum");
+	CHECK(says(menu, "Replace it?") && find("My Drum").columns[3].range == Range(0, 5));
+	type(menu, "My Drum");
+	CHECK(find("My Drum").columns[3].range == Range(0, 8) && find("My Drum").sounds.size() == 1 && m->soundName() == "Tom");
+
+	// A factory module: sounds can be added, but its own can't be changed.
+	click(item(open(MODULE), PERC));
+	CHECK((actions(MODULE) == Texts{"Add a module…", "Save a copy of this module…", "Restore built-in names"}));
+	CHECK(actions(SOUND) == Texts{"Add a sound…"});
+	menu = dialog(SOUND, "Add a sound…", "");
+	type(menu, "Snare");
+	CHECK(says(menu, "A factory preset has this name"));
+	type(menu, "Rim");
+	CHECK(m->soundName() == "Rim" && find(PERC).findSound("Rim") && find(PERC).factory);
+	type(dialog(MODULE, "Save a copy of this module…", ""), "Copy");
+	CHECK(m->moduleName() == "Copy" && m->soundName().empty() && find("Copy").columns[0].range == find(PERC).columns[0].range);
+	APP->history->undo();
+
+	// Typing a note, and then opening the menu: it is saved, and the menu knows it.
+	click(item(open(SOUND), "Snare"));
+	widget->step();
+	const std::string builtIn = note->text;
+	APP->event->setSelectedWidget(note);
+	note->setText("typed");
+	widget->step();
+	CHECK(!inFiles("typed"));
+	APP->event->setSelectedWidget(NULL); // as Rack does at any click
+	click(item(open(SOUND), "Snare"));
+	widget->step();
+	CHECK(note->text == "typed" && savedNote(PERC, "Snare") == "typed");
+	APP->event->setSelectedWidget(note);
+	note->setText("typed more");
+	widget::EventContext context;
+	widget::Widget::SelectKeyEvent enter;
+	enter.context = &context;
+	enter.action = GLFW_PRESS;
+	enter.key = GLFW_KEY_ENTER;
+	note->onSelectKey(enter);
+	widget->step();
+	CHECK(savedNote(PERC, "Snare") == "typed more");
+	APP->history->undo();
+	widget->step();
+	const std::string undone = savedNote(PERC, "Snare");
+	CHECK(undone == note->text && undone != "typed more");
+	APP->history->redo();
+	widget->step();
+	CHECK(savedNote(PERC, "Snare") == "typed more");
+	CHECK((actions(SOUND) == Texts{"Add a sound…", "Restore the built-in note"}));
+	click(item(open(SOUND), "Restore the built-in note"));
+	widget->step();
+	CHECK(note->text == builtIn && savedNote(PERC, "Snare") == builtIn && actions(SOUND) == Texts{"Add a sound…"});
+
+	// Deleting a sound takes two clicks. The settings stay.
+	click(item(open(SOUND), "Rim"));
+	set(m, M::VOLTS_PARAM + 2, 3.5f);
+	const Settings settings = m->getSettings();
+	ui::MenuItem* remove = item(open(SOUND), "Delete Rim…");
+	CHECK(!click(remove) && remove->text == "Delete Rim? Click again" && find(PERC).findSound("Rim"));
+	CHECK(click(remove) && !find(PERC).findSound("Rim") && m->soundName().empty() && m->moduleName() == PERC && m->getSettings() == settings);
+
+	// When nothing can be written, the menu stays open and says so.
+	click(item(open(MODULE), "My Drum"));
+	CHECK(m->soundName() == "Tom");
+	const std::string good = asset::userDir;
+	ui::MenuItem *update = item(open(SOUND), "Update Tom"), *removeTom = item(open(SOUND), "Delete Tom…"), *removeDrum = item(open(MODULE), "Delete My Drum…");
+	menu = dialog(SOUND, "Add a sound…", "");
+	ui::Menu* adding = dialog(MODULE, "Add a module…", "");
+	auto refuse = [&](bool refuse) { CHECK(chmod(Library::userFolder().c_str(), refuse ? 0500 : 0700) == 0); };
+	refuse(true);
+	CHECK(!click(update) && update->text.find("Couldn't write") == 0);
+	CHECK(!click(removeTom) && !click(removeTom) && removeTom->text.find("Couldn't write") == 0);
+	CHECK(!click(removeDrum) && removeDrum->text == "Delete My Drum and its sound? Click again" && !click(removeDrum) && removeDrum->text.find("Couldn't write") == 0);
+	type(menu, "New");
+	type(adding, "New");
+	CHECK(says(menu, "Couldn't write") && says(adding, "Couldn't write"));
+	note->setText("only here");
+	widget->step();
+	CHECK(says(open(SOUND), "Couldn't save the new note") && note->text == "only here");
+	CHECK(m->moduleName() == "My Drum" && m->soundName() == "Tom" && find("My Drum").findSound("Tom"));
+	refuse(false);
+	CHECK(click(update) && savedNote("My Drum", "Tom") == "only here");
+
+	// Deleting a module.
+	const Program before = m->getProgram();
+	CHECK((actions(MODULE) == Texts{"Add a module…", "Save a copy of this module…", "Delete My Drum…"}));
+	CHECK(click(removeDrum) && !Library::load().findModule("My Drum"));
+	const Program after = m->getProgram();
+	CHECK(after.module.empty() && after.sound.empty() && after.note == before.note && after.settings == before.settings && labelsOf(after.columns) == labelsOf(before.columns));
+	CHECK(actions(MODULE) == ADD && system::getEntries(Library::deletedFolder()).size() == 1);
+
+	// The panel is deleted in the middle of an edit.
+	m->loadModule(find(PERC));
+	widget->step();
+	APP->event->setSelectedWidget(note);
+	note->setText("last words");
+	widget->step();
+	CHECK(!inFiles("last words"));
+	APP->event->setSelectedWidget(NULL);
+	delete widget;
+	CHECK(savedNote(PERC, "Snare") == "last words");
+}
+
 int main() {
 	const char* temp = getenv("TMPDIR");
 	std::string made = std::string(temp ? temp : "/tmp") + "/drum-cv-test-XXXXXX";
@@ -1273,6 +1730,10 @@ int main() {
 	testLabelsInPatches();
 	testLabelsNotSaved();
 	testLabelPanel();
+	testDeleting();
+	testNoteFiles();
+	testNotes();
+	testMenus();
 	system::removeRecursively(made);
 
 	printf("drum cv module: %d checks passed\n", checks);

@@ -104,23 +104,27 @@ struct RangeMenu : TypingMenu {
 	}
 };
 
-/** Saves the module's settings as a preset. The first press on a name that is
-taken only warns, and the second replaces the preset. */
+const char* const CANT_WRITE = "Couldn't write to Rack's user folder";
+
+/** Adds a preset. The first press on a name that is taken only warns, and the second
+replaces the preset. A new module never replaces one. */
 struct SaveMenu : TypingMenu {
-	bool savesModule = false;
+	enum Kind { NEW_MODULE, MODULE_COPY, SOUND };
+	Kind kind = SOUND;
 	Field* name = nullptr;
 	std::string warnedAbout;
 
-	void build(M* module, bool savesModule) {
+	void build(M* module, Kind kind, const std::string& suggestion = "") {
 		moduleId = module->id;
-		this->savesModule = savesModule;
-		name = addField(savesModule ? "Save labels, ranges and used columns as" : "Save the knobs, rings and note as",
-			savesModule ? module->moduleName() : module->soundName());
-		addButton("Save");
+		this->kind = kind;
+		name = addField(kind == NEW_MODULE ? "Name of the new module"
+			: kind == MODULE_COPY ? "Save labels, ranges and used columns as" : "Save the knobs, rings and note as", suggestion);
+		addButton(verb());
 		APP->event->setSelectedWidget(name);
 	}
+	const char* verb() const { return kind == NEW_MODULE ? "Add" : "Save"; }
 	void step() override {
-		button->text = !warnedAbout.empty() && string::trim(name->text) == warnedAbout ? "Replace" : "Save";
+		button->text = !warnedAbout.empty() && string::trim(name->text) == warnedAbout ? "Replace" : verb();
 		TypingMenu::step();
 	}
 	void accept() override {
@@ -131,20 +135,29 @@ struct SaveMenu : TypingMenu {
 		}
 		std::string typed = string::trim(name->text);
 		bool replace = !typed.empty() && typed == warnedAbout;
-		SaveResult result = savesModule ? saveModule(typed, m->getProgram().columns, replace) : saveSound(typed, m->getProgram(), replace);
+		SaveResult result = kind == NEW_MODULE ? saveModule(typed, defaultColumns(), false)
+			: kind == MODULE_COPY ? saveModule(typed, m->getProgram().columns, replace) : saveSound(typed, m->getProgram(), replace);
 		switch (result) {
 			case SaveResult::SAVED:
-				if (savesModule) m->setPresetNames(typed, typed == m->moduleName() ? m->soundName() : "", false);
+				if (kind == NEW_MODULE) {
+					const Library library = Library::load();
+					if (const ModulePreset* added = library.findModule(typed)) m->loadModule(*added);
+				}
+				else if (kind == MODULE_COPY) m->setPresetNames(typed, typed == m->moduleName() ? m->soundName() : "", false);
 				else m->setPresetNames(m->moduleName(), typed, m->getProgram().ownLabels);
 				close();
 				break;
 			case SaveResult::EXISTS:
+				if (kind == NEW_MODULE) {
+					message->text = "You have a module with this name. Pick another";
+					break;
+				}
 				warnedAbout = typed;
 				message->text = "You have one with this name. Replace it?";
 				break;
 			case SaveResult::IS_FACTORY: message->text = "A factory preset has this name. Pick another"; break;
 			case SaveResult::NO_NAME: message->text = "Type a name"; break;
-			case SaveResult::FAILED: message->text = "Couldn't write to Rack's user folder"; break;
+			case SaveResult::FAILED: message->text = CANT_WRITE; break;
 		}
 	}
 };
@@ -167,12 +180,40 @@ void addPresetItems(ui::Menu* menu, const std::vector<Preset>& presets, const st
 	}
 }
 
-void addSaveItem(ui::Menu* menu, M* module, bool savesModule) {
+void addSaveItem(ui::Menu* menu, M* module, const std::string& text, SaveMenu::Kind kind, const std::string& suggestion = "") {
 	int64_t id = module->id;
-	menu->addChild(new ui::MenuSeparator);
-	menu->addChild(createMenuItem("Save as…", "", [=]() {
-		if (M* m = findModule(id)) createMenu<SaveMenu>()->build(m, savesModule);
+	menu->addChild(createMenuItem(text, "", [=]() {
+		if (M* m = findModule(id)) createMenu<SaveMenu>()->build(m, kind, suggestion);
 	}));
+}
+
+/** Changes a preset file. The menu closes once that worked. Until then the item says
+what is wrong. */
+struct FileItem : ui::MenuItem {
+	/** If there is one, the first click only asks this. */
+	std::string question;
+	std::function<SaveResult()> change;
+	bool asked = false;
+
+	void onAction(const ActionEvent& e) override {
+		if (!question.empty() && !asked) {
+			asked = true;
+			text = question;
+			e.unconsume();
+		}
+		else if (change() == SaveResult::FAILED) {
+			text = std::string(CANT_WRITE) + ". Click to try again";
+			e.unconsume();
+		}
+		else e.consume(this);
+	}
+};
+
+void addFileItem(ui::Menu* menu, const std::string& text, const std::string& question, std::function<SaveResult()> change) {
+	auto* item = createMenuItem<FileItem>(text);
+	item->question = question;
+	item->change = change;
+	menu->addChild(item);
 }
 
 void addProblems(ui::Menu* menu, const Library& library) {
@@ -182,14 +223,34 @@ void addProblems(ui::Menu* menu, const Library& library) {
 	for (const std::string& problem : library.problems) menu->addChild(createMenuLabel(problem));
 }
 
+/** Before a menu reads the files, in case a text is still being edited. */
+void saveTexts(M* module) {
+	module->saveLabels();
+	module->saveNote();
+}
+
 void addModuleItems(ui::Menu* menu, M* module) {
 	int64_t id = module->id;
+	saveTexts(module);
 	Library library = Library::load();
 	addPresetItems<ModulePreset>(menu, library.modules, module->moduleName(), [=](const ModulePreset& preset) {
 		if (M* m = findModule(id)) m->loadModule(preset);
 	});
-	addSaveItem(menu, module, true);
-	const ModulePreset* chosen = library.findModule(module->moduleName());
+	const std::string name = module->moduleName();
+	const ModulePreset* chosen = library.findModule(name);
+	menu->addChild(new ui::MenuSeparator);
+	addSaveItem(menu, module, "Add a module…", SaveMenu::NEW_MODULE);
+	addSaveItem(menu, module, "Save a copy of this module…", SaveMenu::MODULE_COPY, chosen && chosen->factory ? "" : name);
+	if (chosen && !chosen->factory) {
+		const int sounds = chosen->sounds.size();
+		const std::string with = sounds == 0 ? "" : sounds == 1 ? " and its sound" : string::f(" and its %d sounds", sounds);
+		addFileItem(menu, "Delete " + name + "…", "Delete " + name + with + "? Click again", [=]() {
+			SaveResult result = deleteModule(name);
+			M* m = findModule(id);
+			if (m && result == SaveResult::SAVED) m->setPresetNames("", "", true);
+			return result;
+		});
+	}
 	if (chosen && chosen->factory) {
 		const ModulePreset preset = *chosen;
 		menu->addChild(createMenuItem("Restore built-in names", "", [=]() { if (M* m = findModule(id)) m->restoreLabels(preset); },
@@ -208,11 +269,12 @@ void addModuleItems(ui::Menu* menu, M* module) {
 
 void addSoundItems(ui::Menu* menu, M* module) {
 	int64_t id = module->id;
-	const std::string& name = module->moduleName();
+	const std::string name = module->moduleName(), sound = module->soundName();
 	if (name.empty()) {
-		menu->addChild(createMenuLabel("Choose or save a module first"));
+		menu->addChild(createMenuLabel("Choose a module first, or use Add a module… in the MODULE menu"));
 		return;
 	}
+	saveTexts(module);
 	Library library = Library::load();
 	const ModulePreset* preset = library.findModule(name);
 	if (preset && !preset->sounds.empty())
@@ -220,7 +282,29 @@ void addSoundItems(ui::Menu* menu, M* module) {
 			if (M* m = findModule(id)) m->loadSound(sound);
 		});
 	else menu->addChild(createMenuLabel("No sounds for " + name + " yet"));
-	addSaveItem(menu, module, false);
+	menu->addChild(new ui::MenuSeparator);
+	addSaveItem(menu, module, "Add a sound…", SaveMenu::SOUND);
+	const SoundPreset* chosen = preset ? preset->findSound(sound) : nullptr;
+	if (chosen && !chosen->factory) {
+		addFileItem(menu, "Update " + sound, "", [=]() {
+			M* m = findModule(id);
+			return m ? saveSound(sound, m->getProgram(), true) : SaveResult::NO_NAME;
+		});
+		addFileItem(menu, "Delete " + sound + "…", "Delete " + sound + "? Click again", [=]() {
+			SaveResult result = deleteSound(name, sound);
+			M* m = findModule(id);
+			if (m && result == SaveResult::SAVED) m->setPresetNames(name, "", m->getProgram().ownLabels);
+			return result;
+		});
+	}
+	if (chosen && chosen->noteChanged) {
+		const SoundPreset builtIn = *chosen;
+		menu->addChild(createMenuItem("Restore the built-in note", "", [=]() { if (M* m = findModule(id)) m->restoreNote(builtIn); }));
+	}
+	if (module->couldNotSaveNote()) {
+		menu->addChild(new ui::MenuSeparator);
+		menu->addChild(createMenuLabel("Couldn't save the new note, so it is only in this patch"));
+	}
 	addProblems(menu, library);
 }
 
@@ -400,6 +484,7 @@ struct DrumCvWidget : app::ModuleWidget {
 	/** For each mode. In VARIATION the trigger, column 0, has none. */
 	std::vector<VoltsControl*> rings[2];
 	LabelBox* labels[COLUMNS];
+	TextBox* note;
 
 	M* drumModule() { return static_cast<M*>(module); }
 
@@ -487,12 +572,9 @@ struct DrumCvWidget : app::ModuleWidget {
 		update();
 	}
 
-	/** Rack may delete the panel while a label is still being edited. */
-	~DrumCvWidget() { saveLabels(); }
+	/** Rack may delete the panel while a text is still being edited. */
+	~DrumCvWidget() { if (module) saveTexts(drumModule()); }
 
-	void saveLabels() {
-		if (module) drumModule()->saveLabels();
-	}
 	bool isEditingLabel() {
 		return std::find(std::begin(labels), std::end(labels), APP->event->selectedWidget) != std::end(labels);
 	}
@@ -510,7 +592,7 @@ struct DrumCvWidget : app::ModuleWidget {
 			labels[c]->nextField = labels[(c + 1) % COLUMNS];
 			labels[c]->prevField = labels[(c + COLUMNS - 1) % COLUMNS];
 		}
-		auto* note = addArea<TextBox>(NOTE_BOX);
+		note = addArea<TextBox>(NOTE_BOX);
 		note->module = module;
 		note->textId = M::NOTE_TEXT;
 		note->fontSize = DISPLAY_TEXT;
@@ -537,7 +619,8 @@ struct DrumCvWidget : app::ModuleWidget {
 	}
 
 	void step() override {
-		if (!isEditingLabel()) saveLabels();
+		if (module && !isEditingLabel()) drumModule()->saveLabels();
+		if (module && APP->event->selectedWidget != note) drumModule()->saveNote();
 		update();
 		ModuleWidget::step();
 	}

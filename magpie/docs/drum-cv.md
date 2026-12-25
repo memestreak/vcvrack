@@ -12,7 +12,7 @@ sampling it. It is meant for hardware: patch its outputs to
   note under them. Choosing a module loads its first sound. The factory's are
   estimates, to be tuned by ear.
 - **SET BY HAND** says how the drum's own knobs and switches should be. You can
-  type in it.
+  type in it. The note belongs to the chosen sound, see [below](#notes).
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
 - Click a **label** to rename it, up to 8 characters. The name belongs to the
@@ -120,12 +120,48 @@ module came with, in one undo step. It is gray when there is nothing to restore.
 - If the names can't be saved, the MODULE menu says so. They stay in the patch, and
   the next rename tries again.
 
+## Notes
+
+A note you edit is saved with the chosen sound when you leave the note, for a
+built-in sound too, and shows whenever you choose that sound. Undo and redo save it
+too. Only the note is saved: knobs and rings you turned are not.
+
+**Restore the built-in note** in the SOUND menu brings back the note that a built-in
+sound came with, in one undo step. It is there only if you changed that note.
+
+- Without a sound, or with one that isn't on this computer, a note stays in the
+  patch.
+- A patch with another note than the sound's keeps it, until you edit it or choose
+  the sound again.
+- If the note can't be saved, the SOUND menu says so. It stays in the patch, and
+  the next edit tries again.
+
 ## Your own presets
 
-**Save as…** in either menu saves a module or a sound of your own. They are in
-Rack's user folder, in `Magpie/drum-cv`, one file for each module, and the
-MODULE menu opens that folder. A factory preset can't be replaced, and replacing
-one of yours takes a second click. A file that can't be used is listed in the
-menu, with the reason, and left alone.
+In the MODULE menu:
+
+- **Add a module…** asks for a name, and makes a module of your own with ten CVs
+  from 0 to 5 V and no sounds yet. Rename its knobs by clicking the labels.
+- **Save a copy of this module…** saves the labels, ranges and used CVs you see
+  under another name. The sounds aren't copied. For a module of your own, the same
+  name saves new ranges and used CVs, and keeps its sounds.
+- **Delete…** is there for a module of your own, and takes its sounds along. Its
+  file goes to the folder `deleted`, beside the others. To get the module back, move
+  the file out of there.
+
+In the SOUND menu:
+
+- **Add a sound…** saves the knobs, rings and note as a new sound of the chosen
+  module, which can be a built-in one.
+- **Update** saves them over the chosen sound, if it is your own.
+- **Delete…** is there for a sound of your own. It can't be brought back.
+
+Deleting takes a second click, and so does replacing one of yours by typing its
+name. The knobs, labels and note in the patch stay. Built-in modules and sounds can't
+be replaced or deleted.
+
+Your presets are in Rack's user folder, in `Magpie/drum-cv`, one file for each
+module, and the MODULE menu opens that folder. A file that can't be used is listed
+in the menu, with the reason, and left alone.
 
 `src/DrumCvPresets.hpp` describes the files.
