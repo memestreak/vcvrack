@@ -10,7 +10,7 @@ sounds inside Rack.
 
 - **TRIG IN** plays the selected pad, see [below](#playing-a-pad).
 - **TRIG** and **VEL** go to the drum. For hardware, patch them to the
-  trigger's IN and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to DRIFT or both to
+  trigger input and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to DRIFT or both to
   VELOCITY.
 - **AUDIO IN** is the drum's sound. With one cable, in L or R, the takes are mono.
 - **AUDIO OUT** is that sound, and the takes when you play them.

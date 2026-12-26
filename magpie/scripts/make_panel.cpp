@@ -176,7 +176,7 @@ static void write(const std::string& path, float w, float h, const std::string& 
 }
 
 constexpr const char* DIVIDER = "#35312d";
-/** The line around Drum CV's trigger and its touch strip. */
+/** The lines around Drum CV's trigger and its touch strip, and from its knobs to their jacks. */
 constexpr const char* OUTLINE = "#6b6661";
 /** The line above a row of a text box, as on VCV's Audio 8. */
 static std::string divider(Rect box, Rect row) { return rect({box.x, row.y - 0.5f, box.w, 1}, 0, DIVIDER); }
@@ -347,10 +347,12 @@ int main(int argc, char** argv) {
 	p += rect(box, 4, OUTLINE) + rect(inside, corner, "#23201e");
 	// Round at the bottom like the box, and square at the top, where it crosses the box.
 	p += rect(trigOut, corner, plate) + rect({trigOut.x, trigOut.y, trigOut.w, trigOut.h / 2}, 0, plate);
-	label("TRIG", dr::columnX(0), dr::LABELS);
+	label("TRIG", dr::columnX(0), dr::LABELS); // the CVs' names can change, so the module draws them
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
-		label(i ? "CV IN" : "IN", dr::columnX(i), dr::IN_LABELS);
+		// The knob and the jack cover the ends.
+		const float x = dr::columnX(i) - dr::JOIN_WIDTH / 2, above = dr::LABELS - dr::JOIN_GAP, below = dr::LABELS + dr::JOIN_GAP;
+		p += rect({x, dr::KNOBS, dr::JOIN_WIDTH, above - dr::KNOBS}, 0, OUTLINE) + rect({x, below, dr::JOIN_WIDTH, dr::IN_JACKS - below}, 0, OUTLINE);
 		label(i ? std::to_string(i).c_str() : "OUT", dr::columnX(i), i ? dr::OUT_LABELS : dr::TRIG_OUT_LABEL);
 	}
 	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);

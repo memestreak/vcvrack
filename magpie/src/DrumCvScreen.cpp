@@ -104,8 +104,10 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 	};
 	for (int c = 0; c < COLUMNS; c++) {
 		if (columns[c].used) continue;
-		shade(around(columnX(c + 1), KNOBS, COLUMN_WIDTH, COLUMN_WIDTH), PANEL);
-		shade(around(columnX(c + 1), (IN_LABELS - 5 + IN_JACKS + 13) / 2, 30, IN_JACKS + 13 - (IN_LABELS - 5)), PANEL);
+		// The knob and the jack, each with its part of the line. The name between them is faint by itself.
+		const float left = columnX(c + 1) - COLUMN_WIDTH / 2, knobTop = KNOBS - COLUMN_WIDTH / 2, below = LABELS + JOIN_GAP;
+		shade({left, knobTop, COLUMN_WIDTH, LABELS - JOIN_GAP - knobTop}, PANEL);
+		shade({left, below, COLUMN_WIDTH, IN_JACKS + 13 - below}, PANEL);
 		float top = OUT_JACKS - 13, bottom = OUT_LABELS + 5;
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}

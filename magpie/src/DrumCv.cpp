@@ -580,7 +580,7 @@ struct DrumCvWidget : app::ModuleWidget {
 			caption->commandClick = [=]() { module->resetAllAmounts(); };
 			caption->hint = []() { return std::string(RACK_MOD_CTRL_NAME "-click resets all drift and velocity"); };
 			// Under the rest of the column, for its menu.
-			const float top = labelBox(1).y, bottom = IN_LABELS - LABEL_TEXT / 2;
+			const float top = KNOBS - COLUMN_WIDTH / 2, bottom = IN_JACKS - standard::JACK_SIZE / 2;
 			for (int c = 0; c < COLUMNS; c++)
 				addClick(around(columnX(c + 1), (top + bottom) / 2, COLUMN_WIDTH, bottom - top),
 					[=]() { addColumnItems(createMenu(), module, c); }, GLFW_MOUSE_BUTTON_RIGHT);

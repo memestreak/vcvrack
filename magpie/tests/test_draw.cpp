@@ -170,7 +170,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	// is above and below them.
 	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
 	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
-	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::IN_LABELS - dr::LABEL_TEXT / 2);
+	CHECK(dr::KNOBS - RING > dr::TRIGGER_BOX.y + 5 && dr::KNOBS + RING < dr::LABELS - dr::LABEL_TEXT / 2);
 	const float JACK_RADIUS = JACK_SIZE / 2;
 	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
 	CHECK(dr::IN_JACKS + JACK_RADIUS + 5 < dr::OUT_PLATE.y);
@@ -184,7 +184,11 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(std::fabs((strip.x - jackEnd) - (badgeStart - strip.x - strip.w)) < 0.01f);
 	CHECK(strip.x + strip.w + 10 < modeswitch::area(dr::MODE_SWITCH, false).x);
 	checkModeSwitch(dr::MODE_SWITCH, dr::PLAY_HEADING + dr::HEADING_TEXT / 2, dr::PLAY_CAPTIONS, dr::WIDTH);
-	CHECK(dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
+	// Between a knob and its jack is the name, with room for a line above and below it, and the ring doesn't take its clicks.
+	const dr::Rect name = dr::labelBox(1);
+	CHECK(name.y >= dr::KNOBS + dr::COLUMN_WIDTH / 2 && name.y + name.h < dr::IN_JACKS - JACK_RADIUS);
+	CHECK(dr::JOIN_GAP > dr::LABEL_TEXT / 2 && dr::KNOBS + dr::KNOB_RADIUS + 5 < dr::LABELS - dr::JOIN_GAP);
+	CHECK(dr::LABELS + dr::JOIN_GAP + 5 < dr::IN_JACKS - JACK_RADIUS);
 	// The outputs' heading, jacks and labels, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
 	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
@@ -200,7 +204,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	const float around = std::max(JACK_RADIUS, dr::KNOB_RADIUS) + dr::TRIGGER_BOX_LINE + 2;
 	CHECK(dr::TRIGGER_BOX.x + around < dr::columnX(0) && dr::columnX(0) + around < boxEnd);
 	CHECK(boxEnd + 5 < dr::OUT_PLATE.x && boxEnd + 5 < dr::columnX(1) - RING);
-	CHECK(dr::SOUND_HEADING + dr::HEADING_TEXT / 2 < dr::TRIGGER_BOX.y && dr::TRIGGER_BOX.y + 2 < dr::LABELS - dr::LABEL_TEXT / 2);
+	CHECK(dr::SOUND_HEADING + dr::HEADING_TEXT / 2 < dr::TRIGGER_BOX.y && dr::TRIGGER_BOX.y + 5 < dr::KNOBS - dr::KNOB_RADIUS);
 	CHECK(dr::TRIGGER_BOX.y + dr::TRIGGER_BOX.h == dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 	CHECK(dr::TRIGGER_OUT_PLATE.y == dr::OUT_PLATE.y && dr::TRIGGER_OUT_PLATE.y < dr::TRIG_OUT_LABEL - dr::LABEL_TEXT / 2);
 
