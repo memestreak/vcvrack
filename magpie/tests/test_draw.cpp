@@ -146,6 +146,7 @@ static void checkModeSwitch(Point middle, float top, float captions, float panel
 		standard::Rect area = modeswitch::area(middle, velocity);
 		CHECK(area.x + area.w <= panelWidth - 5);
 		CHECK(velocity ? area.x > middle.x + SWITCH_WIDTH / 2 : area.x + area.w < middle.x - SWITCH_WIDTH / 2);
+		CHECK(area.y + area.h < modeswitch::captionArea(middle, captions).y);
 	}
 }
 

@@ -45,6 +45,7 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 		paramQuantities[VOLTS_PARAM + c]->description = click + " resets the amount that its ring shows";
 		for (int first : {VELOCITY_PARAM, VARIATION_PARAM, CV_AMOUNT_PARAM}) paramQuantities[first + c]->description = click + " resets it";
 	}
+	paramQuantities[MODE_PARAM]->description = click + " resets all drift and velocity";
 	paramQuantities[PLAY_PARAM]->description = "Space plays a hit too, with the mouse anywhere over the module";
 	configInput(TRIG_INPUT, "Trigger");
 	configInput(VELOCITY_INPUT, "Velocity");
@@ -366,6 +367,13 @@ void DrumCvModule::resetAmounts(Mode mode) {
 	Program p = getProgram();
 	p.settings = withoutAmounts(p.settings, mode);
 	edit(mode == VARIATION ? "reset all drift" : "reset all velocity", p);
+}
+
+void DrumCvModule::resetAllAmounts() {
+	if (!hasAmounts(VARIATION) && !hasAmounts(VELOCITY)) return; // no empty undo step
+	Program p = getProgram();
+	p.settings = withoutAmounts(withoutAmounts(p.settings, VARIATION), VELOCITY);
+	edit("reset all drift and velocity", p);
 }
 
 void DrumCvModule::resetRing(int column) {

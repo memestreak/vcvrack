@@ -895,11 +895,12 @@ static void testPanel() {
 		const standard::Rect r = modeswitch::area(middle, mode == M::VELOCITY);
 		return math::Vec(r.x + r.w / 2, r.y + r.h / 2);
 	};
-	auto clickAt = [&](math::Vec pos) {
+	auto clickAt = [&](math::Vec pos, int mods = 0) {
 		widget::EventContext context;
 		widget::Widget::ButtonEvent e;
 		e.context = &context;
 		e.pos = pos;
+		e.mods = mods;
 		e.button = GLFW_MOUSE_BUTTON_LEFT;
 		e.action = GLFW_PRESS;
 		widget->Widget::onButton(e);
@@ -971,6 +972,64 @@ static void testPanel() {
 			APP->history->undo();
 			CHECK(m->getSettings() == before);
 		}
+
+	// Cmd-click on a mode's name or badge resets that mode's amounts, whichever mode
+	// shows. On the switch or on VARIATION MODE it resets both. The mode, the knobs and
+	// the CV inputs' amounts stay, and it is one undo step.
+	const math::Vec onSwitch(middle.x, middle.y), onCaption(middle.x, drumcvlayout::PLAY_CAPTIONS);
+	auto badgeOf = [&](M::Mode mode) {
+		const standard::Point p = modeswitch::badge(middle, mode == M::VELOCITY);
+		return math::Vec(p.x, p.y);
+	};
+	auto lettersOf = [&](M::Mode mode) {
+		const standard::Point p = modeswitch::name(middle, mode == M::VELOCITY);
+		return math::Vec(p.x, p.y);
+	};
+	struct Place {
+		math::Vec pos;
+		bool drift, velocity;
+	};
+	const std::vector<Place> places = {
+		{badgeOf(M::VARIATION), true, false}, {lettersOf(M::VARIATION), true, false},
+		{badgeOf(M::VELOCITY), false, true}, {lettersOf(M::VELOCITY), false, true},
+		{onSwitch, true, true}, {onCaption, true, true},
+	};
+	set(m, M::CV_AMOUNT_PARAM + 2, 0.5f);
+	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
+		for (const Place& place : places) {
+			m->setMode(shown);
+			for (int c = 0; c < COLUMNS; c++) {
+				set(m, M::VELOCITY_PARAM + c, 0.5f);
+				set(m, M::VARIATION_PARAM + c, 0.25f);
+			}
+			const Settings before = m->getSettings();
+			Settings expected = before;
+			if (place.drift) expected.variation = {};
+			if (place.velocity) expected.velocity = {};
+			const int steps = APP->history->actionIndex;
+			for (int click = 0; click < 2; click++) { // the second has nothing left to do
+				clickAt(place.pos, RACK_MOD_CTRL);
+				CHECK(m->getSettings() == expected && m->getMode() == shown && m->getCvAmounts()[2] == 0.5f);
+				CHECK(APP->history->actionIndex == steps + 1);
+			}
+			APP->history->undo();
+			CHECK(m->getSettings() == before && m->getMode() == shown);
+			// A plain click resets nothing.
+			if (place.pos.y != onCaption.y) clickAt(place.pos);
+			CHECK(m->getSettings() == before);
+		}
+	set(m, M::CV_AMOUNT_PARAM + 2, 0);
+	// A plain click on VARIATION MODE goes to the panel, which can be dragged there.
+	{
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = onCaption;
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		CHECK(!context.target);
+	}
 
 	// The SOUND menu lists every sound of the module, and each one loads.
 	const ModulePreset bia = *Library::load().findModule("Basimilus Iteritas Alter");
