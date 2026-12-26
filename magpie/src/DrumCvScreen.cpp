@@ -35,13 +35,13 @@ void ringDot(NVGcontext* vg, Point c, float position, NVGcolor color) {
 /** From the knob's voltage to where the hardest hit lands, with a dot there. */
 void drawVelocityRing(NVGcontext* vg, Point c, const Range& range, float volts, float amount) {
 	float end = range.position(volts + amount);
-	if (amount != 0) arc(vg, c, range.position(volts), end, LAVENDER);
-	ringDot(vg, c, end, LAVENDER);
+	if (amount != 0) arc(vg, c, range.position(volts), end, VELOCITY_COLOR);
+	ringDot(vg, c, end, VELOCITY_COLOR);
 }
 
 /** As far as hits can vary, to both sides of the knob's voltage. */
 void drawVariationRing(NVGcontext* vg, Point c, const Range& range, float volts, float amount) {
-	if (amount > 0) arc(vg, c, range.position(volts - amount), range.position(volts + amount), ORANGE);
+	if (amount > 0) arc(vg, c, range.position(volts - amount), range.position(volts + amount), DRIFT_COLOR);
 }
 
 /** From zero at the top to a CV input's amount, with a dot there. */
@@ -85,8 +85,6 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
 	for (int i = 0; i < STRENGTHS; i++) roundButton(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
-	box(vg, VARIATION_MODE, PLATE);
-	box(vg, VELOCITY_MODE, PLATE);
 	for (int c = 0; c < COLUMNS; c++) {
 		const Range& range = columns[c].range;
 		Point center = knob(c + 1);
@@ -114,7 +112,7 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
-	if (!velocityMode) shade({6, VARIATION_MODE.y - 2, VARIATION_MODE.x - 8 - 6, PLAY_CAPTIONS + 5 - (VARIATION_MODE.y - 2)}, PANEL);
+	if (!velocityMode) shade({6, VELOCITY_IN.y - 16, strengthButton(STRENGTHS - 1).x + 18, PLAY_CAPTIONS + 5 - (VELOCITY_IN.y - 16)}, PANEL);
 }
 
 void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
@@ -128,14 +126,9 @@ void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < STRENGTHS; i++) {
 		Point p = strengthButton(i);
-		if (velocityMode) dot(vg, p.x, p.y, buttonFace(STRENGTH_RADIUS), nvgLerpRGBA(LAVENDER, nvgRGB(0xff, 0xff, 0xff), pressed[i]));
+		if (velocityMode) dot(vg, p.x, p.y, buttonFace(STRENGTH_RADIUS), nvgLerpRGBA(VELOCITY_COLOR, nvgRGB(0xff, 0xff, 0xff), pressed[i]));
 		text(vg, rack::string::f("%d", i + 1), p.x, p.y, HEADING_TEXT, NVG_ALIGN_CENTER, velocityMode ? DARK : nvgTransRGBAf(INK, FAINT));
 	}
-	auto key = [&](Rect r, const char* name, bool lit, NVGcolor light) {
-		if (lit) box(vg, r, light);
-		text(vg, name, center(r).x, center(r).y, LABEL_TEXT, NVG_ALIGN_CENTER, lit ? DARK : INK);
-	};
-	key(VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
-	key(VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
+	modeNames(vg, fonts, MODE_SWITCH, velocityMode);
 	nvgRestore(vg);
 }

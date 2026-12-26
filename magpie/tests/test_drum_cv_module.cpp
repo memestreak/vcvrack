@@ -321,7 +321,7 @@ static void testEditing() {
 	// Names: at most 8 characters, whole ones, and shown by Rack too.
 	m->editText(M::LABEL_TEXT, "TÖNEÜÄÖß and more");
 	CHECK(m->getText(M::LABEL_TEXT) == "TÖNEÜÄÖß" && m->getColumn(0).label == "TÖNEÜÄÖß");
-	CHECK(knob->name == "TÖNEÜÄÖß" && velocity->name == "TÖNEÜÄÖß velocity amount" && variation->name == "TÖNEÜÄÖß variation amount");
+	CHECK(knob->name == "TÖNEÜÄÖß" && velocity->name == "TÖNEÜÄÖß velocity amount" && variation->name == "TÖNEÜÄÖß drift amount");
 	history->undo();
 	CHECK(m->getColumn(0).label == "CV 1" && m->outputInfos[M::CV_OUTPUT]->name == "1: CV 1");
 }
@@ -908,7 +908,7 @@ static void testPanel() {
 				return dynamic_cast<ui::MenuItem*>(menu->children.front());
 			};
 			ui::MenuItem* item = rightClick();
-			CHECK(item->text == (mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes") && !item->disabled);
+			CHECK(item->text == (mode == M::VARIATION ? "Reset all drift" : "Reset all velocity changes") && !item->disabled);
 			item->doAction(false);
 			const Settings after = m->getSettings();
 			CHECK(!m->hasAmounts(mode) && m->hasAmounts(mode == M::VARIATION ? M::VELOCITY : M::VARIATION));
@@ -948,7 +948,7 @@ static void testPanel() {
 	int options = 0;
 	for (widget::Widget* child : menu.children) {
 		auto* item = dynamic_cast<ui::MenuItem*>(child);
-		if (!item || item->text != "Add variation in velocity mode") continue;
+		if (!item || item->text != "Add drift in velocity mode") continue;
 		options++;
 		for (bool on : {true, false}) {
 			item->doAction(false);

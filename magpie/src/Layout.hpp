@@ -51,3 +51,17 @@ constexpr float AUDIO_LABELS[2] = {297.5f, 351};
 constexpr float JACK_SIZE = 24, BUTTON_SIZE = 23;
 
 } // namespace standard
+
+/** Around the middle of a mode switch: a badge and a name above it for VELOCITY and
+below it for DRIFT, and what the switch is called at the left. */
+namespace modeswitch {
+
+using standard::Point;
+using standard::Rect;
+
+constexpr float BADGE_AWAY = 18, BADGE_WIDTH = 16, BADGE_HEIGHT = 10.4f, NAME_X = 14, TITLE_X = -40, TITLE_LINES = 4.5f;
+constexpr Point badge(Point middle, bool velocity) { return {middle.x, middle.y + (velocity ? -BADGE_AWAY : BADGE_AWAY)}; }
+/** A click here, on the badge or the name, chooses the mode. */
+constexpr Rect area(Point middle, bool velocity) { return {middle.x - 10, badge(middle, velocity).y - 6.5f, 62, 13}; }
+
+} // namespace modeswitch

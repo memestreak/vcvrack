@@ -1,7 +1,7 @@
 {
   "slug": "Magpie",
   "name": "Magpie Utilities",
-  "version": "2.5.24",
+  "version": "2.5.25",
   "license": "MIT",
   "brand": "Magpie",
   "author": "Jeremy",
@@ -22,7 +22,7 @@
     {
       "slug": "DrumCV",
       "name": "Drum CV",
-      "description": "Plays a drum module with a trigger and up to ten named CVs, each with velocity and random variation, and presets for hardware drums.",
+      "description": "Plays a drum module with a trigger and up to ten named CVs, each with velocity and random drift, and presets for hardware drums.",
       "tags": ["Drum", "Controller", "External"]
     },
     {

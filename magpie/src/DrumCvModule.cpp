@@ -35,7 +35,7 @@ DrumCvModule::DrumCvModule() : TextModule(TEXTS_LEN) {
 	for (int first : {VOLTS_PARAM, VELOCITY_PARAM, VARIATION_PARAM})
 		for (int c = 0; c < COLUMNS; c++)
 			configParam(first + c, 0.f, 1.f, 0.f, "", " V"); // see updateQuantities()
-	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Hits change by", {"Variation", "Velocity"});
+	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Variation mode", {"Drift", "Velocity"});
 	paramQuantities[MODE_PARAM]->randomizeEnabled = false;
 	configButton(PLAY_PARAM, "Play a hit");
 	for (int c = 0; c < COLUMNS; c++) configParam(CV_AMOUNT_PARAM + c, -1.f, 1.f, 0.f, "", "%", 0.f, 100.f)->randomizeEnabled = false;
@@ -156,7 +156,7 @@ DrumCvModule::Mode DrumCvModule::getMode() {
 void DrumCvModule::setMode(Mode mode) {
 	if (mode == getMode()) return;
 	auto* action = new history::ParamChange;
-	action->name = "change what hits change by";
+	action->name = "change variation mode";
 	action->moduleId = id;
 	action->paramId = MODE_PARAM;
 	action->oldValue = getMode();
@@ -177,7 +177,7 @@ struct DrumCvModule::VariesChange : history::ModuleAction {
 void DrumCvModule::setVariesInVelocity(bool varies) {
 	if (varies == velocityVaries) return;
 	auto* action = new VariesChange;
-	action->name = varies ? "add variation in velocity mode" : "leave out variation in velocity mode";
+	action->name = varies ? "add drift in velocity mode" : "leave out drift in velocity mode";
 	action->moduleId = id;
 	action->varies = varies;
 	velocityVaries = varies;
@@ -213,7 +213,7 @@ void DrumCvModule::updateQuantities(int column) {
 	};
 	update(VOLTS_PARAM + column, name, range.low, range.high, range.clamp(0.f));
 	update(VELOCITY_PARAM + column, name + " velocity amount", -range.mostVelocity(), range.mostVelocity(), 0.f);
-	update(VARIATION_PARAM + column, name + " variation amount", 0.f, range.mostVariation(), 0.f);
+	update(VARIATION_PARAM + column, name + " drift amount", 0.f, range.mostVariation(), 0.f);
 	paramQuantities[CV_AMOUNT_PARAM + column]->name = name + " CV amount";
 	inputInfos[CV_INPUT + column]->name = name + " CV";
 	outputInfos[CV_OUTPUT + column]->name = string::f("%d: ", column + 1) + name;
@@ -365,7 +365,7 @@ void DrumCvModule::resetAmounts(Mode mode) {
 	if (!hasAmounts(mode)) return; // no empty undo step
 	Program p = getProgram();
 	p.settings = withoutAmounts(p.settings, mode);
-	edit(mode == VARIATION ? "reset all variation" : "reset all velocity", p);
+	edit(mode == VARIATION ? "reset all drift" : "reset all velocity", p);
 }
 
 void DrumCvModule::resetRing(int column) {
@@ -374,7 +374,7 @@ void DrumCvModule::resetRing(int column) {
 	float& amount = (patched ? p.cvAmounts : varies ? p.settings.variation : p.settings.velocity)[column];
 	if (amount == 0) return; // no empty undo step
 	amount = 0;
-	edit(patched ? "reset CV amount" : varies ? "reset variation" : "reset velocity", p);
+	edit(patched ? "reset CV amount" : varies ? "reset drift" : "reset velocity", p);
 }
 
 void DrumCvModule::restoreLabels(const ModulePreset& preset) {

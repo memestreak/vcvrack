@@ -28,7 +28,7 @@ struct DrumCvModule : TextModule {
 	enum TextId { LABEL_TEXT, NOTE_TEXT = LABEL_TEXT + drumcv::COLUMNS, TEXTS_LEN };
 	static constexpr int SETTLE_MS[3] = {5, 20, 50};
 
-	/** What makes one hit differ from another. In VARIATION, every hit starts
+	/** What makes one hit differ from another. In VARIATION, which the panel calls DRIFT, every hit starts
 	from the knobs, and the velocity amounts wait unused. In VELOCITY, the variation counts
 	only if variesInVelocity(). */
 	enum Mode { VARIATION, VELOCITY };

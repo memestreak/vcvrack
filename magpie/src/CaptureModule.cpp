@@ -15,7 +15,7 @@ constexpr float CaptureModule::SOFTEST_VOLTS[6];
 CaptureModule::CaptureModule() : TextModule(TEXTS_LEN), folder(defaultFolder()) {
 	config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 	configParam(LAYERS_PARAM, 1.f, SLOTS, DEFAULT_LAYERS, "Layers")->snapEnabled = true;
-	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Layers differ by", {"Variation", "Velocity"});
+	configSwitch(MODE_PARAM, 0.f, 1.f, VARIATION, "Variation mode", {"Drift", "Velocity"});
 	for (int i = 0; i < SLOTS; i++) configButton(PAD_PARAM + i, string::f("Pad %d", i + 1));
 	for (engine::ParamQuantity* quantity : paramQuantities) quantity->randomizeEnabled = false;
 	configInput(LEFT_INPUT, "Left/mono audio");
@@ -145,7 +145,7 @@ void CaptureModule::setLayers(int layers) {
 	setParam(LAYERS_PARAM, math::clamp(layers, 1, SLOTS), "change number of layers");
 }
 
-void CaptureModule::setMode(Mode mode) { setParam(MODE_PARAM, mode, "change what layers differ by"); }
+void CaptureModule::setMode(Mode mode) { setParam(MODE_PARAM, mode, "change variation mode"); }
 
 float CaptureModule::nextVelocity(int slot) {
 	return getMode() == VELOCITY ? velocityOf(slot, getLayers(), softestVolts) : HARDEST_VOLTS;

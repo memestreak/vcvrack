@@ -38,7 +38,7 @@ bool CaptureScreen::hasTakes() const {
 
 void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY, layout::CLEAR, layout::SAVE}) box(vg, key, drawing::PLATE);
+	for (Rect key : {layout::FEWER, layout::MORE, layout::CAPTURE, layout::PLAY, layout::CLEAR, layout::SAVE}) box(vg, key, drawing::PLATE);
 	nvgRestore(vg);
 }
 
@@ -72,7 +72,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 		bool chosen = takes[i] && selection.chosen[i];
 		if (chosen) box(vg, slot, nvgTransRGBAf(INK, 0.2f));
 		text(vg, rack::string::f("%d", i + 1), slot.x + 5, slot.y + 8, layout::LABEL_TEXT, NVG_ALIGN_LEFT, faintUnless(used, i == selectedPad ? BLUE : INK));
-		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing || i < newTakes, velocityMode ? LAVENDER : ORANGE));
+		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing || i < newTakes, velocityMode ? VELOCITY_COLOR : DRIFT_COLOR));
 		if (i != active && !chosen && i != selectedPad) continue;
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, slot.x + 0.75f, slot.y + 0.75f, slot.w - 1.5f, slot.h - 1.5f, 2.5f);
@@ -82,12 +82,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	}
 
 	auto key = [&](Rect r, const char* name, NVGcolor color, float offset = 0) { text(vg, name, center(r).x + offset, center(r).y, layout::LABEL_TEXT, NVG_ALIGN_CENTER, color); };
-	auto mode = [&](Rect r, const char* name, bool lit, NVGcolor light) {
-		if (lit) box(vg, r, light);
-		key(r, name, lit ? DARK : INK);
-	};
-	mode(layout::VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
-	mode(layout::VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
+	modeNames(vg, fonts, layout::MODE_SWITCH, velocityMode);
 	key(layout::CAPTURE, recording ? "CANCEL" : "CAPTURE", RED);
 
 	bool works = hasTakes() && !recording;

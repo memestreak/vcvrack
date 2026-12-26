@@ -7,6 +7,7 @@
 #include "DrumCvModule.hpp"
 #include "DrumCvScreen.hpp"
 #include "HitButton.hpp"
+#include "ModeSwitch.hpp"
 #include "Screws.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
@@ -326,7 +327,7 @@ void addColumnItems(ui::Menu* menu, M* module, int column) {
 }
 
 std::string resetText(M::Mode mode) {
-	return mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes";
+	return mode == M::VARIATION ? "Reset all drift" : "Reset all velocity changes";
 }
 
 /** Gray when there is nothing to reset. */
@@ -337,7 +338,7 @@ void addResetItem(ui::Menu* menu, M* module, M::Mode mode) {
 
 void addVariesItem(ui::Menu* menu, M* module) {
 	int64_t id = module->id;
-	menu->addChild(createCheckMenuItem("Add variation in velocity mode", "",
+	menu->addChild(createCheckMenuItem("Add drift in velocity mode", "",
 		[=]() { M* m = findModule(id); return m && m->variesInVelocity(); },
 		[=]() { if (M* m = findModule(id)) m->setVariesInVelocity(!m->variesInVelocity()); }));
 }
@@ -526,14 +527,14 @@ struct DrumCvWidget : app::ModuleWidget {
 				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
 			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 				bool velocity = mode == M::VELOCITY;
-				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);
+				auto* button = addArea<HintArea>(modeswitch::area(MODE_SWITCH, velocity));
 				button->click = [=]() { module->setMode(mode); };
 				button->rightClick = [=]() {
 					ui::Menu* menu = createMenu();
 					addResetItem(menu, module, mode);
 					if (velocity) addVariesItem(menu, module);
 				};
-				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + (velocity ? "\nRight-click to reset, or to add variation" : "\nRight-click to reset"); };
+				button->hint = [=]() { return std::string(velocity ? "Velocity: hits change with their strength" : "Drift: hits vary at random") + (velocity ? "\nRight-click to reset, or to add drift" : "\nRight-click to reset"); };
 			}
 			// Under the rest of the column, for its menu.
 			const float top = labelBox(1).y, bottom = IN_LABELS - LABEL_TEXT / 2;
@@ -541,6 +542,17 @@ struct DrumCvWidget : app::ModuleWidget {
 				addClick(around(columnX(c + 1), (top + bottom) / 2, COLUMN_WIDTH, bottom - top),
 					[=]() { addColumnItems(createMenu(), module, c); }, GLFW_MOUSE_BUTTON_RIGHT);
 		}
+
+		auto* modeSwitch = createParamCentered<ModeSwitch>(Vec(MODE_SWITCH.x, MODE_SWITCH.y), module, M::MODE_PARAM);
+		if (module) {
+			modeSwitch->toggle = [=]() { module->setMode(module->getMode() == M::VELOCITY ? M::VARIATION : M::VELOCITY); };
+			modeSwitch->fillMenu = [=](ui::Menu* menu) {
+				menu->addChild(new ui::MenuSeparator);
+				for (M::Mode mode : {M::VARIATION, M::VELOCITY}) addResetItem(menu, module, mode);
+				addVariesItem(menu, module);
+			};
+		}
+		addParam(modeSwitch);
 
 		// Of each column's rings, only one can be seen and used, see update().
 		for (int c = 0; c < COLUMNS; c++) {

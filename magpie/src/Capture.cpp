@@ -7,6 +7,7 @@
 #include "CaptureModule.hpp"
 #include "CaptureScreen.hpp"
 #include "DragOut.hpp"
+#include "ModeSwitch.hpp"
 #include "Screws.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
@@ -158,8 +159,8 @@ struct CaptureWidget : app::ModuleWidget {
 		if (module) {
 			addClick(FEWER, [=]() { module->setLayers(module->getLayers() - 1); });
 			addClick(MORE, [=]() { module->setLayers(module->getLayers() + 1); });
-			addClick(VARIATION_MODE, [=]() { module->setMode(M::VARIATION); });
-			addClick(VELOCITY_MODE, [=]() { module->setMode(M::VELOCITY); });
+			for (M::Mode mode : {M::VARIATION, M::VELOCITY})
+				addClick(modeswitch::area(MODE_SWITCH, mode == M::VELOCITY), [=]() { module->setMode(mode); });
 			for (int i = 0; i < SLOTS; i++) {
 				const standard::Rect r = slot(i);
 				auto* take = createParam<TakeArea>(Vec(r.x, r.y), module, M::PAD_PARAM + i);
@@ -175,6 +176,10 @@ struct CaptureWidget : app::ModuleWidget {
 				addClick(SAVE, [=]() { module->save(); }),
 			};
 		}
+
+		auto* modeSwitch = createParamCentered<ModeSwitch>(Vec(MODE_SWITCH.x, MODE_SWITCH.y), module, M::MODE_PARAM);
+		if (module) modeSwitch->toggle = [=]() { module->setMode(module->getMode() == M::VELOCITY ? M::VARIATION : M::VELOCITY); };
+		addParam(modeSwitch);
 
 		name = addArea<TextBox>(NAME);
 		name->module = module;

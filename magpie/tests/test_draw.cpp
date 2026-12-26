@@ -67,9 +67,9 @@ struct Part {
 		svg.loadFile("/Applications/VCV Rack 2 Pro.app/Contents/Resources/res/ComponentLibrary/" + name + ".svg");
 		CHECK(svg.handle);
 	}
-	void draw(NVGcontext* vg, float x, float y) {
+	void draw(NVGcontext* vg, float x, float y, bool shadow = true) {
 		math::Vec size = svg.getSize();
-		drawing::dot(vg, x, y + 0.1f * size.y, size.x / 2, nvgRGBAf(0, 0, 0, 0.15f));
+		if (shadow) drawing::dot(vg, x, y + 0.1f * size.y, size.x / 2, nvgRGBAf(0, 0, 0, 0.15f));
 		nvgSave(vg);
 		nvgTranslate(vg, x - size.x / 2, y - size.y / 2);
 		window::svgDraw(vg, svg.handle);
@@ -83,8 +83,25 @@ static void drawScrews(NVGcontext* vg, float width) {
 	for (int i = 0; i < 4; i++) part.draw(vg, screw(i, width).x + SCREW / 2, screw(i, width).y + SCREW / 2);
 }
 
+static void drawModeSwitch(NVGcontext* vg, Point middle, bool velocityMode) {
+	static Part down("CKSS_0"), up("CKSS_1");
+	(velocityMode ? up : down).draw(vg, middle.x, middle.y, false);
+}
+
+/** The switch is clear of its badges, and they are between `top` and `bottom`. */
+static void checkModeSwitch(Point middle, float top, float bottom, float panelWidth) {
+	const float SWITCH_HEIGHT = 20.64f, inner = modeswitch::BADGE_AWAY - modeswitch::BADGE_HEIGHT / 2, outer = modeswitch::BADGE_AWAY + modeswitch::BADGE_HEIGHT / 2;
+	CHECK(inner > SWITCH_HEIGHT / 2 + 1);
+	CHECK(middle.y - outer > top + 3 && middle.y + outer < bottom - 3);
+	for (bool velocity : {false, true}) {
+		standard::Rect area = modeswitch::area(middle, velocity);
+		CHECK(area.x + area.w <= panelWidth - 5);
+		CHECK(velocity ? area.y + area.h < middle.y - SWITCH_HEIGHT / 2 : area.y > middle.y + SWITCH_HEIGHT / 2);
+	}
+}
+
 /** Drum CV with every factory module, one below the other, the Ultra-Perc first,
-in VARIATION on the left and VELOCITY on the right. The second row has cables in
+in DRIFT on the left and VELOCITY on the right. The second row has cables in
 some CV inputs. The first row is also saved as
 two pictures, for the guide, and the second one's left as a third. */
 static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
@@ -110,7 +127,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
-	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
+	CHECK(buttonsEnd + 10 < dr::MODE_SWITCH.x + modeswitch::TITLE_X - 20);
+	checkModeSwitch(dr::MODE_SWITCH, dr::PLAY_HEADING + dr::HEADING_TEXT / 2, dr::SOUND_HEADING - dr::HEADING_TEXT / 2, dr::WIDTH);
 	CHECK(dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
 	// The outputs' heading, jacks and labels, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
@@ -166,6 +184,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			jack.draw(vg, dr::columnX(c), dr::OUT_JACKS);
 		}
 		jack.draw(vg, dr::VELOCITY_IN.x, dr::VELOCITY_IN.y);
+		drawModeSwitch(vg, dr::MODE_SWITCH, screen.velocityMode);
 		drawing::roundButton(vg, dr::columnX(0), dr::KNOBS, dr::KNOB_RADIUS, drawing::ORANGE);
 		screen.drawShade(vg);
 		screen.drawLit(vg, {medium, bold, mono});
@@ -234,6 +253,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
 	const float jacks[] = {cl::OUT_LEFT, cl::OUT_RIGHT, cl::TRIG, cl::VELOCITY, cl::IN_LEFT, cl::IN_RIGHT};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i] - jacks[i - 1] >= JACK_SIZE);
+	checkModeSwitch(cl::MODE_SWITCH, cl::NAME.y + cl::NAME.h, cl::TAKES_HEADING - cl::HEADING_TEXT / 2, cl::WIDTH);
 	CHECK(cl::NAME.y > SCREW && cl::PLATE.y + cl::PLATE.h < HEIGHT - SCREW);
 	CHECK(cl::NAME.y == drumcvlayout::MODULE.y && cl::JACKS == drumcvlayout::OUT_JACKS);
 	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
@@ -265,6 +285,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		screen.drawBody(vg);
 		drawScrews(vg, cl::WIDTH);
 		for (float x : jacks) jack.draw(vg, x, cl::JACKS);
+		drawModeSwitch(vg, cl::MODE_SWITCH, screen.velocityMode);
 		jack.draw(vg, cl::TRIG_IN.x, cl::TRIG_IN.y);
 		screen.drawLit(vg, {medium, bold, mono});
 		TextBox name;

@@ -26,7 +26,7 @@ struct CaptureModule : TextModule {
 	enum OutputId { TRIG_OUTPUT, VELOCITY_OUTPUT, LEFT_OUTPUT, RIGHT_OUTPUT, OUTPUTS_LEN };
 	enum LightId { LIGHTS_LEN };
 	enum TextId { NAME_TEXT, TEXTS_LEN };
-	/** What makes the takes differ. In VARIATION, every hit is at full velocity. */
+	/** What makes the takes differ. In VARIATION, which the panel calls DRIFT, every hit is at full velocity. */
 	enum Mode { VARIATION, VELOCITY };
 	static constexpr const char* UNNAMED = "untitled";
 	static constexpr int SILENCE_DB[5] = {-80, -70, -60, -50, -40};

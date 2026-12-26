@@ -6,7 +6,7 @@ A VCV Rack 2 plugin with four modules:
 - **[CV 8](docs/cv-8.md)**: eight channels of CV each way through any
   channels of an audio device.
 - **[Drum CV](docs/drum-cv.md)**: a trigger and ten named CVs for a hardware
-  drum, with velocity, variation and presets.
+  drum, with velocity, drift and presets.
 - **[Capture](docs/capture.md)**: records a drum's hits, trims them and saves
   them as one-shots for a sampler.
 

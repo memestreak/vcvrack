@@ -252,6 +252,10 @@ int main(int argc, char** argv) {
 		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({width - 8 - w, y - 0.5f, w, 1}, 0, orange);
 	};
 	auto caption = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, dr::CAPTION_TEXT, soft); };
+	auto modeTitle = [&](Point middle) {
+		caption("VARIATION", middle.x + modeswitch::TITLE_X, middle.y - modeswitch::TITLE_LINES);
+		caption("MODE", middle.x + modeswitch::TITLE_X, middle.y + modeswitch::TITLE_LINES);
+	};
 	p = rect({0, 0, dr::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(dr::WIDTH, ink);
 	p += wordmark.centered("DRUM CV", dr::WIDTH / 2, TITLE, 9, soft);
 	p += semi.from("MODULE", dr::MODULE.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + textBox(dr::MODULE);
@@ -264,7 +268,7 @@ int main(int argc, char** argv) {
 	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
 	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
-	caption("HITS CHANGE BY", (dr::VARIATION_MODE.x + dr::VELOCITY_MODE.x + dr::VELOCITY_MODE.w) / 2, dr::PLAY_CAPTIONS);
+	modeTitle(dr::MODE_SWITCH);
 	const Rect box = dr::TRIGGER_BOX;
 	const float edge = dr::TRIGGER_BOX_LINE;
 	p += rect(box, 4, "#6b6661") + rect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, 4 - edge, "#23201e");
@@ -282,8 +286,8 @@ int main(int argc, char** argv) {
 	p = rect({0, 0, cl::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(cl::WIDTH, ink);
 	p += wordmark.centered("CAPTURE", cl::WIDTH / 2, TITLE, 9, soft);
 	p += textBox(cl::NAME) + textBox(cl::LAYERS);
-	caption("LAYERS", cl::LAYERS.x + cl::LAYERS.w / 2, cl::SETTING_CAPTIONS);
-	caption("LAYERS DIFFER BY", (cl::VARIATION_MODE.x + cl::VELOCITY_MODE.x + cl::VELOCITY_MODE.w) / 2, cl::SETTING_CAPTIONS);
+	caption("LAYERS", cl::LAYERS.x + cl::LAYERS.w / 2, cl::LAYERS_CAPTION);
+	modeTitle(cl::MODE_SWITCH);
 	p += bold.centered("TAKES", cl::WIDTH / 2, cl::TAKES_HEADING, cl::HEADING_TEXT, orange);
 	rules(cl::TAKES_HEADING, 48, cl::WIDTH);
 	for (int i = 0; i < 8; i++) p += rect(cl::slot(i), 3, field);

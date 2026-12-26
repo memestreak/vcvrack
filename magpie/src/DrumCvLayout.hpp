@@ -28,7 +28,7 @@ constexpr Point VELOCITY_IN{TRIGGER_X, 95};
 /** The strengths, from the softest. */
 constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 95}; }
 constexpr float STRENGTH_RADIUS = 8;
-constexpr Rect VARIATION_MODE{318, 81, 60, 28}, VELOCITY_MODE{382, 81, 60, 28};
+constexpr Point MODE_SWITCH{384, 103};
 constexpr float PLAY_CAPTIONS = 116;
 
 constexpr float SOUND_HEADING = 136;
