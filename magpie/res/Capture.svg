@@ -10,14 +10,14 @@
 <path fill="#bbb8b6" d="M135.053 12.114 L135.053 5.814 L139.022 5.814 L139.022 6.696 L136.025 6.696 L136.025 8.505 L138.770 8.505 L138.770 9.387 L136.025 9.387 L136.025 11.232 L139.067 11.232 L139.067 12.114 Z"/>
 <linearGradient id="face18" gradientUnits="userSpaceOnUse" x1="0" y1="28.000" x2="0" y2="53.000"><stop offset="0" stop-color="#222222"/><stop offset="1" stop-color="#121212"/></linearGradient>
 <rect x="11.000" y="27.000" width="218.000" height="1" fill="#000000" fill-opacity="0.24"/>
-<rect x="11.000" y="52.000" width="218.000" height="1" fill="#ffffff" fill-opacity="0.25"/>
+<rect x="11.000" y="52.000" width="218.000" height="1" fill="#ffffff" fill-opacity="0.08"/>
 <rect x="8.000" y="28.000" width="224.000" height="24.000" rx="3.000" fill="#0c0c0c"/>
 <rect x="10.000" y="30.000" width="220.000" height="20.000" rx="1.000" fill="url(#face18)"/>
 <rect x="10.000" y="30.000" width="220.000" height="1" fill="#ffffff" fill-opacity="0.2"/>
 <rect x="10.000" y="49.000" width="220.000" height="1" fill="#ffffff" fill-opacity="0.12"/>
 <linearGradient id="face19" gradientUnits="userSpaceOnUse" x1="0" y1="61.000" x2="0" y2="86.000"><stop offset="0" stop-color="#222222"/><stop offset="1" stop-color="#121212"/></linearGradient>
 <rect x="38.000" y="60.000" width="24.000" height="1" fill="#000000" fill-opacity="0.24"/>
-<rect x="38.000" y="85.000" width="24.000" height="1" fill="#ffffff" fill-opacity="0.25"/>
+<rect x="38.000" y="85.000" width="24.000" height="1" fill="#ffffff" fill-opacity="0.08"/>
 <rect x="35.000" y="61.000" width="30.000" height="24.000" rx="3.000" fill="#0c0c0c"/>
 <rect x="37.000" y="63.000" width="26.000" height="20.000" rx="1.000" fill="url(#face19)"/>
 <rect x="37.000" y="63.000" width="26.000" height="1" fill="#ffffff" fill-opacity="0.2"/>
