@@ -45,12 +45,14 @@ constexpr float LABEL_HEIGHT = 16;
 /** The trigger's jack, and one for each CV. */
 constexpr float IN_LABELS = 253, IN_JACKS = 272;
 
-/** Behind the CVs' jacks, not the trigger's. */
+/** Behind the CVs' outputs. The trigger's has a plate of its own, TRIGGER_OUT_PLATE. */
 constexpr Rect OUT_PLATE{47.4f, 293, 394.6f, 68};
 
 /** The line around the trigger's button and jacks. It ends where the plate does. */
 constexpr Rect TRIGGER_BOX{8, 168, 2 * (TRIGGER_X - 8), OUT_PLATE.y + OUT_PLATE.h - 168};
 constexpr float TRIGGER_BOX_LINE = 1;
+/** Fills the bottom of the box, inside its line, from level with the top of the CVs' plate. */
+constexpr Rect TRIGGER_OUT_PLATE{TRIGGER_BOX.x + TRIGGER_BOX_LINE, OUT_PLATE.y, TRIGGER_BOX.w - 2 * TRIGGER_BOX_LINE, OUT_PLATE.h - TRIGGER_BOX_LINE};
 
 /** The CVs' numbers are below their jacks. The trigger's label is above, in line with the heading. */
 constexpr float OUT_HEADING = 303, OUT_JACKS = 325, OUT_LABELS = 346, TRIG_OUT_LABEL = OUT_HEADING;

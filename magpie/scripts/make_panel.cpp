@@ -269,7 +269,11 @@ int main(int argc, char** argv) {
 	caption("VARIATION MODE", dr::MODE_SWITCH.x, dr::PLAY_CAPTIONS);
 	const Rect box = dr::TRIGGER_BOX;
 	const float edge = dr::TRIGGER_BOX_LINE;
-	p += rect(box, 4, "#6b6661") + rect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, 4 - edge, "#23201e");
+	const Rect inside{box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, trigOut = dr::TRIGGER_OUT_PLATE;
+	const float corner = 4 - edge;
+	p += rect(box, 4, "#6b6661") + rect(inside, corner, "#23201e");
+	// Round at the bottom like the box, and square at the top, where it crosses the box.
+	p += rect(trigOut, corner, plate) + rect({trigOut.x, trigOut.y, trigOut.w, trigOut.h / 2}, 0, plate);
 	label("TRIG", dr::columnX(0), dr::LABELS);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
@@ -288,10 +292,10 @@ int main(int argc, char** argv) {
 	p += bold.centered("TAKES", cl::WIDTH / 2, cl::TAKES_HEADING, cl::HEADING_TEXT, orange);
 	rules(cl::TAKES_HEADING, 48, cl::WIDTH);
 	for (int i = 0; i < 8; i++) p += rect(cl::slot(i), 3, field);
-	p += rect(cl::PLATE, 3, plate);
-	caption("TO DRUM", (cl::TRIG + cl::VELOCITY) / 2, cl::GROUP_CAPTIONS);
-	caption("AUDIO IN", (cl::IN_LEFT + cl::IN_RIGHT) / 2, cl::GROUP_CAPTIONS);
-	caption("AUDIO OUT", (cl::OUT_LEFT + cl::OUT_RIGHT) / 2, cl::GROUP_CAPTIONS);
+	p += rect(cl::AUDIO_OUT_PLATE, 3, plate) + rect(cl::TO_DRUM_PLATE, 3, plate);
+	caption("TO DRUM", cl::TO_DRUM_MIDDLE, cl::GROUP_CAPTIONS);
+	caption("AUDIO IN", cl::AUDIO_IN_MIDDLE, cl::GROUP_CAPTIONS);
+	caption("AUDIO OUT", cl::AUDIO_OUT_MIDDLE, cl::GROUP_CAPTIONS);
 	p += semi.from("TRIG IN", cl::TRIG_IN_LABEL, cl::TRIG_IN.y, cl::LABEL_TEXT, ink);
 	label("TRIG", cl::TRIG, cl::JACK_LABELS);
 	label("VEL", cl::VELOCITY, cl::JACK_LABELS);

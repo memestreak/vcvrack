@@ -15,6 +15,8 @@ sounds inside Rack.
 - **AUDIO IN** is the drum's sound. With one cable, in L or R, the takes are mono.
 - **AUDIO OUT** is that sound, and the takes when you play them.
 
+The gray blocks mark the outputs.
+
 ## Recording
 
 - **LAYERS** is how many takes to record next. Changing it leaves the takes you
