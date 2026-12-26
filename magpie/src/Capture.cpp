@@ -41,7 +41,7 @@ void addSlotItems(ui::Menu* menu, M* module, int slot) {
 	menu->addChild(createMenuItem("Record only this take again", "", [=]() { if (M* m = findModule(id)) m->retake(slot); }, !usable));
 }
 
-/** A pad. A click selects it, and plays its take or hits the drum if it is empty. With Shift or Cmd (Ctrl on Windows and Linux) it
+/** A pad. A click selects it, and plays its take, or hits the drum if there are no takes. With Shift or Cmd (Ctrl on Windows and Linux) it
 chooses takes instead, silently. A drag takes the chosen files to another program, or this one alone.
 It is a ParamWidget so that modules such as MIDI-CAT can map a button to it. */
 struct TakeArea : app::ParamWidget {

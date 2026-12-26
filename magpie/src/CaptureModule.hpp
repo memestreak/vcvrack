@@ -64,8 +64,9 @@ struct CaptureModule : TextModule {
 	int activeSlot() const;
 
 	void playTake(int slot);
-	/** Selects a pad and plays its take, or hits the drum if it is empty. Does nothing
-	for an empty one that the next recording leaves empty. */
+	/** Selects a pad and plays its take. Without any takes it hits the drum instead, as
+	the next recording will. An empty pad beside takes does nothing: the hit would sound
+	like the take that was removed from it. */
 	void clickPad(int slot);
 	/** The pad clicked or played last, which TRIG IN plays. */
 	int getSelectedPad() const { return selectedPad; }
@@ -172,7 +173,7 @@ private:
 	bool send(const capture::Playlist& list);
 	bool send(const Message& message);
 	/** Whether a click on this pad does something. */
-	bool isPadUsed(int slot) { return current.takes[slot] || slot < getLayers(); }
+	bool isPadUsed(int slot) { return current.takes[slot] || (!count(current) && slot < getLayers()); }
 	/** Tells the audio thread what the pads play, where that changed. Returns false if it
 	isn't taking all the messages. */
 	bool sendPads();

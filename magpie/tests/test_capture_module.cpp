@@ -348,13 +348,49 @@ static void testRemovingTakes() {
 	CHECK(m->getStatus().text.substr(0, 15) == "Removed 2 takes" && !m->getStatus().warns);
 	m->bringBack();
 	CHECK(takesOf(m) == takes);
+	m->bringBack(); // without them again
+
+	// Their pads are silent now, although the next recording fills them: from a click,
+	// TRIG IN and a MIDI button. The drum isn't hit either.
+	m->inputs[M::TRIG_INPUT].channels = 1;
+	auto isSilent = [&]() {
+		drum.step();
+		bool silent = m->activeSlot() == -1;
+		drum.run(0.3f);
+		return silent && drum.hits == 0;
+	};
+	m->update();
+	drum.step();
+	drum.hits = 0;
+	m->clickPad(3);
+	CHECK(!isSilent() && drum.hits == 0 && m->getSelectedPad() == 3);
+	m->clickPad(1);
+	CHECK(isSilent() && m->getSelectedPad() == 3);
+	m->params[M::PAD_PARAM + 2].setValue(1);
+	CHECK(isSilent() && m->getSelectedPad() == 3);
+	m->params[M::PAD_PARAM + 2].setValue(0);
+	m->removeTakes({3}); // the selected one
+	m->update();
+	drum.step();
+	m->inputs[M::TRIG_INPUT].voltages[0] = 5;
+	CHECK(isSilent());
+	m->inputs[M::TRIG_INPUT].voltages[0] = 0;
+	// Without the last take, they hit the drum again.
+	m->removeTakes({0});
+	m->update();
+	m->clickPad(1);
+	CHECK(!isSilent() && drum.hits == 1);
+	m->bringBack();
+	CHECK(m->getTakes().size() == 1 && m->getTake(0) == takes[0]);
+	drum.capture();
+	const std::vector<TakePtr> newer = takesOf(m);
 
 	// Not while recording.
 	m->pressCapture();
 	m->removeTakes({0});
 	m->pressCapture();
 	drum.finish();
-	CHECK(takesOf(m) == takes);
+	CHECK(takesOf(m) == newer);
 }
 
 static void testShowingWhileRecording() {
