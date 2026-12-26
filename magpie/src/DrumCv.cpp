@@ -7,7 +7,7 @@
 #include "DrumCvModule.hpp"
 #include "DrumCvScreen.hpp"
 #include "HitButton.hpp"
-#include "Jack.hpp"
+#include "Screws.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
 
@@ -517,6 +517,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		using namespace drumcvlayout;
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/DrumCv.svg")));
+		addScrews(this);
 		display = addArea<Display>({0, 0, WIDTH, HEIGHT});
 
 		if (module) {
@@ -556,13 +557,13 @@ struct DrumCvWidget : app::ModuleWidget {
 		button->setRadius(KNOB_RADIUS);
 		button->box.pos = Vec(knob(0).x, knob(0).y).minus(button->box.size.div(2));
 		addParam(button);
-		addInput(createInputCentered<TriggerJack>(Vec(columnX(0), IN_JACKS), module, M::TRIG_INPUT));
+		addInput(createInputCentered<PJ301MPort>(Vec(columnX(0), IN_JACKS), module, M::TRIG_INPUT));
 		for (int c = 0; c < COLUMNS; c++)
-			addInput(createInputCentered<AudioJack>(Vec(columnX(c + 1), IN_JACKS), module, M::CV_INPUT + c));
-		addInput(createInputCentered<VelocityJack>(Vec(VELOCITY_IN.x, VELOCITY_IN.y), module, M::VELOCITY_INPUT));
-		addOutput(createOutputCentered<TriggerJack>(Vec(columnX(0), OUT_JACKS), module, M::TRIG_OUTPUT));
+			addInput(createInputCentered<PJ301MPort>(Vec(columnX(c + 1), IN_JACKS), module, M::CV_INPUT + c));
+		addInput(createInputCentered<PJ301MPort>(Vec(VELOCITY_IN.x, VELOCITY_IN.y), module, M::VELOCITY_INPUT));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(columnX(0), OUT_JACKS), module, M::TRIG_OUTPUT));
 		for (int c = 0; c < COLUMNS; c++)
-			addOutput(createOutputCentered<TriggerJack>(Vec(columnX(c + 1), OUT_JACKS), module, M::CV_OUTPUT + c));
+			addOutput(createOutputCentered<PJ301MPort>(Vec(columnX(c + 1), OUT_JACKS), module, M::CV_OUTPUT + c));
 		addArea<Shade>({0, 0, WIDTH, HEIGHT})->display = display;
 		update();
 	}

@@ -7,7 +7,7 @@
 #include "CaptureModule.hpp"
 #include "CaptureScreen.hpp"
 #include "DragOut.hpp"
-#include "Jack.hpp"
+#include "Screws.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
 
@@ -97,8 +97,44 @@ struct TakeArea : app::ParamWidget {
 };
 
 struct CaptureWidget : app::ModuleWidget {
+	static constexpr double WARNING_SECONDS = 8.0;
 	ScreenWidget<CaptureScreen>* display;
 	TextBox* name;
+	/** CAPTURE, PLAY, CLEAR and SAVE. */
+	std::vector<widget::Widget*> keys;
+	/** Says what the module is doing or did last. */
+	ui::Tooltip* tip = nullptr;
+	std::string lastStatus;
+	double warningEnd = 0;
+
+	~CaptureWidget() { hideTip(); }
+
+	void hideTip() {
+		if (!tip) return;
+		APP->scene->removeChild(tip);
+		delete tip;
+		tip = nullptr;
+	}
+	/** Shows the status below the keys while the mouse is on one of them. A new warning
+	also shows for a while by itself, so that a failure is never silent. */
+	void updateTip(const CaptureModule::StatusLine& status) {
+		if (status.text != lastStatus) {
+			lastStatus = status.text;
+			warningEnd = status.warns ? system::getTime() + WARNING_SECONDS : 0;
+		}
+		bool onKey = std::find(keys.begin(), keys.end(), APP->event->getHoveredWidget()) != keys.end();
+		if (!(onKey && settings::tooltips) && system::getTime() >= warningEnd) {
+			hideTip();
+			return;
+		}
+		if (!tip) {
+			tip = new ui::Tooltip;
+			APP->scene->addChild(tip);
+		}
+		tip->text = status.text;
+		const standard::Rect first = capturelayout::CAPTURE;
+		tip->box.pos = getAbsoluteOffset(Vec(first.x, first.y + first.h + 2)).round();
+	}
 
 	template <class T>
 	T* addArea(standard::Rect r) {
@@ -107,16 +143,17 @@ struct CaptureWidget : app::ModuleWidget {
 		addChild(area);
 		return area;
 	}
-	void addClick(standard::Rect r, std::function<void()> click, int mouseButton = GLFW_MOUSE_BUTTON_LEFT) {
+	ClickArea* addClick(standard::Rect r, std::function<void()> click) {
 		auto* area = addArea<ClickArea>(r);
 		area->click = click;
-		area->mouseButton = mouseButton;
+		return area;
 	}
 
 	CaptureWidget(M* module) {
 		using namespace capturelayout;
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/Capture.svg")));
+		addScrews(this);
 		display = addArea<ScreenWidget<CaptureScreen>>({0, 0, WIDTH, HEIGHT});
 		if (module) {
 			addClick(FEWER, [=]() { module->setLayers(module->getLayers() - 1); });
@@ -131,10 +168,12 @@ struct CaptureWidget : app::ModuleWidget {
 				take->selection = &display->screen.selection;
 				addParam(take);
 			}
-			addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); });
-			addClick(PLAY, [=]() { module->pressPlayAll(); });
-			addClick(CLEAR, [=]() { module->clear(); });
-			addClick(SAVE, [=]() { module->save(); });
+			keys = {
+				addClick(capturelayout::CAPTURE, [=]() { module->pressCapture(); }),
+				addClick(PLAY, [=]() { module->pressPlayAll(); }),
+				addClick(CLEAR, [=]() { module->clear(); }),
+				addClick(SAVE, [=]() { module->save(); }),
+			};
 		}
 
 		name = addArea<TextBox>(NAME);
@@ -145,14 +184,13 @@ struct CaptureWidget : app::ModuleWidget {
 		name->smallestSize = LABEL_TEXT;
 		name->useMono();
 
-		addInput(createInputCentered<TriggerJack>(Vec(TRIG_IN.x, TRIG_IN.y), module, M::TRIG_INPUT));
-		addOutput(createOutputCentered<TriggerJack>(Vec(TRIG, JACKS), module, M::TRIG_OUTPUT));
-		addOutput(createOutputCentered<VelocityJack>(Vec(VELOCITY, JACKS), module, M::VELOCITY_OUTPUT));
-		addInput(createInputCentered<AudioJack>(Vec(IN_LEFT, JACKS), module, M::LEFT_INPUT));
-		addInput(createInputCentered<AudioJack>(Vec(IN_RIGHT, JACKS), module, M::RIGHT_INPUT));
-		addOutput(createOutputCentered<AudioJack>(Vec(OUT_LEFT, JACKS), module, M::LEFT_OUTPUT));
-		addOutput(createOutputCentered<AudioJack>(Vec(OUT_RIGHT, JACKS), module, M::RIGHT_OUTPUT));
-		if (!module) display->screen.status = "Records a drum's hits for a sampler";
+		addInput(createInputCentered<PJ301MPort>(Vec(TRIG_IN.x, TRIG_IN.y), module, M::TRIG_INPUT));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(TRIG, JACKS), module, M::TRIG_OUTPUT));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(VELOCITY, JACKS), module, M::VELOCITY_OUTPUT));
+		addInput(createInputCentered<PJ301MPort>(Vec(IN_LEFT, JACKS), module, M::LEFT_INPUT));
+		addInput(createInputCentered<PJ301MPort>(Vec(IN_RIGHT, JACKS), module, M::RIGHT_INPUT));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(OUT_LEFT, JACKS), module, M::LEFT_OUTPUT));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(OUT_RIGHT, JACKS), module, M::RIGHT_OUTPUT));
 	}
 
 	void step() override {
@@ -173,9 +211,7 @@ struct CaptureWidget : app::ModuleWidget {
 			s.replacing = m->isReplacingAll();
 			s.newTakes = m->countNewTakes();
 			s.playingAll = m->isPlayingAll();
-			M::StatusLine status = m->getStatus();
-			s.status = status.text;
-			s.warns = status.warns;
+			updateTip(m->getStatus());
 		}
 		ModuleWidget::step();
 	}
@@ -204,6 +240,7 @@ struct CaptureWidget : app::ModuleWidget {
 			}));
 		};
 		menu->addChild(new ui::MenuSeparator);
+		menu->addChild(createMenuLabel(m->getStatus().text));
 		menu->addChild(createMenuItem("Bring back previous takes", "", [=]() { if (M* m = findModule(id)) m->bringBack(); }, !m->hasPrevious() || m->isRecording()));
 		menu->addChild(new ui::MenuSeparator);
 		addChoices("Softest velocity", {std::begin(M::SOFTEST_VOLTS), std::end(M::SOFTEST_VOLTS)}, [](float v) { return string::f("%g V", v); },

@@ -3,7 +3,7 @@
 
 #include "plugin.hpp"
 #include "HitButton.hpp"
-#include "Jack.hpp"
+#include "Screws.hpp"
 #include "Layout.hpp"
 #include "PadModule.hpp"
 #include "TextBox.hpp"
@@ -27,22 +27,23 @@ struct PadStripWidget : app::ModuleWidget {
 	PadStripWidget(PadModule* module) {
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/PadStrip.svg")));
+		addScrews(this);
 
 		TextBox* name = addText(module, PadModule::NAME_TEXT, standard::NAME, standard::NAME_SIZE);
 		TextBox* notes = addText(module, PadModule::NOTES_TEXT, standard::NOTES, standard::NOTES_SIZE);
 		name->nextField = name->prevField = notes;
 		notes->nextField = notes->prevField = name;
 
-		addInput(createInputCentered<TriggerJack>(at(standard::TRIG_IN), module, PadModule::TRIG_INPUT));
+		addInput(createInputCentered<PJ301MPort>(at(standard::TRIG_IN), module, PadModule::TRIG_INPUT));
 		addParam(createParamCentered<HitButton>(at(standard::BUTTON), module, PadModule::TRIG_PARAM));
 		for (int i = 0; i < pad::TRIGGER_OUTS; i++)
-			addOutput(createOutputCentered<TriggerJack>(at(standard::TRIG_OUT[i]), module, PadModule::TRIG_OUTPUT + i));
-		addInput(createInputCentered<VelocityJack>(at(standard::VELOCITY_IN), module, PadModule::VELOCITY_INPUT));
+			addOutput(createOutputCentered<PJ301MPort>(at(standard::TRIG_OUT[i]), module, PadModule::TRIG_OUTPUT + i));
+		addInput(createInputCentered<PJ301MPort>(at(standard::VELOCITY_IN), module, PadModule::VELOCITY_INPUT));
 		for (int i = 0; i < pad::VELOCITY_OUTS; i++)
-			addOutput(createOutputCentered<VelocityJack>(at(standard::VELOCITY_OUT[i]), module, PadModule::VELOCITY_OUTPUT + i));
+			addOutput(createOutputCentered<PJ301MPort>(at(standard::VELOCITY_OUT[i]), module, PadModule::VELOCITY_OUTPUT + i));
 		for (int i = 0; i < 2; i++) {
-			addInput(createInputCentered<AudioJack>(at(standard::AUDIO_IN[i]), module, PadModule::LEFT_INPUT + i));
-			addOutput(createOutputCentered<AudioJack>(at(standard::AUDIO_OUT[i]), module, PadModule::LEFT_OUTPUT + i));
+			addInput(createInputCentered<PJ301MPort>(at(standard::AUDIO_IN[i]), module, PadModule::LEFT_INPUT + i));
+			addOutput(createOutputCentered<PJ301MPort>(at(standard::AUDIO_OUT[i]), module, PadModule::LEFT_OUTPUT + i));
 		}
 	}
 };

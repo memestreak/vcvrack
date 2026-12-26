@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Jeremy Ellington
 // SPDX-License-Identifier: MIT
 
-// Writes the panel and jack SVGs. Rack's SVG renderer draws no text, so the
+// Writes the panel SVGs. Rack's SVG renderer draws no text, so the
 // lettering becomes outlines here. Usage: make_panel <font folder> <res folder>
 #include <algorithm>
 #include <cstdio>
@@ -149,8 +149,23 @@ static std::string rect(Rect r, float radius, const char* color) {
 		+ "\" rx=\"" + num(radius) + "\" fill=\"" + color + "\"/>\n";
 }
 
-static std::string circle(float r, const char* color) {
-	return "<circle cx=\"12\" cy=\"12\" r=\"" + num(r) + "\" fill=\"" + color + "\"/>\n";
+/** A box for text with the edge of VCV's own displays: a dark border, thin light
+lines inside it at the top and bottom, and a face that is a little lighter at the top. */
+constexpr float BORDER = 2;
+static std::string textBox(Rect r, float radius = 3) {
+	const float FADE = 25;
+	static int count = 0;
+	std::string id = "face" + std::to_string(++count);
+	auto line = [&](float y, float inset, const char* color, const char* opacity) {
+		return "<rect x=\"" + num(r.x + inset) + "\" y=\"" + num(y) + "\" width=\"" + num(r.w - 2 * inset)
+			+ "\" height=\"1\" fill=\"" + color + "\" fill-opacity=\"" + opacity + "\"/>\n";
+	};
+	std::string s = "<linearGradient id=\"" + id + "\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"" + num(r.y) + "\" x2=\"0\" y2=\"" + num(r.y + FADE)
+		+ "\"><stop offset=\"0\" stop-color=\"#222222\"/><stop offset=\"1\" stop-color=\"#121212\"/></linearGradient>\n";
+	s += line(r.y - 1, radius, "#000000", "0.24") + line(r.y + r.h, radius, "#ffffff", "0.08");
+	s += rect(r, radius, "#0c0c0c");
+	s += rect({r.x + BORDER, r.y + BORDER, r.w - 2 * BORDER, r.h - 2 * BORDER}, 1, ("url(#" + id + ")").c_str());
+	return s + line(r.y + BORDER, BORDER, "#ffffff", "0.2") + line(r.y + r.h - BORDER - 1, BORDER, "#ffffff", "0.12");
 }
 
 static void write(const std::string& path, float w, float h, const std::string& body) {
@@ -158,8 +173,9 @@ static void write(const std::string& path, float w, float h, const std::string& 
 	std::ofstream(path) << "<svg xmlns=\"http://www.w3.org/2000/svg\" " << size << ">\n" << body << "</svg>\n";
 }
 
-static std::string logo(const char* color) {
-	return "<g transform=\"translate(" + num(LOGO.x) + " " + num(LOGO.y) + ") scale(" + num(LOGO.w / 44) + ")\"><path fill=\""
+static std::string drawLogo(float panelWidth, const char* color) {
+	const Rect place = logo(panelWidth);
+	return "<g transform=\"translate(" + num(place.x) + " " + num(place.y) + ") scale(" + num(place.w / 44) + ")\"><path fill=\""
 		+ color + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
 }
 
@@ -172,9 +188,9 @@ int main(int argc, char** argv) {
 	const char *ink = "#e8e8e7", *field = "#090807", *plate = "#403c38", *orange = "#f08a3c", *blue = "#7fb0e6", *lavender = "#b69cf0";
 
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
-	p += logo(ink);
-	p += wordmark.centered("PAD STRIP", 60, LOGO.y + LOGO.h / 2, 9, "#bbb8b6");
-	p += rect(NAME, 3, field) + rect(NOTES, 3, field);
+	p += drawLogo(WIDTH, ink);
+	p += wordmark.centered("PAD STRIP", 60, TITLE, 9, "#bbb8b6");
+	p += textBox(NAME) + textBox(NOTES);
 	auto heading = [&](const char* text, float y, const char* color) {
 		p += bold.centered(text, 60, y, 8, color);
 		p += rect({8, y - 0.5f, 26, 1}, 0, color) + rect({86, y - 0.5f, 26, 1}, 0, color);
@@ -182,25 +198,22 @@ int main(int argc, char** argv) {
 	auto label = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, 7.5f, ink); };
 	heading("TRIGGER", TRIG_HEADING, orange);
 	p += rect(TRIG_PLATE, 3, plate);
-	label("IN", TRIG_IN.x, 122);
-	label("TRIG", BUTTON.x, 160);
-	label("OUT", 84, 122);
+	label("IN", TRIG_IN.x, TRIG_LABELS);
+	label("TRIG", BUTTON.x, BUTTON_LABEL);
+	label("OUT", 84, TRIG_LABELS);
 	heading("VELOCITY", VELOCITY_HEADING, lavender);
 	p += rect(VELOCITY_PLATE, 3, plate);
-	label("IN", VELOCITY_IN.x, 217);
-	label("OUT", VELOCITY_OUT[1].x, 217);
+	label("IN", VELOCITY_IN.x, VELOCITY_LABELS);
+	label("OUT", VELOCITY_OUT[1].x, VELOCITY_LABELS);
 	heading("AUDIO", AUDIO_HEADING, blue);
 	p += rect(AUDIO_PLATE, 3, plate);
-	label("IN", 60, 273);
-	label("OUT", 60, 326);
-	for (float y : {307.5f, 361.5f}) {
+	label("IN", 60, AUDIO_IN_LABEL);
+	label("OUT", 60, AUDIO_OUT_LABEL);
+	for (float y : AUDIO_LABELS) {
 		label("L/MONO", AUDIO_IN[0].x, y);
 		label("R", AUDIO_IN[1].x, y);
 	}
 	write(res + "/PadStrip.svg", WIDTH, HEIGHT, p);
-	for (auto jack : {std::make_pair("Trigger", orange), std::make_pair("Velocity", lavender), std::make_pair("Audio", blue)})
-		write(res + "/Jack" + jack.first + ".svg", JACK_SIZE, JACK_SIZE,
-			circle(11.9f, jack.second) + circle(10.5f, "#aab2ba") + circle(6.3f, "#0c0e10"));
 
 	// CV 8
 	namespace ad = cv8layout;
@@ -212,11 +225,11 @@ int main(int argc, char** argv) {
 		p += bold.centered(text, 90, y, 8, color);
 		p += rect({8, y - 0.5f, 44, 1}, 0, color) + rect({128, y - 0.5f, 44, 1}, 0, color);
 	};
-	p = rect({0, 0, ad::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
-	p += wordmark.centered("CV 8", 90, LOGO.y + LOGO.h / 2, 9, soft);
-	p += rect(ad::AUDIO, 3, field) + rect(ad::RANGES, 3, field);
-	p += rect({8, ad::DEVICE.y - 0.25f, 164, 0.5f}, 0, line) + rect({8, ad::RATE.y - 0.25f, 164, 0.5f}, 0, line);
-	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW}, 0, line);
+	p = rect({0, 0, ad::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(ad::WIDTH, ink);
+	p += wordmark.centered("CV 8", 90, TITLE, 9, soft);
+	p += textBox(ad::AUDIO) + textBox(ad::RANGES);
+	p += rect({8 + BORDER, ad::DEVICE.y - 0.25f, 164 - 2 * BORDER, 0.5f}, 0, line) + rect({8 + BORDER, ad::RATE.y - 0.25f, 164 - 2 * BORDER, 0.5f}, 0, line);
+	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW - BORDER - 1}, 0, line);
 	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, orange) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
 	wideHeading("TO DEVICE", ad::TO_HEADING, orange);
 	wideHeading("FROM DEVICE", ad::FROM_HEADING, blue);
@@ -239,10 +252,10 @@ int main(int argc, char** argv) {
 		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({width - 8 - w, y - 0.5f, w, 1}, 0, orange);
 	};
 	auto caption = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, dr::CAPTION_TEXT, soft); };
-	p = rect({0, 0, dr::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
-	p += wordmark.centered("DRUM CV", dr::WIDTH / 2, LOGO.y + LOGO.h / 2, 9, soft);
-	p += semi.from("MODULE", dr::MODULE.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + rect(dr::MODULE, 3, field);
-	p += semi.from("SOUND", dr::SOUND.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + rect(dr::SOUND, 3, field);
+	p = rect({0, 0, dr::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(dr::WIDTH, ink);
+	p += wordmark.centered("DRUM CV", dr::WIDTH / 2, TITLE, 9, soft);
+	p += semi.from("MODULE", dr::MODULE.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + textBox(dr::MODULE);
+	p += semi.from("SOUND", dr::SOUND.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + textBox(dr::SOUND);
 	p += bold.centered("PLAY", dr::WIDTH / 2, dr::PLAY_HEADING, dr::HEADING_TEXT, orange);
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
 	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
@@ -256,10 +269,10 @@ int main(int argc, char** argv) {
 	const float edge = dr::TRIGGER_BOX_LINE;
 	p += rect(box, 4, "#6b6661") + rect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, 4 - edge, "#23201e");
 	label("TRIG", dr::columnX(0), dr::LABELS);
-	p += rect(dr::NOTE, 3, field);
+	p += textBox(dr::NOTE);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
-		if (i) p += rect(dr::readout(i), 2, field);
+		if (i) p += textBox(dr::readout(i), 2);
 		label(i ? "CV IN" : "IN", dr::columnX(i), dr::IN_LABELS);
 		label(i ? std::to_string(i).c_str() : "OUT", dr::columnX(i), i ? dr::OUT_LABELS : dr::TRIG_OUT_LABEL);
 	}
@@ -267,9 +280,9 @@ int main(int argc, char** argv) {
 
 	// Capture. CaptureScreen draws the rest.
 	namespace cl = capturelayout;
-	p = rect({0, 0, cl::WIDTH, HEIGHT}, 0, "#23201e") + logo(ink);
-	p += wordmark.centered("CAPTURE", cl::WIDTH / 2, LOGO.y + LOGO.h / 2, 9, soft);
-	p += rect(cl::NAME, 3, field) + rect(cl::LAYERS, 3, field) + rect(cl::STATUS, 3, field);
+	p = rect({0, 0, cl::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(cl::WIDTH, ink);
+	p += wordmark.centered("CAPTURE", cl::WIDTH / 2, TITLE, 9, soft);
+	p += textBox(cl::NAME) + textBox(cl::LAYERS);
 	caption("LAYERS", cl::LAYERS.x + cl::LAYERS.w / 2, cl::SETTING_CAPTIONS);
 	caption("LAYERS DIFFER BY", (cl::VARIATION_MODE.x + cl::VELOCITY_MODE.x + cl::VELOCITY_MODE.w) / 2, cl::SETTING_CAPTIONS);
 	p += bold.centered("TAKES", cl::WIDTH / 2, cl::TAKES_HEADING, cl::HEADING_TEXT, orange);

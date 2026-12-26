@@ -20,7 +20,7 @@ struct Fonts {
 	int mono; // Space Mono
 };
 
-const NVGcolor INK = nvgRGB(0xe8, 0xe8, 0xe7), QUIET = nvgRGB(0xbb, 0xb8, 0xb6), ORANGE = nvgRGB(0xf0, 0x8a, 0x3c), LAVENDER = nvgRGB(0xb6, 0x9c, 0xf0), BLUE = nvgRGB(0x7f, 0xb0, 0xe6), AMBER = nvgRGB(0xff, 0xc5, 0x31);
+const NVGcolor INK = nvgRGB(0xe8, 0xe8, 0xe7), QUIET = nvgRGB(0xbb, 0xb8, 0xb6), ORANGE = nvgRGB(0xf0, 0x8a, 0x3c), LAVENDER = nvgRGB(0xb6, 0x9c, 0xf0), BLUE = nvgRGB(0x7f, 0xb0, 0xe6);
 // Magpie's own Play and Stop symbols.
 const NVGcolor GREEN = nvgRGB(0x4c, 0xc4, 0x7a), RED = nvgRGB(0xe8, 0x68, 0x6c);
 const NVGcolor PANEL = nvgRGB(0x23, 0x20, 0x1e), PLATE = nvgRGB(0x40, 0x3c, 0x38), DARK = nvgRGB(0x09, 0x08, 0x07);
@@ -48,6 +48,15 @@ inline void dot(NVGcontext* vg, float x, float y, float radius, NVGcolor color) 
 	nvgCircle(vg, x, y, radius);
 	nvgFillColor(vg, color);
 	nvgFill(vg);
+}
+
+/** How far a round button's face reaches, inside its dark border. */
+constexpr float buttonFace(float radius) { return radius * 0.82f; }
+
+/** A round push button, with a dark border like VCV's own. */
+inline void roundButton(NVGcontext* vg, float x, float y, float radius, NVGcolor color) {
+	dot(vg, x, y, radius, nvgRGB(0, 0, 0));
+	dot(vg, x, y, buttonFace(radius), color);
 }
 
 } // namespace drawing

@@ -90,7 +90,7 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 
 void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (int i = 0; i < STRENGTHS; i++) dot(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
+	for (int i = 0; i < STRENGTHS; i++) roundButton(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
 	box(vg, VARIATION_MODE, PLATE);
 	box(vg, VELOCITY_MODE, PLATE);
 	for (int c = 0; c < COLUMNS; c++) {
@@ -120,7 +120,7 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
-	if (!velocityMode) shade({6, 86, VARIATION_MODE.x - 8 - 6, PLAY_CAPTIONS + 5 - 86}, PANEL);
+	if (!velocityMode) shade({6, VARIATION_MODE.y - 2, VARIATION_MODE.x - 8 - 6, PLAY_CAPTIONS + 5 - (VARIATION_MODE.y - 2)}, PANEL);
 }
 
 std::string DrumCvScreen::readoutText(int column) const {
@@ -151,7 +151,7 @@ void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < STRENGTHS; i++) {
 		Point p = strengthButton(i);
-		if (velocityMode) dot(vg, p.x, p.y, STRENGTH_RADIUS, nvgLerpRGBA(LAVENDER, nvgRGB(0xff, 0xff, 0xff), pressed[i]));
+		if (velocityMode) dot(vg, p.x, p.y, buttonFace(STRENGTH_RADIUS), nvgLerpRGBA(LAVENDER, nvgRGB(0xff, 0xff, 0xff), pressed[i]));
 		text(vg, rack::string::f("%d", i + 1), p.x, p.y, HEADING_TEXT, NVG_ALIGN_CENTER, velocityMode ? DARK : nvgTransRGBAf(INK, FAINT));
 	}
 	auto key = [&](Rect r, const char* name, bool lit, NVGcolor light) {

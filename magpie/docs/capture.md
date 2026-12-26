@@ -43,8 +43,10 @@ interface took to answer. It ends when the sound has been below the silence leve
 or close to the noise, for 0.3 seconds. The menu sets that level and the longest
 length.
 
-The line under the takes warns if one was clipped, or cut off at the longest
-length.
+With the mouse on **CAPTURE**, **PLAY**, **CLEAR** or **SAVE**, a tooltip says what Capture
+is doing or did last. A warning also shows by itself for a few seconds: no sound came in,
+a take was clipped or cut off at the longest length, or saving failed. The right-click menu
+shows the last message too.
 
 ## Playing a pad
 
@@ -92,8 +94,8 @@ How the takes were recorded shows in the names too:
 | **VELOCITY** | `low_tom-v-2` | `low_tom-2-v-1.wav` (the softest hit), `low_tom-2-v-2.wav` and so on |
 
 The number is one more than the highest that this name has so far, counted
-separately for the two kinds. Saving never replaces or removes anything. The line
-under the takes shows the new folder's name.
+separately for the two kinds. Saving never replaces or removes anything. The tooltip
+shows the new folder's name.
 
 Pressing **SAVE** again doesn't make a copy, as long as the takes, the name and the
 folder to save in are the same and the saved folder is still there.

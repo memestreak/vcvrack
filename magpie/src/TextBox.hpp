@@ -27,7 +27,7 @@ struct TextLayout {
 
 /** A plain text box: one font, one size, on the panel's own background. */
 struct TextBox : rack::ui::TextField {
-	static constexpr float PAD_X = 4, PAD_Y = 4;
+	static constexpr float PAD_X = 4, PAD_Y = 4, EDGE = 3;
 
 	TextModule* module = nullptr;
 	int textId = 0;

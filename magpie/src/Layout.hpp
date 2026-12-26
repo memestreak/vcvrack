@@ -13,26 +13,38 @@ struct Rect { float x, y, w, h; };
 
 constexpr float WIDTH = 120, HEIGHT = 380;
 
-constexpr Rect LOGO{8, 5, 13, 13};
-constexpr Rect NAME{8, 23, 104, 28};
-constexpr Rect NOTES{8, 53.5f, 104, 44}; // three lines
+/** The screws are where they are on VCV's own modules: a square of this size in each
+corner, one HP in from the side. Only the title and the logo are between them. */
+constexpr float SCREW = 15;
+constexpr Point screw(int i, float width) { return {i % 2 ? width - 2 * SCREW : SCREW, i < 2 ? 0 : HEIGHT - SCREW}; }
+constexpr float TITLE = 9;
+constexpr float LOGO_SIZE = 11;
+/** At the bottom, in the middle, as the logo is on VCV's modules. */
+constexpr Rect logo(float width) { return {(width - LOGO_SIZE) / 2, HEIGHT - 2 - LOGO_SIZE, LOGO_SIZE, LOGO_SIZE}; }
+
+constexpr Rect NAME{8, 18.5f, 104, 28};
+constexpr Rect NOTES{8, 49, 104, 44}; // three lines
 constexpr float NAME_SIZE = 17;
 // Capitals 7.5 tall and small letters 5.6, against 7.45 and 5.3 in VCV Notes.
 constexpr float NOTES_SIZE = 10.4f;
 
-constexpr float TRIG_HEADING = 105, VELOCITY_HEADING = 204, AUDIO_HEADING = 260;
+constexpr float TRIG_HEADING = 100, VELOCITY_HEADING = 196, AUDIO_HEADING = 251;
 
-constexpr Point TRIG_IN{30, 141}, BUTTON{30, 177};
-constexpr Rect TRIG_PLATE{56, 112, 56, 81};
-constexpr Point TRIG_OUT[4] = {{70.5f, 141}, {97.5f, 141}, {70.5f, 177}, {97.5f, 177}};
+constexpr Point TRIG_IN{30, 135}, BUTTON{30, 170};
+constexpr Rect TRIG_PLATE{56, 107, 56, 79};
+constexpr Point TRIG_OUT[4] = {{70.5f, 135}, {97.5f, 135}, {70.5f, 170}, {97.5f, 170}};
 
-constexpr Point VELOCITY_IN{20.5f, 235};
-constexpr Rect VELOCITY_PLATE{37, 211, 75, 38};
-constexpr Point VELOCITY_OUT[3] = {{50, 235}, {74.5f, 235}, {99, 235}};
+constexpr Point VELOCITY_IN{20.5f, 227};
+constexpr Rect VELOCITY_PLATE{37, 203, 75, 38};
+constexpr Point VELOCITY_OUT[3] = {{50, 227}, {74.5f, 227}, {99, 227}};
 
-constexpr Point AUDIO_IN[2] = {{35, 289}, {85, 289}};
-constexpr Rect AUDIO_PLATE{8, 317, 104, 55};
-constexpr Point AUDIO_OUT[2] = {{35, 343}, {85, 343}};
+constexpr Point AUDIO_IN[2] = {{35, 279}, {85, 279}};
+constexpr Rect AUDIO_PLATE{8, 306.5f, 104, 55};
+constexpr Point AUDIO_OUT[2] = {{35, 332.5f}, {85, 332.5f}};
+
+/** The lettering above and below the jacks. */
+constexpr float TRIG_LABELS = 116, BUTTON_LABEL = 153, VELOCITY_LABELS = 209, AUDIO_IN_LABEL = 263, AUDIO_OUT_LABEL = 315.5f;
+constexpr float AUDIO_LABELS[2] = {297.5f, 351};
 
 constexpr float JACK_SIZE = 24, BUTTON_SIZE = 23;
 
