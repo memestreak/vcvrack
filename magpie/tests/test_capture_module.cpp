@@ -6,6 +6,7 @@
 #include <patch.hpp>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "CaptureLayout.hpp"
 #include "CaptureModule.hpp"
 #include "CaptureScreen.hpp"
 #include "ScreenWidget.hpp"
@@ -898,12 +899,40 @@ static void testPanel() {
 	CHECK(m->getLayers() == 2);
 	click(80, 67);
 	CHECK(m->getLayers() == 3);
-	click(200, 67);
+	auto clickName = [&](M::Mode mode) {
+		const standard::Rect r = modeswitch::area(capturelayout::MODE_SWITCH, mode == M::VELOCITY);
+		click(r.x + r.w / 2, r.y + r.h / 2);
+	};
+	clickName(M::VELOCITY);
 	CHECK(m->getMode() == M::VELOCITY);
-	click(136, 67);
+	clickName(M::VARIATION);
 	CHECK(m->getMode() == M::VARIATION);
+	// The switch between the names: each press is the other mode, as one undo step.
+	const math::Vec middle(capturelayout::MODE_SWITCH.x, capturelayout::MODE_SWITCH.y);
+	app::ParamWidget* modeSwitch = widget->getParam(M::MODE_PARAM);
+	CHECK(modeSwitch && modeSwitch->box.getCenter().minus(middle).norm() < 0.1f);
+	for (M::Mode mode : {M::VELOCITY, M::VARIATION, M::VELOCITY}) {
+		const M::Mode before = m->getMode();
+		const int steps = APP->history->actionIndex;
+		click(middle.x, middle.y);
+		CHECK(m->getMode() == mode && APP->history->actionIndex == steps + 1);
+		APP->history->undo();
+		CHECK(m->getMode() == before);
+		APP->history->redo();
+		CHECK(m->getMode() == mode);
+	}
+	// A double-click doesn't reset it, as it would for Rack's own switches.
+	const int steps = APP->history->actionIndex;
+	modeSwitch->onDoubleClick(widget::Widget::DoubleClickEvent());
+	CHECK(m->getMode() == M::VELOCITY && APP->history->actionIndex == steps);
+	clickName(M::VARIATION);
 	click(50, 252);
 	CHECK(m->isRecording());
+	// While it records, the mode stays.
+	const int recordingSteps = APP->history->actionIndex;
+	click(middle.x, middle.y);
+	clickName(M::VELOCITY);
+	CHECK(m->isRecording() && m->getMode() == M::VARIATION && APP->history->actionIndex == recordingSteps);
 	drum.finish();
 	CHECK(m->getTakes().size() == 3);
 	click(91, 137);
@@ -987,6 +1016,7 @@ int main() {
 	base += "/capture-test-XXXXXX";
 	CHECK(mkdtemp(&base[0]));
 	asset::userDir = base;
+	asset::systemDir = "/Applications/VCV Rack 2 Pro.app/Contents/Resources"; // for the size of Rack's own switch
 
 	contextSet(new Context);
 	APP->engine = new engine::Engine;
