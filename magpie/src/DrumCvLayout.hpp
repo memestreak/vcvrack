@@ -17,38 +17,39 @@ constexpr float WIDTH = 450;
 constexpr float DISPLAY_TEXT = 7.45f / 0.72f, HEADING_TEXT = 8, LABEL_TEXT = 7.5f, CAPTION_TEXT = 6.5f;
 
 constexpr float DISPLAY_CAPTIONS = 21.5f;
-constexpr Rect MODULE{8, 28, 282, 24}, SOUND{298, 28, 144, 24};
+/** One box for all the texts: the two names side by side, and the notes in a row below them. */
+constexpr Rect TEXTS{8, 28, 434, 48};
+constexpr Rect MODULE{TEXTS.x, TEXTS.y, 286, 24}, SOUND{MODULE.x + MODULE.w, TEXTS.y, TEXTS.w - MODULE.w, MODULE.h};
+constexpr Rect NOTE{TEXTS.x, MODULE.y + MODULE.h, TEXTS.w, TEXTS.h - MODULE.h};
+constexpr float NOTE_PAD = 6;
 
 /** The middle of the trigger's column. */
 constexpr float TRIGGER_X = 25;
 
-constexpr float PLAY_HEADING = 69;
+constexpr float PLAY_HEADING = 91;
 /** Above the trigger column. */
-constexpr Point VELOCITY_IN{TRIGGER_X, 95};
+constexpr Point VELOCITY_IN{TRIGGER_X, 117};
 /** The strengths, from the softest. */
-constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 95}; }
+constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 117}; }
 constexpr float STRENGTH_RADIUS = 8;
-constexpr Point MODE_SWITCH{380, 95};
-constexpr float PLAY_CAPTIONS = 116;
+constexpr Point MODE_SWITCH{380, 117};
+constexpr float PLAY_CAPTIONS = 138;
 
-constexpr float SOUND_HEADING = 136;
+constexpr float SOUND_HEADING = 158;
 /** Column 0 is the trigger. The CVs are columns 1 to 10. */
 constexpr float columnX(int column) { return column == 0 ? TRIGGER_X : 28 + 39.4f * column; }
 constexpr float COLUMN_WIDTH = 39;
-constexpr float LABELS = 158, KNOBS = 190;
+constexpr float LABELS = 180, KNOBS = 212;
 constexpr float KNOB_RADIUS = 12.5f, RING_RADIUS = 16.5f, RING_WIDTH = 3, RING_DOT_RADIUS = 2.4f;
 constexpr float LABEL_HEIGHT = 16;
 /** The trigger's jack, and one for each CV. */
-constexpr float IN_LABELS = 231, IN_JACKS = 250;
+constexpr float IN_LABELS = 253, IN_JACKS = 272;
 
 /** Behind the CVs' jacks, not the trigger's. */
 constexpr Rect OUT_PLATE{47.4f, 293, 394.6f, 68};
-/** As wide as the plate below it. */
-constexpr Rect NOTE{OUT_PLATE.x, 267.5f, OUT_PLATE.w, 20};
-constexpr float NOTE_PAD = 6;
 
 /** The line around the trigger's button and jacks. It ends where the plate does. */
-constexpr Rect TRIGGER_BOX{8, 146, 2 * (TRIGGER_X - 8), OUT_PLATE.y + OUT_PLATE.h - 146};
+constexpr Rect TRIGGER_BOX{8, 168, 2 * (TRIGGER_X - 8), OUT_PLATE.y + OUT_PLATE.h - 168};
 constexpr float TRIGGER_BOX_LINE = 1;
 
 /** The CVs' numbers are below their jacks. The trigger's label is above, in line with the heading. */

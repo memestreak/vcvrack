@@ -3,6 +3,7 @@
 
 #pragma once
 #include <rack.hpp>
+#include "SelectAllField.hpp"
 #include "TextModule.hpp"
 
 /** Text laid out in one size, in em as in a design: where each line starts and ends. */
@@ -26,7 +27,7 @@ struct TextLayout {
 };
 
 /** A plain text box: one font, one size, on the panel's own background. */
-struct TextBox : rack::ui::TextField {
+struct TextBox : SelectAllField {
 	static constexpr float PAD_X = 4, PAD_Y = 4, EDGE = 3;
 
 	TextModule* module = nullptr;

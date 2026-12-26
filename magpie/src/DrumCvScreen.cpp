@@ -120,8 +120,7 @@ void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	nvgFontFaceId(vg, fonts.mono);
 	drawDisplay(vg, MODULE, module, "Choose a module");
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
-	nvgFontFaceId(vg, fonts.medium);
-	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT, NVG_ALIGN_LEFT, QUIET);
+	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT * MONO_SCALE, NVG_ALIGN_LEFT, QUIET);
 
 	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < STRENGTHS; i++) {

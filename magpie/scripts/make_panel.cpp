@@ -254,8 +254,10 @@ int main(int argc, char** argv) {
 	auto caption = [&](const char* text, float x, float y) { p += semi.centered(text, x, y, dr::CAPTION_TEXT, soft); };
 	p = rect({0, 0, dr::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(dr::WIDTH, ink);
 	p += wordmark.centered("DRUM CV", dr::WIDTH / 2, TITLE, 9, soft);
-	p += semi.from("MODULE", dr::MODULE.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + textBox(dr::MODULE);
-	p += semi.from("SOUND", dr::SOUND.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft) + textBox(dr::SOUND);
+	p += semi.from("MODULE", dr::MODULE.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft);
+	p += semi.from("SOUND", dr::SOUND.x, dr::DISPLAY_CAPTIONS, dr::CAPTION_TEXT, soft);
+	p += textBox(dr::TEXTS) + divider(dr::TEXTS, dr::NOTE);
+	p += rect({dr::SOUND.x - 0.5f, dr::SOUND.y + BORDER + 1, 1, dr::SOUND.h - BORDER - 1}, 0, DIVIDER);
 	p += bold.centered("PLAY", dr::WIDTH / 2, dr::PLAY_HEADING, dr::HEADING_TEXT, orange);
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
 	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
@@ -269,7 +271,6 @@ int main(int argc, char** argv) {
 	const float edge = dr::TRIGGER_BOX_LINE;
 	p += rect(box, 4, "#6b6661") + rect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, 4 - edge, "#23201e");
 	label("TRIG", dr::columnX(0), dr::LABELS);
-	p += textBox(dr::NOTE);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
 		label(i ? "CV IN" : "IN", dr::columnX(i), dr::IN_LABELS);

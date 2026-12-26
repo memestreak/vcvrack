@@ -171,9 +171,10 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
 	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
 	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::IN_LABELS - dr::LABEL_TEXT / 2);
-	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
+	const float JACK_RADIUS = JACK_SIZE / 2;
 	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
-	CHECK(dr::NOTE.y - (dr::IN_JACKS + JACK_RADIUS) == dr::OUT_PLATE.y - noteEnd && dr::OUT_PLATE.y - noteEnd > 5);
+	CHECK(dr::IN_JACKS + JACK_RADIUS + 5 < dr::OUT_PLATE.y);
+	CHECK(dr::NOTE.y + dr::NOTE.h + 5 < dr::PLAY_HEADING - dr::HEADING_TEXT / 2);
 	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
@@ -239,13 +240,13 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.drawShade(vg);
 		screen.drawLit(vg, {medium, bold, mono});
 
-		auto drawText = [&](TextBox& box, dr::Rect r, const std::string& text, float smallest) {
+		auto drawText = [&](TextBox& box, int font, dr::Rect r, const std::string& text, float smallest) {
 			box.box.size = math::Vec(r.w, r.h);
 			box.text = text;
 			nvgSave(vg);
 			nvgTranslate(vg, r.x, r.y);
-			box.drawText(vg, medium, false);
-			nvgFontFaceId(vg, medium);
+			box.drawText(vg, font, false);
+			nvgFontFaceId(vg, font);
 			TextLayout shown = box.layOut(vg);
 			printf("  %-10s size %.2f, %.1f of %.0f px wide\n", text.c_str(), shown.size, shown.width, r.w - 2 * box.padX);
 			CHECK(shown.width <= r.w - 2 * box.padX + 0.5f && shown.size >= smallest);
@@ -255,18 +256,20 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			TextBox label;
 			label.setUpLabel(c, drumcv::LABEL_LENGTH);
 			label.color.a = preset.columns[c].used ? 1.f : DrumCvScreen::FAINT;
-			drawText(label, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
+			drawText(label, medium, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
 		}
 		TextBox note;
 		note.padX = dr::NOTE_PAD;
 		note.fontSize = dr::DISPLAY_TEXT;
 		note.smallestSize = dr::LABEL_TEXT;
-		drawText(note, dr::NOTE, i / 2 == 2 ? "" : sound.note, dr::DISPLAY_TEXT);
+		note.useMono();
+		const float FULL_SIZE = note.fontSize;
+		drawText(note, mono, dr::NOTE, i / 2 == 2 ? "" : sound.note, FULL_SIZE);
 		for (const drumcv::SoundPreset& other : preset.sounds) {
 			note.text = other.note;
-			nvgFontFaceId(vg, medium);
+			nvgFontFaceId(vg, mono);
 			TextLayout shown = note.layOut(vg);
-			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
+			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= FULL_SIZE);
 		}
 
 		// Names fit, and so does the widest label a person can type.
