@@ -920,6 +920,13 @@ static void testPanel() {
 		APP->history->redo();
 		CHECK(m->getMode() == mode);
 	}
+	// All of the drawn switch is it, and nothing above or below.
+	for (float x : {-10.f, 10.f})
+		for (float y : {-6.5f, 6.5f}) {
+			const M::Mode before = m->getMode();
+			CHECK(clickAt(math::Vec(middle.x + x, middle.y + y)) == modeSwitch && m->getMode() != before);
+		}
+	CHECK(!modeSwitch->box.contains(math::Vec(middle.x, middle.y - 9)) && !modeSwitch->box.contains(math::Vec(middle.x, middle.y + 9)));
 	// A double-click doesn't reset it, as it would for Rack's own switches.
 	modeSwitch->onDoubleClick(widget::Widget::DoubleClickEvent());
 	CHECK(m->getMode() == M::VELOCITY);

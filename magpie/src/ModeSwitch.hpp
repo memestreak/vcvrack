@@ -20,12 +20,17 @@ struct ModeSwitch : CKSS {
 	std::function<void()> toggle;
 	std::function<void(ui::Menu*)> fillMenu;
 
-	ModeSwitch() { box.size = Vec(box.size.y, box.size.x); }
-	/** Not through Rack's framebuffer, which can't be turned. */
+	ModeSwitch() {
+		box.size = Vec(box.size.y, box.size.x);
+		fb->hide(); // the upright picture, with its shadow
+	}
+	/** Not through Rack's framebuffer, which can't be turned. Rack adds its square when the
+	switch is mapped to MIDI. */
 	void draw(const DrawArgs& args) override {
 		engine::ParamQuantity* quantity = getParamQuantity();
 		int frame = quantity && quantity->getValue() > 0.5f ? 1 : 0;
 		drawSideways(args.vg, frames[frame]->handle, box.size.x);
+		CKSS::draw(args);
 	}
 	void onDragStart(const DragStartEvent& e) override {
 		if (e.button == GLFW_MOUSE_BUTTON_LEFT && toggle) toggle();

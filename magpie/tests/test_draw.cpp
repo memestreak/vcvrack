@@ -86,12 +86,54 @@ static void drawScrews(NVGcontext* vg, float width) {
 
 static void drawModeSwitch(NVGcontext* vg, Point middle, bool velocityMode) {
 	static Part down("CKSS_0"), up("CKSS_1");
-	const window::Svg& svg = (velocityMode ? up : down).svg;
+	window::Svg& svg = (velocityMode ? up : down).svg;
 	math::Vec upright = svg.getSize();
 	nvgSave(vg);
 	nvgTranslate(vg, middle.x - upright.y / 2, middle.y - upright.x / 2);
 	drawSideways(vg, svg.handle, upright.y);
 	nvgRestore(vg);
+}
+
+/** The real switch draws what the pictures show, and nothing else, and Rack's square on a
+control that is mapped to MIDI. */
+static void checkRealModeSwitch(NVGcontext* vg) {
+	APP->engine = new engine::Engine;
+	auto* module = new engine::Module;
+	module->config(1, 0, 0);
+	module->configSwitch(0, 0.f, 1.f, 0.f, "Mode", {"Drift", "Velocity"});
+	APP->engine->addModule(module);
+	engine::ParamHandle handle;
+	handle.color = nvgRGB(0xff, 0xff, 0x40);
+	APP->engine->addParamHandle(&handle);
+	const int SCALE = 8, W = 40 * SCALE, H = 30 * SCALE;
+	const Point middle{20, 15};
+	auto pixels = [&](std::function<void()> draw, const char* path) {
+		beginPicture(vg, W, H, SCALE);
+		draw();
+		savePicture(vg, W, H, path);
+		std::vector<unsigned char> all(W * H * 4);
+		glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, all.data());
+		return all;
+	};
+	auto* widget = createParamCentered<ModeSwitch>(Vec(middle.x, middle.y), module, 0);
+	CHECK(widget->box.size.x > 20 && widget->box.size.y == 14);
+	auto drawWidget = [&]() {
+		widget::Widget::DrawArgs args;
+		args.vg = vg;
+		args.clipBox = math::Rect(Vec(), widget->box.size);
+		nvgTranslate(vg, widget->box.pos.x, widget->box.pos.y);
+		widget->draw(args);
+	};
+	for (bool velocity : {false, true}) {
+		APP->engine->setParamValue(module, 0, velocity);
+		widget->step();
+		const auto plain = pixels(drawWidget, velocity ? "build/switch-velocity.png" : "build/switch-drift.png");
+		CHECK(plain == pixels([&]() { drawModeSwitch(vg, middle, velocity); }, "build/switch-expected.png"));
+		APP->engine->updateParamHandle(&handle, module->id, 0);
+		CHECK(plain != pixels(drawWidget, "build/switch-mapped.png"));
+		APP->engine->updateParamHandle(&handle, -1, 0);
+	}
+	delete widget;
 }
 
 /** The switch is clear of its badges, and all of it is between `top` and the captions. */
@@ -331,6 +373,8 @@ int main(int argc, char** argv) {
 	pluginInstance = new Plugin;
 	pluginInstance->path = ".";
 	asset::userDir = "build/no-user-folder"; // only the factory's presets
+	asset::systemDir = "/Applications/VCV Rack 2 Pro.app/Contents/Resources";
+	checkRealModeSwitch(vg);
 
 	auto load = [](const char* file) {
 		auto* svg = new window::Svg;
