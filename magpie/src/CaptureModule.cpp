@@ -362,8 +362,10 @@ void CaptureModule::update() {
 }
 
 bool CaptureModule::isAlreadySaved(const std::string& name) {
-	return !current.savedAs.empty() && current.savedIn == folder && current.savedName == cleanName(name)
-		&& system::isDirectory(system::join(folder, current.savedAs));
+	if (current.savedAs.empty() || current.savedIn != folder || current.savedName != cleanName(name)) return false;
+	std::string path = system::join(folder, current.savedAs);
+	// Up to 2.5.26 a single take got its own folder too. Saving that again sorts it.
+	return count(current) == 1 ? system::isFile(path) : system::isDirectory(path);
 }
 
 SaveResult CaptureModule::save() {

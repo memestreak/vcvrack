@@ -127,6 +127,29 @@ std::string cleanName(const std::string& name) {
 	return clean;
 }
 
+std::string drumFolder(const std::string& cleanName) {
+	static const std::set<std::string> CODES = {
+		"bd", // kick drum
+		"sd", // snare
+		"ss", // side stick or rimshot
+		"cp", // clap
+		"lt", "mt", "ht", // low, mid and high tom
+		"ch", "oh", // closed and open hat
+		"cy", // cymbal
+		"pc", // percussion
+	};
+	std::string found = "misc", part;
+	for (char c : cleanName + "-") {
+		if (c != '-' && c != '_') {
+			part += c;
+			continue;
+		}
+		if (CODES.count(part)) found = part;
+		part.clear();
+	}
+	return found;
+}
+
 /** What comes before a number, for each kind of takes. */
 static std::string numberPrefix(const std::string& name, bool byVelocity) {
 	return name + (byVelocity ? "-v-" : "-");
@@ -164,27 +187,73 @@ static std::string fileName(const std::string& name, const std::string& number, 
 std::vector<std::string> soundFiles(const std::string& folder, const std::string& rawName, const std::string& savedAs, int count, bool byVelocity) {
 	std::string name = cleanName(rawName), prefix = numberPrefix(name, byVelocity);
 	std::vector<std::string> paths;
+	if (count == 1) return {system::join(folder, savedAs)};
 	if (savedAs.compare(0, prefix.size(), prefix)) return paths;
 	for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, fileName(name, savedAs.substr(prefix.size()), byVelocity, i)));
 	return paths;
 }
 
-SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
+static const int SAVE_TRIES = 5;
+
+/** Writes a take at the peak that every saved file has. */
+static bool writeNormalized(const std::string& path, const Take& take) {
 	const float PEAK = std::pow(10.f, -1 / 20.f);
-	const int TRIES = 5;
+	return writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0);
+}
+
+/** A file name that is free in `folder`: up-ss.wav, or else one more than the highest
+number there is, such as up-ss-3.wav. */
+static std::string freeFileName(const std::string& folder, const std::string& name) {
+	const std::string EXTENSION = ".wav", prefix = name + "-";
+	bool taken = system::exists(system::join(folder, name + EXTENSION));
+	int highest = 1; // the one without a number
+	for (const std::string& path : system::getEntries(folder)) {
+		std::string entry = string::lowercase(system::getFilename(path));
+		if (entry == name + EXTENSION) taken = true;
+		if (entry.size() <= EXTENSION.size() || entry.substr(entry.size() - EXTENSION.size()) != EXTENSION) continue;
+		highest = std::max(highest, numberAfter(prefix, entry.substr(0, entry.size() - EXTENSION.size())));
+	}
+	return (taken ? prefix + std::to_string(highest + 1) : name) + EXTENSION;
+}
+
+/** Creates an empty file. Returns false if there is something with that name. */
+static bool reserveFile(const std::string& path) {
+	FILE* file = std::fopen(path.c_str(), "wbx");
+	return file && std::fclose(file) == 0;
+}
+
+static SaveResult saveSingle(const std::string& folder, const std::string& name, const Take& take, std::string& savedAs) {
+	std::string drum = drumFolder(name), drumPath = system::join(folder, drum), incoming = system::join(drumPath, "." + name + ".new");
+	system::createDirectories(drumPath); // false if it is there already
+	if (!system::isDirectory(drumPath)) return SaveResult::FAILED;
+	bool saved = false;
+	if (writeNormalized(incoming, take)) {
+		for (int i = 0; !saved && i < SAVE_TRIES; i++) {
+			std::string file = freeFileName(drumPath, name), target = system::join(drumPath, file);
+			// Renaming replaces a file, so this makes sure that it is only our own.
+			if (!reserveFile(target)) continue;
+			saved = system::rename(incoming, target);
+			if (saved) savedAs = drum + "/" + file;
+			else system::remove(target);
+		}
+	}
+	if (!saved) system::remove(incoming);
+	return saved ? SaveResult::SAVED : SaveResult::FAILED;
+}
+
+SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
 	std::string name = cleanName(rawName);
 	if (name.empty()) return SaveResult::NO_NAME;
 	if (takes.empty()) return SaveResult::NO_TAKES;
+	if (takes.size() == 1) return saveSingle(folder, name, *takes[0], savedAs);
 	std::string prefix = numberPrefix(name, byVelocity), incoming = system::join(folder, "." + name + ".new");
-	for (int i = 0; i < TRIES; i++) {
+	for (int i = 0; i < SAVE_TRIES; i++) {
 		int number = nextNumber(folder, prefix);
 		std::string set = prefix + std::to_string(number), target = system::join(folder, set);
 		system::removeRecursively(incoming);
 		bool written = system::createDirectories(incoming);
 		for (size_t t = 0; written && t < takes.size(); t++) {
-			const Take& take = *takes[t];
-			std::string path = system::join(incoming, fileName(name, std::to_string(number), byVelocity, t));
-			written = writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0);
+			written = writeNormalized(system::join(incoming, fileName(name, std::to_string(number), byVelocity, t)), *takes[t]);
 		}
 		// This fails if another program has put something there by now.
 		if (written && system::rename(incoming, target)) {
