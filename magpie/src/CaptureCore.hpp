@@ -243,7 +243,7 @@ inline Take makeTake(const Recording& r, int channels, float rate) {
 // Choosing
 ////////////////////
 
-/** Which takes are chosen, to drag them together. */
+/** Which takes are chosen, to drag or delete them together. */
 struct Selection {
 	bool chosen[SLOTS] = {};
 	/** Where a range starts: the take clicked last, or -1. */

@@ -277,6 +277,22 @@ void CaptureModule::clear() {
 	say("Cleared. The menu can bring the takes back");
 }
 
+void CaptureModule::removeTakes(const std::vector<int>& slots) {
+	update();
+	if (isRecording()) return;
+	TakeSet next = current;
+	for (int slot : slots) next.takes[slot] = nullptr;
+	int removed = count(current) - count(next);
+	if (!removed) return;
+	// What was saved has more takes than this, so the rest is a new sound.
+	next.saved = false;
+	next.savedIn = next.savedName = next.savedAs = "";
+	send(Playlist()); // stop playing
+	playingAll = false;
+	setTakes(next);
+	say(string::f(removed == 1 ? "Removed %d take. The menu can bring it back" : "Removed %d takes. The menu can bring them back", removed));
+}
+
 void CaptureModule::bringBack() {
 	update();
 	if (isRecording() || !hasPrevious()) return;
