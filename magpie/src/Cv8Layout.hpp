@@ -17,12 +17,12 @@ constexpr float WIDTH = 180;
 // "TO DEVICE" for the line under ours.
 constexpr float DISPLAY_TEXT = 7.45f / 0.72f, STATUS_TEXT = 6.0f / 0.72f;
 
-constexpr float AUDIO_TOP = 18.5f, ROW = 22; // of the audio settings
-constexpr Rect AUDIO{8, AUDIO_TOP, 164, 3 * ROW};
+constexpr float AUDIO_TOP = 18.5f, ROW = 23;
+/** One box, with lines between its rows: three with the audio settings, and one with the channels. */
+constexpr Rect AUDIO{8, AUDIO_TOP, 164, 4 * ROW};
 constexpr Rect DRIVER{8, AUDIO_TOP, 164, ROW}, DEVICE{8, AUDIO_TOP + ROW, 164, ROW};
 constexpr Rect RATE{8, AUDIO_TOP + 2 * ROW, 82, ROW}, BLOCK{90, AUDIO_TOP + 2 * ROW, 82, ROW};
-constexpr Rect RANGES{8, 87.5f, 164, 23};
-constexpr Rect OUT_RANGE{8, 87.5f, 86, 23}, IN_RANGE{94, 87.5f, 78, 23};
+constexpr Rect OUT_RANGE{8, AUDIO_TOP + 3 * ROW, 82, ROW}, IN_RANGE{90, AUDIO_TOP + 3 * ROW, 82, ROW};
 constexpr Point OUT_LABEL{25, 99}, IN_LABEL{106, 99}; // centers
 constexpr float OUT_TEXT = 36, IN_TEXT = 115; // left edges
 constexpr Point STATUS{90, 119.5f};

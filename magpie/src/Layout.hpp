@@ -23,7 +23,9 @@ constexpr float LOGO_SIZE = 11;
 constexpr Rect logo(float width) { return {(width - LOGO_SIZE) / 2, HEIGHT - 2 - LOGO_SIZE, LOGO_SIZE, LOGO_SIZE}; }
 
 constexpr Rect NAME{8, 18.5f, 104, 28};
-constexpr Rect NOTES{8, 49, 104, 44}; // three lines
+constexpr Rect NOTES{8, NAME.y + NAME.h, 104, 46.5f}; // three lines
+/** Both in one box, with a line between them. */
+constexpr Rect TEXTS{NAME.x, NAME.y, NAME.w, NAME.h + NOTES.h};
 constexpr float NAME_SIZE = 17;
 // Capitals 7.5 tall and small letters 5.6, against 7.45 and 5.3 in VCV Notes.
 constexpr float NOTES_SIZE = 10.4f;

@@ -169,6 +169,10 @@ static void write(const std::string& path, float w, float h, const std::string& 
 	std::ofstream(path) << "<svg xmlns=\"http://www.w3.org/2000/svg\" " << size << ">\n" << body << "</svg>\n";
 }
 
+constexpr const char* DIVIDER = "#35312d";
+/** The line above a row of a text box, as on VCV's Audio 8. */
+static std::string divider(Rect box, Rect row) { return rect({box.x, row.y - 0.5f, box.w, 1}, 0, DIVIDER); }
+
 static std::string drawLogo(float panelWidth, const char* color) {
 	const Rect place = logo(panelWidth);
 	return "<g transform=\"translate(" + num(place.x) + " " + num(place.y) + ") scale(" + num(place.w / 44) + ")\"><path fill=\""
@@ -186,7 +190,7 @@ int main(int argc, char** argv) {
 	std::string p = rect({0, 0, WIDTH, HEIGHT}, 0, "#23201e");
 	p += drawLogo(WIDTH, ink);
 	p += wordmark.centered("PAD STRIP", 60, TITLE, 9, "#bbb8b6");
-	p += textBox(NAME) + textBox(NOTES);
+	p += textBox(TEXTS) + divider(TEXTS, NOTES);
 	auto heading = [&](const char* text, float y, const char* color) {
 		p += bold.centered(text, 60, y, 8, color);
 		p += rect({8, y - 0.5f, 26, 1}, 0, color) + rect({86, y - 0.5f, 26, 1}, 0, color);
@@ -213,7 +217,7 @@ int main(int argc, char** argv) {
 
 	// CV 8
 	namespace ad = cv8layout;
-	const char *line = "#35312d", *soft = "#bbb8b6";
+	const char *soft = "#bbb8b6";
 	auto dot = [](float x, float y, float r, const char* color) {
 		return "<circle cx=\"" + num(x) + "\" cy=\"" + num(y) + "\" r=\"" + num(r) + "\" fill=\"" + color + "\"/>\n";
 	};
@@ -223,9 +227,9 @@ int main(int argc, char** argv) {
 	};
 	p = rect({0, 0, ad::WIDTH, HEIGHT}, 0, "#23201e") + drawLogo(ad::WIDTH, ink);
 	p += wordmark.centered("CV 8", 90, TITLE, 9, soft);
-	p += textBox(ad::AUDIO) + textBox(ad::RANGES);
-	p += rect({8 + BORDER, ad::DEVICE.y - 0.25f, 164 - 2 * BORDER, 0.5f}, 0, line) + rect({8 + BORDER, ad::RATE.y - 0.25f, 164 - 2 * BORDER, 0.5f}, 0, line);
-	p += rect({ad::BLOCK.x - 0.25f, ad::BLOCK.y, 0.5f, ad::ROW - BORDER - 1}, 0, line);
+	p += textBox(ad::AUDIO);
+	for (const Rect& row : {ad::DEVICE, ad::RATE, ad::OUT_RANGE}) p += divider(ad::AUDIO, row);
+	p += rect({ad::BLOCK.x - 0.5f, ad::BLOCK.y, 1, 2 * ad::ROW - BORDER - 1}, 0, DIVIDER);
 	p += bold.centered("OUT", ad::OUT_LABEL.x, ad::OUT_LABEL.y, 8, orange) + bold.centered("IN", ad::IN_LABEL.x, ad::IN_LABEL.y, 8, blue);
 	wideHeading("TO DEVICE", ad::TO_HEADING, orange);
 	wideHeading("FROM DEVICE", ad::FROM_HEADING, blue);
