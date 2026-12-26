@@ -107,15 +107,14 @@ static void testPlaying() {
 	CHECK(near(cv(m, 0), 2) && near(cv(m, 9), 2.9f) && trigger(m) == 0 && m->lights[M::HIT_LIGHT].getBrightness() == 0);
 
 	// VARIATION: always the knobs alone, whatever the VELOCITY jack says. The touch
-	// strip does nothing, not even later.
+	// strip plays the same anywhere, and sets no strength.
 	CHECK(nearAll(playJack(m, 5, 0), knob) && nearAll(playJack(m, 5, 5), knob));
 	CHECK(nearAll(play(m, 5, [&]() { pressButton(m); }), knob));
 	for (float strength : {0.f, 0.4f, 1.f}) {
-		m->playStrength(strength);
+		CHECK(nearAll(play(m, 5, [&]() { m->playStrength(strength); }), knob));
 		m->setStrength(strength);
-		CHECK(secondsToTrigger(m) == -1);
+		CHECK(secondsToTrigger(m) == -1 && m->getStrength() == 1);
 	}
-	m->playStrength(0.4f);
 	m->setMode(M::VELOCITY);
 	CHECK(secondsToTrigger(m) == -1 && m->getStrength() == 1);
 
@@ -850,7 +849,10 @@ static void testStrip(M* m, app::ModuleWidget* widget) {
 	};
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
 	m->setMode(M::VARIATION);
-	CHECK(press(middle, y) && secondsToTrigger(m) == -1 && m->getStrength() == 1);
+	for (float x : {strip.x + 1, middle, right - 1}) {
+		play(m, 5, [&]() { press(x, y)->onDragMove(widget::Widget::DragMoveEvent()); });
+		CHECK(m->getStrength() == 1);
+	}
 	m->setMode(M::VELOCITY);
 	for (float x : {strip.x + 1, strip.x + 60, middle, right - 1})
 		for (float inside : {-7.f, 0.f, 7.f}) {

@@ -20,6 +20,7 @@
 #include "CaptureLayout.hpp"
 
 using namespace standard;
+namespace dr = drumcvlayout;
 
 static std::string num(float v) {
 	char s[32];
@@ -175,6 +176,8 @@ static void write(const std::string& path, float w, float h, const std::string& 
 }
 
 constexpr const char* DIVIDER = "#35312d";
+/** The line around Drum CV's trigger and its touch strip. */
+constexpr const char* OUTLINE = "#6b6661";
 /** The line above a row of a text box, as on VCV's Audio 8. */
 static std::string divider(Rect box, Rect row) { return rect({box.x, row.y - 0.5f, box.w, 1}, 0, DIVIDER); }
 
@@ -215,7 +218,7 @@ static std::vector<Point> magpie() {
 /** Drum CV's touch strip: three rows of magpies that face right and left in turn, as
 closely packed as they go. Their eyes are copper contacts. */
 static std::string touchStrip(Rect strip) {
-	const float EDGE = 1.7f, SCALE = (strip.h - 2 * EDGE) / 45.5f;
+	const float EDGE = 2.3f, SCALE = (strip.h - 2 * EDGE) / 45.5f;
 	// In the magpie's own units: from one bird to the next, from one row to the next, and how far the rows
 	// that face left are moved.
 	const float STEP = 14.4f, ROW = 14.45f, SHIFT = 5.53f, TOP = 3.05f;
@@ -244,8 +247,9 @@ static std::string touchStrip(Rect strip) {
 			circle(eyeX - 0.2f * SCALE, eyeY - 0.25f * SCALE, 0.4f, "#f3ac77");
 		}
 	}
-	const Rect line{strip.x + 0.55f, strip.y + 0.55f, strip.w - 1.1f, strip.h - 1.1f}, inside{line.x + 0.5f, line.y + 0.5f, line.w - 1, line.h - 1};
-	return rect(strip, 3, "#000000") + rect(line, 2.45f, "#3a3632") + rect(inside, 1.95f, "#0b0a09") + birds + eyes;
+	const float LINE = dr::TRIGGER_BOX_LINE;
+	const Rect inside{strip.x + LINE, strip.y + LINE, strip.w - 2 * LINE, strip.h - 2 * LINE};
+	return rect(strip, 3, OUTLINE) + rect(inside, 3 - LINE, "#0b0a09") + birds + eyes;
 }
 
 int main(int argc, char** argv) {
@@ -315,7 +319,6 @@ int main(int argc, char** argv) {
 	write(res + "/Cv8.svg", ad::WIDTH, HEIGHT, p);
 
 	// Drum CV. DrumCvScreen draws the rest.
-	namespace dr = drumcvlayout;
 	auto rules = [&](float y, float gap, float width) { // beside a heading `gap` wide
 		float w = (width - gap) / 2 - 8;
 		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({width - 8 - w, y - 0.5f, w, 1}, 0, orange);
@@ -341,7 +344,7 @@ int main(int argc, char** argv) {
 	const float edge = dr::TRIGGER_BOX_LINE;
 	const Rect inside{box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, trigOut = dr::TRIGGER_OUT_PLATE;
 	const float corner = 4 - edge;
-	p += rect(box, 4, "#6b6661") + rect(inside, corner, "#23201e");
+	p += rect(box, 4, OUTLINE) + rect(inside, corner, "#23201e");
 	// Round at the bottom like the box, and square at the top, where it crosses the box.
 	p += rect(trigOut, corner, plate) + rect({trigOut.x, trigOut.y, trigOut.w, trigOut.h / 2}, 0, plate);
 	label("TRIG", dr::columnX(0), dr::LABELS);

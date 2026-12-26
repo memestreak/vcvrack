@@ -87,7 +87,10 @@ void DrumCvModule::setStrength(float to) {
 }
 
 void DrumCvModule::playStrength(float to) {
-	if (getMode() != VELOCITY) return;
+	if (getMode() == VARIATION) {
+		playHit();
+		return;
+	}
 	setStrength(to);
 	strengthRequested = strength.load();
 }

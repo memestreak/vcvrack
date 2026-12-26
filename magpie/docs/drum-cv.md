@@ -74,6 +74,8 @@ amount that shows, drift or velocity, to 0. The knob stays where it is. Cmd-drag
 
 ![Hits that change by velocity](drum-cv-velocity.png)
 
+In DRIFT, a click anywhere on the touch strip plays a hit, as **TRIG** does.
+
 In VELOCITY, click the touch strip to play a hit, softer toward the left and harder
 toward the right. Hold the button and drag to change the strength without playing. The
 strip's tooltip shows the strength under the mouse, and the one that the trigger button

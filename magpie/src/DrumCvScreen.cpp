@@ -109,8 +109,12 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		float top = OUT_JACKS - 13, bottom = OUT_LABELS + 5;
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
-	// The touch strip and the velocity jack, with their captions.
-	if (!velocityMode) shade({6, VELOCITY_IN.y - 16, STRENGTH_STRIP.x + STRENGTH_STRIP.w + 2 - 6, PLAY_CAPTIONS + 5 - (VELOCITY_IN.y - 16)}, PANEL);
+	// The velocity jack, and the captions of it and the touch strip. The strip itself still plays.
+	if (!velocityMode) {
+		const float top = VELOCITY_IN.y - 16, captions = PLAY_CAPTIONS - 5, bottom = PLAY_CAPTIONS + 5;
+		shade({6, top, STRENGTH_STRIP.x - 10 - 6, bottom - top}, PANEL);
+		shade({STRENGTH_STRIP.x - 2, captions, STRENGTH_STRIP.w + 4, bottom - captions}, PANEL);
+	}
 }
 
 void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {

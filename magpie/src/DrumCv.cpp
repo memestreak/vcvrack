@@ -390,8 +390,8 @@ struct HintArea : ClickArea {
 	}
 };
 
-/** The touch strip, which the panel shows. A press plays a hit, harder toward the right.
-Dragging then changes the strength for the next hit without playing. */
+/** The touch strip, which the panel shows. A press plays a hit. In VELOCITY it is harder
+toward the right, and dragging then changes the strength for the next hit without playing. */
 struct StrengthStrip : HintArea {
 	M* module = nullptr;
 	/** Where the mouse is, from the panel's left edge. */
@@ -399,7 +399,7 @@ struct StrengthStrip : HintArea {
 
 	StrengthStrip() {
 		hint = [this]() -> std::string {
-			if (module->getMode() != M::VELOCITY) return "Strength: only in velocity mode";
+			if (module->getMode() != M::VELOCITY) return "Click to play a hit";
 			return string::f("Strength %.0f%%\nClick to play, drag to change it without playing\nTRIG and Space play %.0f%%",
 				100 * drumcvlayout::strengthAt(mouse), 100 * module->getStrength());
 		};

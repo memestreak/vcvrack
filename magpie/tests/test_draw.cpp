@@ -180,6 +180,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < strip.x);
 	CHECK(std::fabs(strip.y + strip.h / 2 - dr::VELOCITY_IN.y) < 0.01f);
 	CHECK(strip.y > dr::PLAY_HEADING + dr::HEADING_TEXT / 2 + 5 && strip.y + strip.h + 5 < dr::PLAY_CAPTIONS - dr::CAPTION_TEXT / 2);
+	const float jackEnd = dr::VELOCITY_IN.x + JACK_RADIUS, badgeStart = modeswitch::badge(dr::MODE_SWITCH, false).x - modeswitch::BADGE_WIDTH / 2;
+	CHECK(std::fabs((strip.x - jackEnd) - (badgeStart - strip.x - strip.w)) < 0.01f);
 	CHECK(strip.x + strip.w + 10 < modeswitch::area(dr::MODE_SWITCH, false).x);
 	checkModeSwitch(dr::MODE_SWITCH, dr::PLAY_HEADING + dr::HEADING_TEXT / 2, dr::PLAY_CAPTIONS, dr::WIDTH);
 	CHECK(dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);

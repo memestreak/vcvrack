@@ -45,7 +45,7 @@ struct DrumCvModule : TextModule {
 	/** This is one undo step. */
 	void setMode(Mode mode);
 	/** Plays a hit from 0, the softest, to 1, the hardest, and remembers its strength as
-	setStrength() does. Does nothing in VARIATION. */
+	setStrength() does. In VARIATION it is a hit like the trigger button's. */
 	void playStrength(float strength);
 	/** Sets how hard the trigger button and playHit() hit in VELOCITY, unless a cable in the
 	VELOCITY jack does. It starts as the hardest, and patches don't save it, because the

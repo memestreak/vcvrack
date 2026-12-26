@@ -29,8 +29,12 @@ constexpr float TRIGGER_X = 25;
 constexpr float PLAY_HEADING = 91;
 /** Above the trigger column. */
 constexpr Point VELOCITY_IN{TRIGGER_X, 117};
+constexpr Point MODE_SWITCH{380, 117};
 /** The touch strip, from the softest hit at the left to the hardest at the right. */
-constexpr Rect STRENGTH_STRIP{59, VELOCITY_IN.y - 8.7f, 242, 17.4f};
+constexpr float STRENGTH_STRIP_WIDTH = 243.2f, STRENGTH_STRIP_HEIGHT = 18.6f;
+/** Halfway between the VELOCITY jack and DRIFT's badge. */
+constexpr float STRENGTH_STRIP_X = (VELOCITY_IN.x + standard::JACK_SIZE / 2 + modeswitch::badge(MODE_SWITCH, false).x - modeswitch::BADGE_WIDTH / 2) / 2;
+constexpr Rect STRENGTH_STRIP{STRENGTH_STRIP_X - STRENGTH_STRIP_WIDTH / 2, VELOCITY_IN.y - STRENGTH_STRIP_HEIGHT / 2, STRENGTH_STRIP_WIDTH, STRENGTH_STRIP_HEIGHT};
 /** This close to an end of the strip, a hit is the softest or the hardest. */
 constexpr float STRENGTH_STRIP_END = 4;
 /** The strength of a hit at this place on the strip, from 0 to 1. */
@@ -38,7 +42,6 @@ constexpr float strengthAt(float x) {
 	const float strength = (x - STRENGTH_STRIP.x - STRENGTH_STRIP_END) / (STRENGTH_STRIP.w - 2 * STRENGTH_STRIP_END);
 	return strength < 0 ? 0 : strength > 1 ? 1 : strength;
 }
-constexpr Point MODE_SWITCH{380, 117};
 constexpr float PLAY_CAPTIONS = 138;
 
 constexpr float SOUND_HEADING = 158;
