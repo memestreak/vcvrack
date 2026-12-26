@@ -152,21 +152,15 @@ static std::string rect(Rect r, float radius, const char* color) {
 /** The dark edge of a text box. */
 constexpr float BORDER = 2;
 
-/** A box for text with the edge of VCV's own displays: a dark border, thin light
-lines inside it at the top and bottom, and a face that is a little lighter at the top. */
+/** A black box for text, with the edge of VCV's own displays: thin light lines inside
+a dark border, at the top and bottom. Their gray gradient is left out on purpose. */
 static std::string textBox(Rect r, float radius = 3) {
-	const float FADE = 25;
-	static int count = 0;
-	std::string id = "face" + std::to_string(++count);
 	auto line = [&](float y, float inset, const char* color, const char* opacity) {
 		return "<rect x=\"" + num(r.x + inset) + "\" y=\"" + num(y) + "\" width=\"" + num(r.w - 2 * inset)
 			+ "\" height=\"1\" fill=\"" + color + "\" fill-opacity=\"" + opacity + "\"/>\n";
 	};
-	std::string s = "<linearGradient id=\"" + id + "\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"" + num(r.y) + "\" x2=\"0\" y2=\"" + num(r.y + FADE)
-		+ "\"><stop offset=\"0\" stop-color=\"#222222\"/><stop offset=\"1\" stop-color=\"#121212\"/></linearGradient>\n";
-	s += line(r.y - 1, radius, "#000000", "0.24") + line(r.y + r.h, radius, "#ffffff", "0.08");
-	s += rect(r, radius, "#0c0c0c");
-	s += rect({r.x + BORDER, r.y + BORDER, r.w - 2 * BORDER, r.h - 2 * BORDER}, 1, ("url(#" + id + ")").c_str());
+	std::string s = line(r.y - 1, radius, "#000000", "0.24") + line(r.y + r.h, radius, "#ffffff", "0.08");
+	s += rect(r, radius, "#090807");
 	return s + line(r.y + BORDER, BORDER, "#ffffff", "0.2") + line(r.y + r.h - BORDER - 1, BORDER, "#ffffff", "0.12");
 }
 
