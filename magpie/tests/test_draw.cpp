@@ -171,9 +171,10 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
 	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
 	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::IN_LABELS - dr::LABEL_TEXT / 2);
-	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
+	const float JACK_RADIUS = JACK_SIZE / 2;
 	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
-	CHECK(dr::NOTE.y - (dr::IN_JACKS + JACK_RADIUS) == dr::OUT_PLATE.y - noteEnd && dr::OUT_PLATE.y - noteEnd > 5);
+	CHECK(dr::IN_JACKS + JACK_RADIUS + 5 < dr::OUT_PLATE.y);
+	CHECK(dr::NOTE.y + dr::NOTE.h + 5 < dr::PLAY_HEADING - dr::HEADING_TEXT / 2);
 	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
