@@ -17,10 +17,10 @@ sampling it. It is meant for hardware: patch its outputs to
   [below](#notes).
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
-- Click a **label** to rename it, up to 8 characters. The name belongs to the
+- Click a knob's **name**, below it, to rename it, up to 8 characters. The name belongs to the
   chosen module, see [below](#names-of-the-knobs). Right-click it for the voltage
   range.
-- Each **CV IN** jack adds a voltage from another module to the knob above it, see
+- The jack below each name adds a voltage from another module to that knob, see
   [below](#cv-inputs).
 - The round **TRIG** button plays a hit. So does **Space**, with the mouse anywhere
   over the module, unless you are typing in a label or the note.
@@ -74,10 +74,17 @@ amount that shows, drift or velocity, to 0. The knob stays where it is. Cmd-drag
 
 ![Hits that change by velocity](drum-cv-velocity.png)
 
-In VELOCITY, the buttons **1** to **8** light up, and each plays a strength in even
-steps from soft to hard. The trigger button and the trigger's **IN** jack play the
-hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
-their strength, from 10 V for the hardest to 0 V for the softest.
+In DRIFT, a click anywhere on the touch strip plays a hit, as **TRIG** does.
+
+In VELOCITY, click the touch strip to play a hit, softer toward the left and harder
+toward the right. Hold the button and drag to change the strength without playing. The
+strip's tooltip shows the strength under the mouse, and the one that the trigger button
+and **Space** play: the last one you clicked or dragged to. That is the hardest until
+you use the strip, and again when you open the patch.
+
+The trigger input, below **TRIG**, plays the hardest hit. With a cable at the **VELOCITY** jack,
+that sets the strength for the trigger input, the trigger button and **Space**, from 10 V for the
+hardest to 0 V for the softest. The strip still plays its own.
 
 The trigger rises with the strength too, from 4 V to 8 V, because some drums play
 harder for a higher trigger, such as SSF's Metalloid. The others need no more than
@@ -97,7 +104,8 @@ Nothing ever leaves the CV's range. Switching between the two loses nothing.
 
 ## CV inputs
 
-A cable in a **CV IN** jack turns the ring above it blue. The ring is then the
+Each knob has a CV input, the jack that a line joins it to. A cable there turns the
+knob's ring blue. The ring is then the
 input's amount, from -100% to +100%, with zero at the top. It starts at zero, so
 turn it to hear the CV.
 

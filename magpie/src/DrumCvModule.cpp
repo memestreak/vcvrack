@@ -82,6 +82,19 @@ bool DrumCvModule::followsInput() {
 	return getMode() == VELOCITY && inputs[VELOCITY_INPUT].isConnected();
 }
 
+void DrumCvModule::setStrength(float to) {
+	if (getMode() == VELOCITY) strength = math::clamp(to, 0.f, 1.f);
+}
+
+void DrumCvModule::playStrength(float to) {
+	if (getMode() == VARIATION) {
+		playHit();
+		return;
+	}
+	setStrength(to);
+	strengthRequested = strength.load();
+}
+
 void DrumCvModule::processHits(float dt) {
 	auto play = [&](float hardness) {
 		CvInputs noCv = getCvInputs();
@@ -95,18 +108,15 @@ void DrumCvModule::processHits(float dt) {
 		follow = followSeconds;
 		play(hardness);
 	};
-	int strength = strengthRequested.exchange(-1);
-	bool trigger = input.process(inputs[TRIG_INPUT].getVoltageSum());
-	trigger |= button.process(params[PLAY_PARAM].getValue());
-	trigger |= hitRequested.exchange(false);
+	const float requested = strengthRequested.exchange(-1.f);
+	const bool triggered = input.process(inputs[TRIG_INPUT].getVoltageSum());
+	bool played = button.process(params[PLAY_PARAM].getValue());
+	played |= hitRequested.exchange(false);
 
-	if (strength >= 0 && getMode() == VELOCITY) {
-		start(hardnessOf(strength), 0.f);
-		lights[STRENGTH_LIGHT + strength].setBrightness(1.f);
-	}
-	else if (trigger && followsInput()) start(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()), FOLLOW_SECONDS);
-	// Without a velocity it's the hardest hit, or in VARIATION the knobs alone.
-	else if (trigger) start(getMode() == VELOCITY ? 1.f : 0.f, 0.f);
+	if (requested >= 0.f && getMode() == VELOCITY) start(requested, 0.f);
+	else if ((triggered || played) && followsInput()) start(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()), FOLLOW_SECONDS);
+	// Without a velocity, TRIG IN plays the hardest hit. In VARIATION it's the knobs alone.
+	else if (triggered || played) start(getMode() == VARIATION ? 0.f : triggered ? 1.f : strength.load(), 0.f);
 	else if (follow > 0.f) {
 		// This starts the wait again only if the velocity changes.
 		if (followsInput()) play(hardnessFromVelocity(inputs[VELOCITY_INPUT].getVoltage()));
@@ -131,14 +141,13 @@ void DrumCvModule::process(const ProcessArgs& args) {
 	followCvs();
 	for (int c = 0; c < COLUMNS; c++) outputs[CV_OUTPUT + c].setVoltage(player.held.volts[c]);
 	lights[HIT_LIGHT].setBrightnessSmooth(player.isPulsing() ? 1.f : 0.f, args.sampleTime);
-	for (int i = 0; i < STRENGTHS; i++) lights[STRENGTH_LIGHT + i].setBrightnessSmooth(0.f, args.sampleTime, 10.f);
 }
 
 void DrumCvModule::processBypass(const ProcessArgs& args) {
 	// Hits are ignored, and none is left over for later.
 	input.process(inputs[TRIG_INPUT].getVoltageSum());
 	button.process(params[PLAY_PARAM].getValue());
-	strengthRequested = -1;
+	strengthRequested = -1.f;
 	hitRequested = false;
 	follow = 0.f;
 	player.cancel();
@@ -416,6 +425,7 @@ void DrumCvModule::onReset(const ResetEvent& e) {
 	ownLabels = labelsEdited = noteEdited = false;
 	settleMs = SETTLE_MS[0];
 	velocityVaries = false;
+	strength = 1.f;
 	Module::onReset(e); // the knobs, to the defaults of the ranges above
 }
 

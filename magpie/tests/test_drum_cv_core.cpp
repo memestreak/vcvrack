@@ -63,8 +63,6 @@ static void testVelocity() {
 	CHECK(near(at(1 / 3.f).volts[0], 2.5f) && near(at(1 / 3.f).volts[1], 3.5f));
 	CHECK(at(0).trigger == STEADY_TRIGGER && at(1).trigger == STEADY_TRIGGER);
 	CHECK(triggerFor(0) == 4 && triggerFor(0.5f) == 6 && triggerFor(1) == 8 && makeHit(s, rangesOf(Range(0, 5)), 1, {}, 8).trigger == 8);
-	CHECK(hardnessOf(0) == 0 && hardnessOf(7) == 1);
-	for (int i = 1; i < STRENGTHS; i++) CHECK(near(hardnessOf(i) - hardnessOf(i - 1), 1 / 7.f));
 	CHECK(hardnessFromVelocity(10) == 1 && hardnessFromVelocity(0) == 0 && hardnessFromVelocity(5) == 0.5f);
 	CHECK(hardnessFromVelocity(12) == 1 && hardnessFromVelocity(-3) == 0);
 	// Held within the range.
