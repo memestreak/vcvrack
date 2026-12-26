@@ -327,7 +327,7 @@ static void testHittingAndClearing() {
 }
 
 static void testRemovingTakes() {
-	M* m = newModule(11);
+	M* m = newModule(12);
 	Drum drum{m};
 	connect(m, true, false);
 	m->removeTakes({0, 1}); // nothing there
