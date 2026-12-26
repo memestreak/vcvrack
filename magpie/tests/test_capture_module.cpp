@@ -893,9 +893,9 @@ static void testDraggingOut(const std::string& folder) {
 	system::createDirectories(SOUNDS + "/up-ss-1");
 	json_t* patch = m->toJson();
 	json_object_set_new(json_object_get(patch, "data"), "savedAs", json_string("up-ss-1"));
-	system::copy(system::join(APP->patch->autosavePath, "modules/6"), system::join(APP->patch->autosavePath, "modules/7"));
+	system::copy(system::join(APP->patch->autosavePath, "modules/6"), system::join(APP->patch->autosavePath, "modules/11"));
 	auto* reopened = new M;
-	reopened->id = 7;
+	reopened->id = 11;
 	reopened->model = modelCapture;
 	reopened->fromJson(patch);
 	reopened->onAdd(engine::Module::AddEvent());
