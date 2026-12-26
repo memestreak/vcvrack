@@ -27,9 +27,10 @@ sounds inside Rack.
   until it is silent. Pressing it again cancels. Each new take shows as soon as it is
   recorded. The ones from before are dim until then.
 
-Click an empty slot to hear its hit before you record. It sends the same trigger and
-velocity that **CAPTURE** would for that slot, and records nothing. Slots past the
-number of **LAYERS** do nothing.
+While there are no takes, click a slot to hear its hit before you record. It sends the
+same trigger and velocity that **CAPTURE** would for that slot, and records nothing. Slots
+past the number of **LAYERS** do nothing. Once there are takes, empty slots are silent. To
+hear the hits again, press **CLEAR** first.
 
 A new recording replaces the takes. **Bring back previous takes** in the
 right-click menu swaps them back, until the next recording. A recording that is
@@ -51,7 +52,8 @@ shows the last message too.
 ## Playing a pad
 
 - Click a pad to select it, which gives it a blue frame, and to play it. That plays
-  its take, or hits the drum if it is empty.
+  its take, or hits the drum if there are no takes at all. An empty pad beside takes does
+  nothing, so a take that you removed is silent.
 - **Space** plays the selected pad again, with the mouse anywhere over the module,
   unless you are typing the name.
 - A trigger at **TRIG IN** plays the selected pad the same way. During a recording
