@@ -4,12 +4,29 @@
 #pragma once
 #include "plugin.hpp"
 
-/** VCV's own slide switch for a mode parameter. It is up for VELOCITY, which is 1, and
-down for DRIFT, which is 0. The module changes the mode itself. */
+/** Draws an upright picture turned on its side, with its top at the right. */
+inline void drawSideways(NVGcontext* vg, NSVGimage* picture, float height) {
+	nvgSave(vg);
+	nvgTranslate(vg, height, 0);
+	nvgRotate(vg, M_PI / 2);
+	window::svgDraw(vg, picture);
+	nvgRestore(vg);
+}
+
+/** VCV's own slide switch on its side, for a mode parameter. It is at the right for
+VELOCITY, which is 1, and at the left for DRIFT, which is 0. The module changes the mode
+itself. */
 struct ModeSwitch : CKSS {
 	std::function<void()> toggle;
 	std::function<void(ui::Menu*)> fillMenu;
 
+	ModeSwitch() { box.size = Vec(box.size.y, box.size.x); }
+	/** Not through Rack's framebuffer, which can't be turned. */
+	void draw(const DrawArgs& args) override {
+		engine::ParamQuantity* quantity = getParamQuantity();
+		int frame = quantity && quantity->getValue() > 0.5f ? 1 : 0;
+		drawSideways(args.vg, frames[frame]->handle, box.size.x);
+	}
 	void onDragStart(const DragStartEvent& e) override {
 		if (e.button == GLFW_MOUSE_BUTTON_LEFT && toggle) toggle();
 	}

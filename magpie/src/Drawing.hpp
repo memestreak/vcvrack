@@ -91,7 +91,7 @@ inline void modeName(NVGcontext* vg, const Fonts& fonts, standard::Point middle,
 	}
 	nvgRestore(vg);
 	nvgFontFaceId(vg, fonts.bold);
-	text(vg, velocity ? "VELOCITY" : "DRIFT", middle.x + modeswitch::NAME_X, badge.y, 7.5f, NVG_ALIGN_LEFT, chosen ? color : nvgRGB(0x8a, 0x84, 0x7f));
+	text(vg, velocity ? "VELOCITY" : "DRIFT", modeswitch::name(middle, velocity).x, modeswitch::name(middle, velocity).y, 7.5f, NVG_ALIGN_CENTER, chosen ? color : nvgRGB(0x8a, 0x84, 0x7f));
 }
 inline void modeNames(NVGcontext* vg, const Fonts& fonts, standard::Point middle, bool velocityMode) {
 	for (bool velocity : {false, true}) modeName(vg, fonts, middle, velocity, velocity == velocityMode);

@@ -20,14 +20,14 @@ constexpr float DISPLAY_TEXT = 7.45f / 0.72f, HEADING_TEXT = 8, LABEL_TEXT = 7.5
 /** In line with Drum CV's MODULE and SOUND, since the two often sit side by side. So are the jacks. */
 constexpr Rect NAME{8, drumcvlayout::MODULE.y, 224, drumcvlayout::MODULE.h};
 
-constexpr Rect FEWER{8, 66, 24, 24}, LAYERS{35, 66, 30, 24}, MORE{68, 66, 24, 24};
-constexpr float LAYERS_CAPTION = 98.5f;
-constexpr Point MODE_SWITCH{174, 81};
+constexpr Rect FEWER{8, 61, 24, 24}, LAYERS{35, 61, 30, 24}, MORE{68, 61, 24, 24};
+constexpr float SETTING_CAPTIONS = 94;
+constexpr Point MODE_SWITCH{170, 73};
 
-constexpr float TAKES_HEADING = 114.5f;
-constexpr Rect slot(int i) { return {8 + 57.f * (i % 4), i < 4 ? 125.5f : 175.5f, 53, 46}; }
+constexpr float TAKES_HEADING = 110;
+constexpr Rect slot(int i) { return {8 + 57.f * (i % 4), i < 4 ? 121.f : 171.f, 53, 46}; }
 
-constexpr Rect CAPTURE{8, 228, 62, 28}, PLAY{74, 228, 50, 28}, CLEAR{128, 228, 50, 28}, SAVE{182, 228, 50, 28};
+constexpr Rect CAPTURE{8, 225, 62, 28}, PLAY{74, 225, 50, 28}, CLEAR{128, 225, 50, 28}, SAVE{182, 225, 50, 28};
 
 constexpr Rect PLATE{8, drumcvlayout::OUT_PLATE.y, 224, drumcvlayout::OUT_PLATE.h};
 constexpr float GROUP_CAPTIONS = drumcvlayout::OUT_HEADING, JACKS = drumcvlayout::OUT_JACKS, JACK_LABELS = drumcvlayout::OUT_LABELS;

@@ -52,16 +52,18 @@ constexpr float JACK_SIZE = 24, BUTTON_SIZE = 23;
 
 } // namespace standard
 
-/** Around the middle of a mode switch: a badge and a name above it for VELOCITY and
-below it for DRIFT, and what the switch is called at the left. */
+/** Around the middle of a mode switch: a badge with its name above, at the left for
+DRIFT and at the right for VELOCITY. What the switch is called is below, in line with the
+captions beside it. */
 namespace modeswitch {
 
 using standard::Point;
 using standard::Rect;
 
-constexpr float BADGE_AWAY = 18, BADGE_WIDTH = 16, BADGE_HEIGHT = 10.4f, NAME_X = 14, TITLE_X = -40, TITLE_LINES = 4.5f;
-constexpr Point badge(Point middle, bool velocity) { return {middle.x, middle.y + (velocity ? -BADGE_AWAY : BADGE_AWAY)}; }
+constexpr float BADGE_AWAY = 25, BADGE_WIDTH = 16, BADGE_HEIGHT = 10.4f, NAME_UP = 13.5f;
+constexpr Point badge(Point middle, bool velocity) { return {middle.x + (velocity ? BADGE_AWAY : -BADGE_AWAY), middle.y}; }
+constexpr Point name(Point middle, bool velocity) { return {badge(middle, velocity).x, middle.y - NAME_UP}; }
 /** A click here, on the badge or the name, chooses the mode. */
-constexpr Rect area(Point middle, bool velocity) { return {middle.x - 10, badge(middle, velocity).y - 6.5f, 62, 13}; }
+constexpr Rect area(Point middle, bool velocity) { return {middle.x + (velocity ? 12 : -44), middle.y - 18, 32, 25}; }
 
 } // namespace modeswitch

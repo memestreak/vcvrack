@@ -20,6 +20,7 @@
 #include "DrumCvScreen.hpp"
 #include "Cv8Screen.hpp"
 #include "Layout.hpp"
+#include "ModeSwitch.hpp"
 #include "TextBox.hpp"
 #include "check.hpp"
 
@@ -85,18 +86,24 @@ static void drawScrews(NVGcontext* vg, float width) {
 
 static void drawModeSwitch(NVGcontext* vg, Point middle, bool velocityMode) {
 	static Part down("CKSS_0"), up("CKSS_1");
-	(velocityMode ? up : down).draw(vg, middle.x, middle.y, false);
+	const window::Svg& svg = (velocityMode ? up : down).svg;
+	math::Vec upright = svg.getSize();
+	nvgSave(vg);
+	nvgTranslate(vg, middle.x - upright.y / 2, middle.y - upright.x / 2);
+	drawSideways(vg, svg.handle, upright.y);
+	nvgRestore(vg);
 }
 
-/** The switch is clear of its badges, and they are between `top` and `bottom`. */
-static void checkModeSwitch(Point middle, float top, float bottom, float panelWidth) {
-	const float SWITCH_HEIGHT = 20.64f, inner = modeswitch::BADGE_AWAY - modeswitch::BADGE_HEIGHT / 2, outer = modeswitch::BADGE_AWAY + modeswitch::BADGE_HEIGHT / 2;
-	CHECK(inner > SWITCH_HEIGHT / 2 + 1);
-	CHECK(middle.y - outer > top + 3 && middle.y + outer < bottom - 3);
+/** The switch is clear of its badges, and all of it is between `top` and the captions. */
+static void checkModeSwitch(Point middle, float top, float captions, float panelWidth) {
+	const float SWITCH_WIDTH = 20.64f, SWITCH_HEIGHT = 14;
+	CHECK(modeswitch::BADGE_AWAY - modeswitch::BADGE_WIDTH / 2 > SWITCH_WIDTH / 2 + 3);
+	CHECK(modeswitch::name(middle, true).y - 7.5f / 2 > top + 2 && modeswitch::NAME_UP - 7.5f / 2 > SWITCH_HEIGHT / 2 + 1);
+	CHECK(middle.y + SWITCH_HEIGHT / 2 + 5 < captions - 6.5f / 2);
 	for (bool velocity : {false, true}) {
 		standard::Rect area = modeswitch::area(middle, velocity);
 		CHECK(area.x + area.w <= panelWidth - 5);
-		CHECK(velocity ? area.y + area.h < middle.y - SWITCH_HEIGHT / 2 : area.y > middle.y + SWITCH_HEIGHT / 2);
+		CHECK(velocity ? area.x > middle.x + SWITCH_WIDTH / 2 : area.x + area.w < middle.x - SWITCH_WIDTH / 2);
 	}
 }
 
@@ -127,8 +134,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
-	CHECK(buttonsEnd + 10 < dr::MODE_SWITCH.x + modeswitch::TITLE_X - 20);
-	checkModeSwitch(dr::MODE_SWITCH, dr::PLAY_HEADING + dr::HEADING_TEXT / 2, dr::SOUND_HEADING - dr::HEADING_TEXT / 2, dr::WIDTH);
+	CHECK(buttonsEnd + 10 < modeswitch::area(dr::MODE_SWITCH, false).x);
+	checkModeSwitch(dr::MODE_SWITCH, dr::PLAY_HEADING + dr::HEADING_TEXT / 2, dr::PLAY_CAPTIONS, dr::WIDTH);
 	CHECK(dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
 	// The outputs' heading, jacks and labels, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
@@ -253,7 +260,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
 	const float jacks[] = {cl::OUT_LEFT, cl::OUT_RIGHT, cl::TRIG, cl::VELOCITY, cl::IN_LEFT, cl::IN_RIGHT};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i] - jacks[i - 1] >= JACK_SIZE);
-	checkModeSwitch(cl::MODE_SWITCH, cl::NAME.y + cl::NAME.h, cl::TAKES_HEADING - cl::HEADING_TEXT / 2, cl::WIDTH);
+	checkModeSwitch(cl::MODE_SWITCH, cl::NAME.y + cl::NAME.h, cl::SETTING_CAPTIONS, cl::WIDTH);
 	CHECK(cl::NAME.y > SCREW && cl::PLATE.y + cl::PLATE.h < HEIGHT - SCREW);
 	CHECK(cl::NAME.y == drumcvlayout::MODULE.y && cl::JACKS == drumcvlayout::OUT_JACKS);
 	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
