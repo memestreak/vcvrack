@@ -149,9 +149,11 @@ static std::string rect(Rect r, float radius, const char* color) {
 		+ "\" rx=\"" + num(radius) + "\" fill=\"" + color + "\"/>\n";
 }
 
+/** The dark edge of a text box. */
+constexpr float BORDER = 2;
+
 /** A box for text with the edge of VCV's own displays: a dark border, thin light
 lines inside it at the top and bottom, and a face that is a little lighter at the top. */
-constexpr float BORDER = 2;
 static std::string textBox(Rect r, float radius = 3) {
 	const float FADE = 25;
 	static int count = 0;
