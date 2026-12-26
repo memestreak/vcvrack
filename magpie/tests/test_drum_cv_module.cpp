@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "DrumCvLayout.hpp"
 #include "DrumCvModule.hpp"
+#include "TextBox.hpp"
 #include "check.hpp"
 
 using namespace rack;
@@ -1690,6 +1691,46 @@ static void testNotes() {
 	CHECK(!m->couldNotSaveNote() && savedNote(bia.name, "Snare") == "kept too");
 }
 
+/** A double-click selects all the text, even if the mouse moves before the button is released. */
+static void testDoubleClick() {
+	struct Field : TextBox {
+		int getTextPosition(math::Vec) override { return 2; } // the real one needs Rack's window
+	};
+	Field field;
+	field.text = "Knobs noon";
+	const int length = field.text.size();
+	auto press = [&]() {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		field.onButton(e);
+		field.onDragStart(widget::Widget::DragStartEvent());
+	};
+	auto move = [&]() {
+		widget::EventContext context;
+		widget::Widget::DragHoverEvent e;
+		e.context = &context;
+		e.origin = &field;
+		field.onDragHover(e);
+	};
+	press();
+	CHECK(field.cursor == 2 && field.selection == 2);
+	press();
+	field.onDoubleClick(widget::Widget::DoubleClickEvent());
+	CHECK(field.selection == 0 && field.cursor == length);
+	move();
+	CHECK(field.selection == 0 && field.cursor == length);
+	// The next press places the cursor again, and dragging selects from there.
+	press();
+	CHECK(field.cursor == 2 && field.selection == 2);
+	field.selection = 5;
+	field.cursor = 5;
+	move();
+	CHECK(field.cursor == 2 && field.selection == 5);
+}
+
 /** The menus as they are used, with the mouse and the keys. */
 static void testMenus() {
 	UserFolder folder("menus");
@@ -1701,6 +1742,8 @@ static void testMenus() {
 		if (auto* field = dynamic_cast<ui::TextField*>(child)) fields.push_back(field);
 	}
 	ui::TextField* note = fields.back();
+	CHECK(std::string(dynamic_cast<TextBox*>(note)->fontFile).find("SpaceMono") != std::string::npos);
+	for (ui::TextField* field : fields) CHECK(dynamic_cast<SelectAllField*>(field));
 	typedef std::vector<std::string> Texts;
 	auto lastMenu = []() {
 		auto* menu = APP->scene->children.back()->getFirstDescendantOfType<ui::Menu>();
@@ -1961,6 +2004,7 @@ int main() {
 	testDeleting();
 	testNoteFiles();
 	testNotes();
+	testDoubleClick();
 	testMenus();
 	system::removeRecursively(made);
 

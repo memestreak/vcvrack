@@ -12,7 +12,7 @@ A VCV Rack 2 plugin with four modules:
 
 ## Pad Strip
 
-- **Name and notes:** two plain text fields, saved with the patch.
+- **Name and notes:** two plain text fields, saved with the patch. A double-click selects all the text.
 - **Trigger:** the input goes unchanged to four outputs. The button adds a 10 V
   pulse, even while the input is held high.
 - **Audio in:** L and R is stereo, L alone is mono, R alone stays on the right.
@@ -67,4 +67,4 @@ them are reserved. If you share a changed version, use your own name and logo.
 The fonts have their own license, the SIL Open Font License: Manrope's is in
 `res/fonts/OFL.txt`, Space Grotesk's, used for the title, is in
 `res/fonts/OFL-SpaceGrotesk.txt`, and Space Mono's, used for Drum CV's
-and Capture's names, is in `res/fonts/OFL-SpaceMono.txt`.
+names and notes and Capture's names, is in `res/fonts/OFL-SpaceMono.txt`.

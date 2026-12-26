@@ -12,7 +12,7 @@ sampling it. It is meant for hardware: patch its outputs to
   note under them. Choosing a module loads its first sound. The factory's are
   estimates, to be tuned by ear.
 - The **notes** say how the drum's own knobs and switches should be set by hand. Click the
-  box to type. The note belongs to the chosen sound, see [below](#notes).
+  box to type, or double-click it to select all the text, as in any of the modules' text fields. The note belongs to the chosen sound, see [below](#notes).
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
 - Click a **label** to rename it, up to 8 characters. The name belongs to the

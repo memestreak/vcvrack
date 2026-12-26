@@ -6,6 +6,7 @@
 #include "Cv8Module.hpp"
 #include "Cv8Screen.hpp"
 #include "Screws.hpp"
+#include "SelectAllField.hpp"
 
 using cv8::CHANNELS;
 
@@ -167,7 +168,7 @@ struct OutputCalibrationMenu : ui::Menu {
 				Cv8Module* m = findModule(moduleId);
 				return m && m->isSendingRaw(this->channel, volts);
 			};
-			readings[i] = new ui::TextField;
+			readings[i] = new SelectAllField;
 			readings[i]->box.size.x = 220;
 			readings[i]->placeholder = string::f("Meter reading at %g V", volts);
 			addChild(readings[i]);

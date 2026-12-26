@@ -28,7 +28,7 @@ M* findModule(int64_t id) {
 
 /** A menu that stays open until what was typed is accepted. */
 struct TypingMenu : ui::Menu {
-	struct Field : ui::TextField {
+	struct Field : SelectAllField {
 		std::function<void()> enter;
 		void onSelectKey(const SelectKeyEvent& e) override {
 			if (e.action == GLFW_PRESS && (e.key == GLFW_KEY_ENTER || e.key == GLFW_KEY_KP_ENTER)) {
@@ -621,6 +621,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		note->textId = M::NOTE_TEXT;
 		note->fontSize = DISPLAY_TEXT;
 		note->smallestSize = LABEL_TEXT;
+		note->useMono();
 	}
 
 	void update() {

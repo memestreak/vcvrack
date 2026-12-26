@@ -239,13 +239,13 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.drawShade(vg);
 		screen.drawLit(vg, {medium, bold, mono});
 
-		auto drawText = [&](TextBox& box, dr::Rect r, const std::string& text, float smallest) {
+		auto drawText = [&](TextBox& box, int font, dr::Rect r, const std::string& text, float smallest) {
 			box.box.size = math::Vec(r.w, r.h);
 			box.text = text;
 			nvgSave(vg);
 			nvgTranslate(vg, r.x, r.y);
-			box.drawText(vg, medium, false);
-			nvgFontFaceId(vg, medium);
+			box.drawText(vg, font, false);
+			nvgFontFaceId(vg, font);
 			TextLayout shown = box.layOut(vg);
 			printf("  %-10s size %.2f, %.1f of %.0f px wide\n", text.c_str(), shown.size, shown.width, r.w - 2 * box.padX);
 			CHECK(shown.width <= r.w - 2 * box.padX + 0.5f && shown.size >= smallest);
@@ -255,18 +255,20 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			TextBox label;
 			label.setUpLabel(c, drumcv::LABEL_LENGTH);
 			label.color.a = preset.columns[c].used ? 1.f : DrumCvScreen::FAINT;
-			drawText(label, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
+			drawText(label, medium, dr::labelBox(c + 1), preset.columns[c].label, dr::CAPTION_TEXT);
 		}
 		TextBox note;
 		note.padX = dr::NOTE_PAD;
 		note.fontSize = dr::DISPLAY_TEXT;
 		note.smallestSize = dr::LABEL_TEXT;
-		drawText(note, dr::NOTE, i / 2 == 2 ? "" : sound.note, dr::DISPLAY_TEXT);
+		note.useMono();
+		const float FULL_SIZE = note.fontSize;
+		drawText(note, mono, dr::NOTE, i / 2 == 2 ? "" : sound.note, FULL_SIZE);
 		for (const drumcv::SoundPreset& other : preset.sounds) {
 			note.text = other.note;
-			nvgFontFaceId(vg, medium);
+			nvgFontFaceId(vg, mono);
 			TextLayout shown = note.layOut(vg);
-			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
+			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= FULL_SIZE);
 		}
 
 		// Names fit, and so does the widest label a person can type.
