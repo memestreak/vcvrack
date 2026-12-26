@@ -326,6 +326,37 @@ static void testHittingAndClearing() {
 	CHECK(m->outputs[M::TRIG_OUTPUT].getVoltage() == 0 && m->activeSlot() == -1);
 }
 
+static void testRemovingTakes() {
+	M* m = newModule(12);
+	Drum drum{m};
+	connect(m, true, false);
+	m->removeTakes({0, 1}); // nothing there
+	CHECK(!m->hasPrevious());
+	drum.capture();
+	const std::vector<TakePtr> takes = takesOf(m);
+	m->removeTakes({5});
+	CHECK(takesOf(m) == takes && !m->hasPrevious());
+
+	// The others stay where they are, and playing stops.
+	m->pressPlayAll();
+	drum.step();
+	CHECK(m->isPlayingAll());
+	m->removeTakes({1, 2});
+	drum.step();
+	CHECK(!m->isPlayingAll() && m->activeSlot() == -1 && m->getTakes().size() == 2);
+	CHECK(m->getTake(0) == takes[0] && !m->getTake(1) && !m->getTake(2) && m->getTake(3) == takes[3]);
+	CHECK(m->getStatus().text.substr(0, 15) == "Removed 2 takes" && !m->getStatus().warns);
+	m->bringBack();
+	CHECK(takesOf(m) == takes);
+
+	// Not while recording.
+	m->pressCapture();
+	m->removeTakes({0});
+	m->pressCapture();
+	drum.finish();
+	CHECK(takesOf(m) == takes);
+}
+
 static void testShowingWhileRecording() {
 	M* m = newModule(10);
 	Drum drum{m};
@@ -842,6 +873,11 @@ static void testDraggingOut(const std::string& folder) {
 	drum.finish();
 	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-2/low_tom-2-3.wav"});
 
+	// Removing a take makes the rest a new sound. What was saved stays.
+	m->removeTakes({0});
+	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-3/low_tom-3-2.wav"} && system::getEntries(SOUNDS + "/low_tom-3").size() == 2);
+	CHECK(system::getEntries(SOUNDS + "/low_tom-2").size() == 3);
+
 	// A single take is a file in its drum's folder, for SAVE and dragging alike.
 	m->setLayers(1);
 	drum.capture();
@@ -923,6 +959,61 @@ static void testSpace(M* m, app::ModuleWidget* widget, Drum& drum) {
 	CHECK(key(EMPTY, GLFW_PRESS));
 	drum.finish();
 	CHECK(drum.hits == m->getLayers());
+	APP->event->rootWidget = NULL;
+	root.removeChild(widget);
+}
+
+/** Delete removes takes instead of the module, also while it is held down. */
+static void testDelete(M* m, app::ModuleWidget* widget, Drum& drum, Selection& selection) {
+	widget::Widget root; // stands for the rack
+	root.addChild(widget);
+	APP->event->rootWidget = &root;
+	const math::Vec EMPTY(5, 375);
+	auto key = [&](int key, int action) { return APP->event->handleKey(EMPTY, key, 0, action, 0); };
+	typedef std::vector<int> Slots;
+	auto left = [&]() {
+		widget->step();
+		Slots slots;
+		for (int i = 0; i < SLOTS; i++)
+			if (m->getTake(i)) slots.push_back(i);
+		return slots;
+	};
+	m->setLayers(5);
+	drum.capture();
+	drum.run(0.3f);
+	CHECK((left() == Slots{0, 1, 2, 3, 4}));
+	m->clickPad(1);
+	drum.run(0.3f);
+
+	// The chosen takes go, and not the selected pad's. Holding the key does nothing more.
+	selection.clear();
+	selection.toggle(2);
+	selection.toggle(3);
+	CHECK(key(GLFW_KEY_BACKSPACE, GLFW_PRESS) && (left() == Slots{0, 1, 4}) && selection.slots().empty());
+	CHECK(key(GLFW_KEY_BACKSPACE, GLFW_REPEAT) && (left() == Slots{0, 1, 4}));
+	key(GLFW_KEY_BACKSPACE, GLFW_RELEASE);
+
+	// Without a choice, the selected pad's goes, and holding the key keeps the module.
+	CHECK(key(GLFW_KEY_DELETE, GLFW_PRESS) && (left() == Slots{0, 4}) && m->getSelectedPad() == 1);
+	CHECK(key(GLFW_KEY_DELETE, GLFW_REPEAT) && (left() == Slots{0, 4}));
+	key(GLFW_KEY_DELETE, GLFW_RELEASE);
+	m->bringBack();
+	CHECK((left() == Slots{0, 1, 4}));
+
+	// While the name is edited, the key is the text's.
+	auto* name = widget->getFirstDescendantOfType<ui::TextField>();
+	name->setText("ab");
+	name->cursor = name->selection = 2;
+	selection.toggle(0);
+	APP->event->setSelectedWidget(name);
+	CHECK(key(GLFW_KEY_BACKSPACE, GLFW_PRESS) && name->text == "a" && (left() == Slots{0, 1, 4}));
+	APP->event->setSelectedWidget(NULL);
+
+	// During a recording it changes nothing, and the module stays too.
+	m->pressCapture();
+	CHECK(m->isRecording() && key(GLFW_KEY_BACKSPACE, GLFW_PRESS) && m->isRecording() && (left() == Slots{0, 1, 4}));
+	m->pressCapture();
+	drum.finish();
 	APP->event->rootWidget = NULL;
 	root.removeChild(widget);
 }
@@ -1064,6 +1155,7 @@ static void testPanel() {
 	click(206, 252);
 	CHECK(m->getStatus().text == "Type a name at the top first");
 	testSpace(m, widget, drum);
+	testDelete(m, widget, drum, screen->selection);
 }
 
 int main() {
@@ -1091,6 +1183,7 @@ int main() {
 	testRecording();
 	testPlaying();
 	testHittingAndClearing();
+	testRemovingTakes();
 	testShowingWhileRecording();
 	testTriggerInput();
 	testMidiButtons();

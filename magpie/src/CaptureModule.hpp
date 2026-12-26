@@ -75,6 +75,9 @@ struct CaptureModule : TextModule {
 
 	/** Removes the takes from the panel. Saved files stay, and bringBack() undoes it. */
 	void clear();
+	/** Removes only the takes in these slots, and leaves the others where they are. The
+	rest is as for clear(). */
+	void removeTakes(const std::vector<int>& slots);
 	/** Swaps the takes with those before them. */
 	void bringBack();
 	bool hasPrevious() const { return count(previous) > 0; }

@@ -107,6 +107,8 @@ struct CaptureWidget : app::ModuleWidget {
 	ui::Tooltip* tip = nullptr;
 	std::string lastStatus;
 	double warningEnd = 0;
+	/** Delete is down, and removed takes when it was pressed. */
+	bool deletingTakes = false;
 
 	~CaptureWidget() { hideTip(); }
 
@@ -221,12 +223,37 @@ struct CaptureWidget : app::ModuleWidget {
 		ModuleWidget::step();
 	}
 
-	/** Space plays the selected pad, unless a text is being edited, which takes the key first. */
+	/** The takes that Delete removes: the chosen ones, or else the selected pad's. */
+	std::vector<int> slotsToDelete() {
+		M* m = static_cast<M*>(module);
+		std::vector<int> slots = display->screen.selection.slots();
+		if (slots.empty() && m->getTake(m->getSelectedPad())) slots.push_back(m->getSelectedPad());
+		return slots;
+	}
+	/** Removes takes, if there are any to remove. Returns false if the key is for Rack,
+	which deletes the module. */
+	bool handleDelete(int action) {
+		if (action == GLFW_PRESS) {
+			const std::vector<int> slots = slotsToDelete();
+			deletingTakes = !slots.empty();
+			if (deletingTakes) static_cast<M*>(module)->removeTakes(slots);
+		}
+		// Rack also deletes the module when the key repeats, so holding it down must not get there.
+		return deletingTakes && action != GLFW_RELEASE;
+	}
+
+	/** Space plays the selected pad, and Delete removes takes, unless a text is being edited,
+	which takes the keys first. */
 	void onHoverKey(const HoverKeyEvent& e) override {
 		M* m = static_cast<M*>(module);
 		if (m && e.key == GLFW_KEY_SPACE && (e.mods & RACK_MOD_MASK) == 0) {
 			if (e.action == GLFW_PRESS) m->clickPad(m->getSelectedPad());
 			if (e.action == GLFW_PRESS || e.action == GLFW_REPEAT) e.consume(this);
+			return;
+		}
+		// The Delete key of a Mac is Backspace.
+		if (m && (e.key == GLFW_KEY_DELETE || e.key == GLFW_KEY_BACKSPACE) && (e.mods & RACK_MOD_MASK) == 0 && handleDelete(e.action)) {
+			e.consume(this);
 			return;
 		}
 		ModuleWidget::onHoverKey(e);

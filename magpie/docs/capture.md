@@ -80,6 +80,12 @@ back to 0 when released. How hard it is pressed makes no difference.
 - To drag several, choose them first. **Cmd**-click (Ctrl on Windows and
   Linux) chooses a take or leaves it out again, and **Shift**-click chooses everything from the take clicked
   last. Neither plays anything. A plain click on a take ends the choice.
+- **Delete** (or Backspace) removes the chosen takes, which have a white frame. If none are
+  chosen, it removes the take of the selected pad, which has the blue frame. The mouse has to
+  be over the module. The other takes stay in their slots, sounds that you saved stay where
+  they are, and **Bring back previous takes** in the right-click menu undoes the last removal.
+  When the selected pad is empty and no takes are chosen, Delete removes the module, as
+  everywhere in Rack.
 - All the takes are played and saved, whatever LAYERS says by then.
 
 ## Saving
