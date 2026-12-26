@@ -65,5 +65,7 @@ constexpr Point badge(Point middle, bool velocity) { return {middle.x + (velocit
 constexpr Point name(Point middle, bool velocity) { return {badge(middle, velocity).x, middle.y - NAME_UP}; }
 /** A click here, on the badge or the name, chooses the mode. */
 constexpr Rect area(Point middle, bool velocity) { return {middle.x + (velocity ? 12 : -44), middle.y - 18, 32, 25}; }
+/** Around VARIATION MODE, whose middle is `caption` down the panel. */
+constexpr Rect captionArea(Point middle, float caption) { return {middle.x - 34, caption - 6, 68, 12}; }
 
 } // namespace modeswitch

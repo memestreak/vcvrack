@@ -348,9 +348,11 @@ void addVariesItem(ui::Menu* menu, M* module) {
 ////////////////////
 
 /** A click area that says what it does while the mouse is on it. It can also do
-something on a right-click. */
+something on a Cmd-click (Ctrl on Windows and Linux) and on a right-click. Clicks that
+do nothing here go to the panel. */
 struct HintArea : ClickArea {
 	std::function<std::string()> hint;
+	std::function<void()> commandClick;
 	std::function<void()> rightClick;
 	ui::Tooltip* tooltip = nullptr;
 
@@ -367,7 +369,12 @@ struct HintArea : ClickArea {
 			e.consume(this);
 			return;
 		}
-		ClickArea::onButton(e);
+		if (commandClick && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && (e.mods & RACK_MOD_MASK) == RACK_MOD_CTRL) {
+			commandClick();
+			e.consume(this);
+			return;
+		}
+		if (click) ClickArea::onButton(e);
 	}
 	void onEnter(const EnterEvent& e) override {
 		if (!settings::tooltips || tooltip) return;
@@ -529,13 +536,20 @@ struct DrumCvWidget : app::ModuleWidget {
 				bool velocity = mode == M::VELOCITY;
 				auto* button = addArea<HintArea>(modeswitch::area(MODE_SWITCH, velocity));
 				button->click = [=]() { module->setMode(mode); };
+				button->commandClick = [=]() { module->resetAmounts(mode); };
 				button->rightClick = [=]() {
 					ui::Menu* menu = createMenu();
 					addResetItem(menu, module, mode);
 					if (velocity) addVariesItem(menu, module);
 				};
-				button->hint = [=]() { return std::string(velocity ? "Velocity: hits change with their strength" : "Drift: hits vary at random") + (velocity ? "\nRight-click to reset, or to add drift" : "\nRight-click to reset"); };
+				button->hint = [=]() {
+					return std::string(velocity ? "Velocity: hits change with their strength" : "Drift: hits vary at random")
+						+ "\n" RACK_MOD_CTRL_NAME "-click resets all " + (velocity ? "velocity\nRight-click to add drift" : "drift");
+				};
 			}
+			auto* caption = addArea<HintArea>(modeswitch::captionArea(MODE_SWITCH, PLAY_CAPTIONS));
+			caption->commandClick = [=]() { module->resetAllAmounts(); };
+			caption->hint = []() { return std::string(RACK_MOD_CTRL_NAME "-click resets all drift and velocity"); };
 			// Under the rest of the column, for its menu.
 			const float top = labelBox(1).y, bottom = IN_LABELS - LABEL_TEXT / 2;
 			for (int c = 0; c < COLUMNS; c++)
@@ -546,6 +560,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		auto* modeSwitch = createParamCentered<ModeSwitch>(Vec(MODE_SWITCH.x, MODE_SWITCH.y), module, M::MODE_PARAM);
 		if (module) {
 			modeSwitch->toggle = [=]() { module->setMode(module->getMode() == M::VELOCITY ? M::VARIATION : M::VELOCITY); };
+			modeSwitch->commandClick = [=]() { module->resetAllAmounts(); };
 			modeSwitch->fillMenu = [=](ui::Menu* menu) {
 				menu->addChild(new ui::MenuSeparator);
 				for (M::Mode mode : {M::VARIATION, M::VELOCITY}) addResetItem(menu, module, mode);

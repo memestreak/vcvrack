@@ -80,6 +80,8 @@ struct DrumCvModule : TextModule {
 	void loadSound(const drumcv::SoundPreset& sound);
 	/** Sets all variation amounts to 0, or all velocity amounts. */
 	void resetAmounts(Mode mode);
+	/** Sets the variation and velocity amounts to 0. */
+	void resetAllAmounts();
 	/** Sets the amount that a CV's ring shows to 0. */
 	void resetRing(int column);
 	/** Whether there is anything for resetAmounts() to do. */

@@ -81,9 +81,15 @@ The trigger rises with the strength too, from 4 V to 8 V, because some drums pla
 harder for a higher trigger, such as SSF's Metalloid. The others need no more than
 that it is high enough. In DRIFT the trigger is always 5 V.
 
-To set all the drift or all the velocity amounts to zero in one undo step,
-right-click the **VARIATION MODE** switch or the panel. The knobs and the other
-mode's amounts stay.
+To set many amounts to zero in one undo step, **Cmd-click** (Ctrl-click on Windows
+and Linux):
+
+- **DRIFT** or its icon, for all the drift.
+- **VELOCITY** or its icon, for all the velocity amounts.
+- The switch or **VARIATION MODE** below it, for both.
+
+The knobs, the mode and the amounts of the CV inputs stay. The right-click menus of
+the switch and the panel can reset all the drift or all the velocity too.
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
 

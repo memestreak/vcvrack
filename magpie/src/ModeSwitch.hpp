@@ -18,6 +18,8 @@ VELOCITY, which is 1, and at the left for DRIFT, which is 0. The module changes 
 itself. */
 struct ModeSwitch : CKSS {
 	std::function<void()> toggle;
+	/** For a Cmd-click (Ctrl on Windows and Linux). Without it, that toggles too. */
+	std::function<void()> commandClick;
 	std::function<void(ui::Menu*)> fillMenu;
 
 	ModeSwitch() {
@@ -32,12 +34,21 @@ struct ModeSwitch : CKSS {
 		drawSideways(args.vg, frames[frame]->handle, box.size.x);
 		CKSS::draw(args);
 	}
+	void onButton(const ButtonEvent& e) override {
+		if (e.action == GLFW_PRESS) withCommand = (e.mods & RACK_MOD_MASK) == RACK_MOD_CTRL;
+		CKSS::onButton(e);
+	}
 	void onDragStart(const DragStartEvent& e) override {
-		if (e.button == GLFW_MOUSE_BUTTON_LEFT && toggle) toggle();
+		if (e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+		if (withCommand && commandClick) commandClick();
+		else if (toggle) toggle();
 	}
 	void onDoubleClick(const DoubleClickEvent& e) override {}
 	void onDragEnd(const DragEndEvent& e) override {}
 	void appendContextMenu(ui::Menu* menu) override {
 		if (fillMenu) fillMenu(menu);
 	}
+
+private:
+	bool withCommand = false;
 };
