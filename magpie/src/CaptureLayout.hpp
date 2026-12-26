@@ -30,7 +30,7 @@ constexpr Rect slot(int i) { return {8 + 57.f * (i % 4), i < 4 ? 121.f : 171.f, 
 constexpr Rect CAPTURE{8, 225, 62, 28}, PLAY{74, 225, 50, 28}, CLEAR{128, 225, 50, 28}, SAVE{182, 225, 50, 28};
 
 constexpr Rect PLATE{8, drumcvlayout::OUT_PLATE.y, 224, drumcvlayout::OUT_PLATE.h};
-constexpr float GROUP_CAPTIONS = drumcvlayout::OUT_HEADING, JACKS = drumcvlayout::OUT_JACKS, JACK_LABELS = drumcvlayout::OUT_LABELS;
+constexpr float GROUP_CAPTIONS = drumcvlayout::OUT_HEADING, JACKS = drumcvlayout::OUT_JACKS, JACK_LABELS = 352;
 constexpr float OUT_LEFT = 32, OUT_RIGHT = 66, TRIG = 102, VELOCITY = 138, IN_LEFT = 174, IN_RIGHT = 208;
 
 /** Halfway between the keys and the plate, with its label beside it. */

@@ -113,11 +113,10 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
 	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
 	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
-	// The outputs' heading, jacks and labels, from top to bottom.
+	// The outputs' heading and jacks, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
 	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
-	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_LABELS - dr::LABEL_TEXT / 2);
-	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 	// The plate is behind the CVs' jacks, and clear of the trigger's.
 	CHECK(dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
 
@@ -239,6 +238,7 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	const float jacks[] = {cl::OUT_LEFT, cl::OUT_RIGHT, cl::TRIG, cl::VELOCITY, cl::IN_LEFT, cl::IN_RIGHT};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i] - jacks[i - 1] >= JACK_SIZE);
 	CHECK(cl::NAME.y > SCREW && cl::PLATE.y + cl::PLATE.h < HEIGHT - SCREW);
+	CHECK(cl::JACKS + JACK_SIZE / 2 < cl::JACK_LABELS - cl::LABEL_TEXT / 2 && cl::JACK_LABELS + cl::LABEL_TEXT / 2 < cl::PLATE.y + cl::PLATE.h);
 	CHECK(cl::NAME.y == drumcvlayout::MODULE.y && cl::JACKS == drumcvlayout::OUT_JACKS);
 	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
 

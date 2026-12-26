@@ -51,8 +51,9 @@ constexpr float NOTE_PAD = 6;
 constexpr Rect TRIGGER_BOX{8, 141, 2 * (TRIGGER_X - 8), OUT_PLATE.y + OUT_PLATE.h - 141};
 constexpr float TRIGGER_BOX_LINE = 1;
 
-/** The CVs' numbers are below their jacks. The trigger's label is above, in line with the heading. */
-constexpr float OUT_HEADING = 303, OUT_JACKS = 325, OUT_LABELS = 346, TRIG_OUT_LABEL = OUT_HEADING;
+/** The names above the knobs say which jack is which, so the CVs have no labels here. The
+trigger's is in line with the heading. */
+constexpr float OUT_HEADING = 308, OUT_JACKS = 333, TRIG_OUT_LABEL = OUT_HEADING;
 
 /** A box of this size around a center. */
 constexpr Rect around(float x, float y, float w, float h) { return {x - w / 2, y - h / 2, w, h}; }
