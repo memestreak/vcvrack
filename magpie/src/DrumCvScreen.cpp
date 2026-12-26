@@ -64,12 +64,6 @@ void drawKnob(NVGcontext* vg, Point c, float position) {
 	nvgLineCap(vg, NVG_BUTT);
 }
 
-/** `format` is for printf, with the sign it should have. */
-std::string voltsText(const char* format, float volts) {
-	if (std::fabs(volts) < 0.005f) volts = 0; // never -0.00
-	return rack::string::f(format, volts);
-}
-
 /** A name, or what to do when there is none, and an arrow for the menu. */
 void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* otherwise) {
 	float y = r.y + r.h / 2, right = r.x + r.w - PAD;
@@ -116,37 +110,20 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 		if (columns[c].used) continue;
 		shade(around(columnX(c + 1), KNOBS, COLUMN_WIDTH, COLUMN_WIDTH), PANEL);
 		shade(around(columnX(c + 1), (IN_LABELS - 5 + IN_JACKS + 13) / 2, 30, IN_JACKS + 13 - (IN_LABELS - 5)), PANEL);
-		float top = OUT_JACKS - 13, bottom = OUT_JACKS + 15;
+		float top = OUT_JACKS - 13, bottom = OUT_LABELS + 5;
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
 	// The buttons and the velocity jack, with their captions.
 	if (!velocityMode) shade({6, VARIATION_MODE.y - 2, VARIATION_MODE.x - 8 - 6, PLAY_CAPTIONS + 5 - (VARIATION_MODE.y - 2)}, PANEL);
 }
 
-std::string DrumCvScreen::readoutText(int column) const {
-	if (column != ringInUse) return voltsText("%.2f V", settings.volts[column - 1]);
-	if (patched[column - 1]) {
-		int percent = std::round(100 * cvAmounts[column - 1]);
-		return rack::string::f(percent ? "%+d%%" : "%d%%", percent);
-	}
-	if (velocityMode) return voltsText("%+.2f V", settings.velocity[column - 1]);
-	return voltsText("±%.2f V", settings.variation[column - 1]);
-}
-
 void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
-	const bool showsCv = ringInUse > 0 && patched[ringInUse - 1];
-	const NVGcolor amount = showsCv ? BLUE : velocityMode ? LAVENDER : ORANGE;
 	nvgSave(vg);
 	nvgFontFaceId(vg, fonts.mono);
 	drawDisplay(vg, MODULE, module, "Choose a module");
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
 	nvgFontFaceId(vg, fonts.medium);
 	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT, NVG_ALIGN_LEFT, QUIET);
-	for (int c = 1; c <= COLUMNS; c++) {
-		bool used = columns[c - 1].used;
-		Point p = center(readout(c));
-		text(vg, readoutText(c), p.x, p.y, LABEL_TEXT, NVG_ALIGN_CENTER, nvgTransRGBAf(c == ringInUse ? amount : INK, used ? 1 : FAINT));
-	}
 
 	nvgFontFaceId(vg, fonts.bold);
 	for (int i = 0; i < STRENGTHS; i++) {

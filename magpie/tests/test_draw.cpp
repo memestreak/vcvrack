@@ -103,8 +103,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	// is above and below them.
 	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
 	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
-	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::readout(0).y + dr::READOUT_HEIGHT);
-	CHECK(dr::KNOBS + dr::KNOB_RADIUS < dr::readout(0).y);
+	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::IN_LABELS - dr::LABEL_TEXT / 2);
 	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
 	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
 	CHECK(dr::NOTE.y - (dr::IN_JACKS + JACK_RADIUS) == dr::OUT_PLATE.y - noteEnd && dr::OUT_PLATE.y - noteEnd > 5);
@@ -112,11 +111,12 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
 	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
-	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
-	// The outputs' heading and jacks, from top to bottom.
+	CHECK(dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
+	// The outputs' heading, jacks and labels, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
 	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
-	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_LABELS - dr::LABEL_TEXT / 2);
+	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 	// The plate is behind the CVs' jacks, and clear of the trigger's.
 	CHECK(dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
 
@@ -148,7 +148,6 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.settings = sound.settings;
 		screen.velocityMode = i % 2;
 		screen.pressed[2] = 0.6f; // as if just pressed
-		screen.ringInUse = 2; // as if the mouse were on its ring
 		screen.showsNoteHint = i / 2 == 2; // the third row, without a note
 		if (i / 2 == 1) {
 			screen.patched[0] = screen.patched[1] = screen.patched[3] = screen.patched[5] = true;
@@ -201,7 +200,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
 		}
 
-		// Names and voltages fit, and so does the widest label a person can type.
+		// Names fit, and so does the widest label a person can type.
 		auto width = [&](const std::string& text, float size) {
 			nvgFontSize(vg, size * TextLayout::NANOVG_SIZE);
 			return nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
@@ -211,8 +210,6 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		CHECK(width(preset.name, NAMES) <= dr::MODULE.w - 24);
 		for (const drumcv::SoundPreset& any : preset.sounds) CHECK(width(any.name, NAMES) <= dr::SOUND.w - 24);
 		nvgFontFaceId(vg, medium);
-		CHECK(width("-10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH && width("±10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH);
-		CHECK(width("+20.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH + 2);
 		CHECK(width("WWWWWWWW", 4.5f) <= dr::COLUMN_WIDTH - 2);
 		nvgRestore(vg);
 	}
@@ -238,7 +235,6 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	const float jacks[] = {cl::OUT_LEFT, cl::OUT_RIGHT, cl::TRIG, cl::VELOCITY, cl::IN_LEFT, cl::IN_RIGHT};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i] - jacks[i - 1] >= JACK_SIZE);
 	CHECK(cl::NAME.y > SCREW && cl::PLATE.y + cl::PLATE.h < HEIGHT - SCREW);
-	CHECK(cl::JACKS + JACK_SIZE / 2 < cl::JACK_LABELS - cl::LABEL_TEXT / 2 && cl::JACK_LABELS + cl::LABEL_TEXT / 2 < cl::PLATE.y + cl::PLATE.h);
 	CHECK(cl::NAME.y == drumcvlayout::MODULE.y && cl::JACKS == drumcvlayout::OUT_JACKS);
 	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
 

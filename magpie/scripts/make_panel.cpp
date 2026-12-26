@@ -272,10 +272,9 @@ int main(int argc, char** argv) {
 	p += textBox(dr::NOTE);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
-		if (i) p += textBox(dr::readout(i), 2);
 		label(i ? "CV IN" : "IN", dr::columnX(i), dr::IN_LABELS);
+		label(i ? std::to_string(i).c_str() : "OUT", dr::columnX(i), i ? dr::OUT_LABELS : dr::TRIG_OUT_LABEL);
 	}
-	label("OUT", dr::columnX(0), dr::TRIG_OUT_LABEL);
 	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);
 
 	// Capture. CaptureScreen draws the rest.

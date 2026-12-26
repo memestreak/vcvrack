@@ -448,7 +448,6 @@ struct VoltsControl : ResetsAmount<app::Knob> {
 		menu->addChild(new ui::MenuSeparator);
 		addColumnItems(menu, static_cast<M*>(module), column - 1);
 	}
-	bool isInUse() { return visible && (APP->event->getHoveredWidget() == this || APP->event->getDraggedWidget() == this); }
 };
 
 struct LabelBox : TextBox {
@@ -537,8 +536,9 @@ struct DrumCvWidget : app::ModuleWidget {
 				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + (velocity ? "\nRight-click to reset, or to add variation" : "\nRight-click to reset"); };
 			}
 			// Under the rest of the column, for its menu.
+			const float top = labelBox(1).y, bottom = IN_LABELS - LABEL_TEXT / 2;
 			for (int c = 0; c < COLUMNS; c++)
-				addClick(around(columnX(c + 1), (LABELS + READOUTS) / 2, COLUMN_WIDTH, READOUTS - LABELS + READOUT_HEIGHT),
+				addClick(around(columnX(c + 1), (top + bottom) / 2, COLUMN_WIDTH, bottom - top),
 					[=]() { addColumnItems(createMenu(), module, c); }, GLFW_MOUSE_BUTTON_RIGHT);
 		}
 
@@ -611,14 +611,9 @@ struct DrumCvWidget : app::ModuleWidget {
 			}
 		}
 		s.showsNoteHint = note->text.empty() && APP->event->getSelectedWidget() != note;
-		s.ringInUse = -1;
-		auto show = [&](VoltsControl* ring, bool visible) {
-			ring->visible = visible;
-			if (ring->isInUse()) s.ringInUse = ring->column;
-		};
 		for (int mode : {M::VARIATION, M::VELOCITY})
-			for (VoltsControl* ring : rings[mode]) show(ring, mode == s.velocityMode && !s.patched[ring->column - 1]);
-		for (VoltsControl* ring : cvRings) show(ring, s.patched[ring->column - 1]);
+			for (VoltsControl* ring : rings[mode]) ring->visible = mode == s.velocityMode && !s.patched[ring->column - 1];
+		for (VoltsControl* ring : cvRings) ring->visible = s.patched[ring->column - 1];
 		for (int c = 0; c < COLUMNS; c++) labels[c]->color.a = s.columns[c].used ? 1.f : DrumCvScreen::FAINT;
 	}
 

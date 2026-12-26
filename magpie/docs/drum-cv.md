@@ -57,8 +57,8 @@ Alia's sounds have not been tried on the hardware, so tune by ear.
 ## What makes hits differ
 
 The ring around each knob shows and edits one of two amounts. Drag it,
-double-click it to reset it, or right-click it to type. While the mouse is on it,
-the number below is the ring's.
+double-click it to reset it, or right-click it to type. The voltage of a knob or a ring
+shows in its tooltip while the mouse is on it.
 
 **Cmd-click** a knob or its ring (Ctrl-click on Windows and Linux) to set the
 amount that shows, variation or velocity, to 0. The knob stays where it is. Cmd-drag is still Rack's fine adjustment.

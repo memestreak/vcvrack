@@ -22,22 +22,22 @@ constexpr Rect MODULE{8, 28, 282, 24}, SOUND{298, 28, 144, 24};
 /** The middle of the trigger's column. */
 constexpr float TRIGGER_X = 25;
 
-constexpr float PLAY_HEADING = 67;
+constexpr float PLAY_HEADING = 69;
 /** Above the trigger column. */
-constexpr Point VELOCITY_IN{TRIGGER_X, 92};
+constexpr Point VELOCITY_IN{TRIGGER_X, 95};
 /** The strengths, from the softest. */
-constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 92}; }
+constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 95}; }
 constexpr float STRENGTH_RADIUS = 8;
-constexpr Rect VARIATION_MODE{318, 78, 60, 28}, VELOCITY_MODE{382, 78, 60, 28};
-constexpr float PLAY_CAPTIONS = 113;
+constexpr Rect VARIATION_MODE{318, 81, 60, 28}, VELOCITY_MODE{382, 81, 60, 28};
+constexpr float PLAY_CAPTIONS = 116;
 
-constexpr float SOUND_HEADING = 131;
+constexpr float SOUND_HEADING = 136;
 /** Column 0 is the trigger. The CVs are columns 1 to 10. */
 constexpr float columnX(int column) { return column == 0 ? TRIGGER_X : 28 + 39.4f * column; }
 constexpr float COLUMN_WIDTH = 39;
-constexpr float LABELS = 151, KNOBS = 182, READOUTS = 215;
+constexpr float LABELS = 158, KNOBS = 190;
 constexpr float KNOB_RADIUS = 12.5f, RING_RADIUS = 16.5f, RING_WIDTH = 3, RING_DOT_RADIUS = 2.4f;
-constexpr float READOUT_WIDTH = 35, READOUT_HEIGHT = 14, LABEL_HEIGHT = 16;
+constexpr float LABEL_HEIGHT = 16;
 /** The trigger's jack, and one for each CV. */
 constexpr float IN_LABELS = 231, IN_JACKS = 250;
 
@@ -48,18 +48,16 @@ constexpr Rect NOTE{OUT_PLATE.x, 267.5f, OUT_PLATE.w, 20};
 constexpr float NOTE_PAD = 6;
 
 /** The line around the trigger's button and jacks. It ends where the plate does. */
-constexpr Rect TRIGGER_BOX{8, 141, 2 * (TRIGGER_X - 8), OUT_PLATE.y + OUT_PLATE.h - 141};
+constexpr Rect TRIGGER_BOX{8, 146, 2 * (TRIGGER_X - 8), OUT_PLATE.y + OUT_PLATE.h - 146};
 constexpr float TRIGGER_BOX_LINE = 1;
 
-/** The names above the knobs say which jack is which, so the CVs have no labels here. The
-trigger's is in line with the heading. */
-constexpr float OUT_HEADING = 308, OUT_JACKS = 333, TRIG_OUT_LABEL = OUT_HEADING;
+/** The CVs' numbers are below their jacks. The trigger's label is above, in line with the heading. */
+constexpr float OUT_HEADING = 303, OUT_JACKS = 325, OUT_LABELS = 346, TRIG_OUT_LABEL = OUT_HEADING;
 
 /** A box of this size around a center. */
 constexpr Rect around(float x, float y, float w, float h) { return {x - w / 2, y - h / 2, w, h}; }
 constexpr Rect labelBox(int column) { return around(columnX(column), LABELS, COLUMN_WIDTH, LABEL_HEIGHT); }
 /** The knob, or in column 0 the trigger button. */
 constexpr Point knob(int column) { return {columnX(column), KNOBS}; }
-constexpr Rect readout(int column) { return around(columnX(column), READOUTS, READOUT_WIDTH, READOUT_HEIGHT); }
 
 } // namespace drumcvlayout
