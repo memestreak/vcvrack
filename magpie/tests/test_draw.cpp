@@ -308,10 +308,10 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	const float jacks[] = {cl::OUT_LEFT, cl::OUT_RIGHT, cl::TRIG, cl::VELOCITY, cl::IN_LEFT, cl::IN_RIGHT};
 	for (int i = 1; i < 6; i++) CHECK(jacks[i] - jacks[i - 1] >= JACK_SIZE);
 	// The four keys match, and only outputs are on a plate.
-	for (const Rect& key : {cl::PLAY, cl::CLEAR, cl::SAVE}) CHECK(key.w == cl::CAPTURE.w);
+	for (const standard::Rect& key : {cl::PLAY, cl::CLEAR, cl::SAVE}) CHECK(key.w == cl::CAPTURE.w);
 	CHECK(cl::SAVE.x + cl::SAVE.w == cl::NAME.x + cl::NAME.w);
-	const Rect audioOut = cl::AUDIO_OUT_PLATE, toDrum = cl::TO_DRUM_PLATE;
-	auto fits = [](const Rect& plate, float left, float right) { return left - JACK_SIZE / 2 > plate.x && right + JACK_SIZE / 2 < plate.x + plate.w; };
+	const standard::Rect audioOut = cl::AUDIO_OUT_PLATE, toDrum = cl::TO_DRUM_PLATE;
+	auto fits = [](const standard::Rect& plate, float left, float right) { return left - JACK_SIZE / 2 > plate.x && right + JACK_SIZE / 2 < plate.x + plate.w; };
 	CHECK(fits(audioOut, cl::OUT_LEFT, cl::OUT_RIGHT) && fits(toDrum, cl::TRIG, cl::VELOCITY));
 	CHECK(audioOut.x + audioOut.w < toDrum.x && toDrum.x + toDrum.w < cl::IN_LEFT - JACK_SIZE / 2);
 	checkModeSwitch(cl::MODE_SWITCH, cl::NAME.y + cl::NAME.h, cl::SETTING_CAPTIONS, cl::WIDTH);
