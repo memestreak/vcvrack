@@ -186,7 +186,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
 	CHECK(dr::OUT_JACKS + JACK_RADIUS < dr::OUT_LABELS - dr::LABEL_TEXT / 2);
 	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
-	// The plate is behind the CVs' jacks, and clear of the trigger's.
+	// The plates are behind the outputs, level with each other, and clear of the inputs.
 	CHECK(dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
 
 	CHECK(dr::DISPLAY_CAPTIONS - dr::CAPTION_TEXT / 2 > SCREW && dr::OUT_PLATE.y + dr::OUT_PLATE.h < HEIGHT - SCREW);
@@ -198,6 +198,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(boxEnd + 5 < dr::OUT_PLATE.x && boxEnd + 5 < dr::columnX(1) - RING);
 	CHECK(dr::SOUND_HEADING + dr::HEADING_TEXT / 2 < dr::TRIGGER_BOX.y && dr::TRIGGER_BOX.y + 2 < dr::LABELS - dr::LABEL_TEXT / 2);
 	CHECK(dr::TRIGGER_BOX.y + dr::TRIGGER_BOX.h == dr::OUT_PLATE.y + dr::OUT_PLATE.h);
+	CHECK(dr::TRIGGER_OUT_PLATE.y == dr::OUT_PLATE.y && dr::TRIGGER_OUT_PLATE.y < dr::TRIG_OUT_LABEL - dr::LABEL_TEXT / 2);
 
 	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
 	CHECK(modules.size() == 9);

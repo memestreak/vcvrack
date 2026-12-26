@@ -269,7 +269,11 @@ int main(int argc, char** argv) {
 	caption("VARIATION MODE", dr::MODE_SWITCH.x, dr::PLAY_CAPTIONS);
 	const Rect box = dr::TRIGGER_BOX;
 	const float edge = dr::TRIGGER_BOX_LINE;
-	p += rect(box, 4, "#6b6661") + rect({box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, 4 - edge, "#23201e");
+	const Rect inside{box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, trigOut = dr::TRIGGER_OUT_PLATE;
+	const float corner = 4 - edge;
+	p += rect(box, 4, "#6b6661") + rect(inside, corner, "#23201e");
+	// Round at the bottom like the box, and square at the top, where it crosses the box.
+	p += rect(trigOut, corner, plate) + rect({trigOut.x, trigOut.y, trigOut.w, trigOut.h / 2}, 0, plate);
 	label("TRIG", dr::columnX(0), dr::LABELS);
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
