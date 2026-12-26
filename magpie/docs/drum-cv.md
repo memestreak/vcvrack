@@ -74,10 +74,15 @@ amount that shows, drift or velocity, to 0. The knob stays where it is. Cmd-drag
 
 ![Hits that change by velocity](drum-cv-velocity.png)
 
-In VELOCITY, the buttons **1** to **8** light up, and each plays a strength in even
-steps from soft to hard. The trigger button and the trigger's **IN** jack play the
-hardest hit, unless there is a cable at the **VELOCITY** jack: then that sets
-their strength, from 10 V for the hardest to 0 V for the softest.
+In VELOCITY, click the touch strip to play a hit, softer toward the left and harder
+toward the right. Hold the button and drag to change the strength without playing. The
+strip's tooltip shows the strength under the mouse, and the one that the trigger button
+and **Space** play: the last one you clicked or dragged to. That is the hardest until
+you use the strip, and again when you open the patch.
+
+The trigger's **IN** jack plays the hardest hit. With a cable at the **VELOCITY** jack,
+that sets the strength for **IN**, the trigger button and **Space**, from 10 V for the
+hardest to 0 V for the softest. The strip still plays its own.
 
 The trigger rises with the strength too, from 4 V to 8 V, because some drums play
 harder for a higher trigger, such as SSF's Metalloid. The others need no more than

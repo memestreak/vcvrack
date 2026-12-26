@@ -29,9 +29,15 @@ constexpr float TRIGGER_X = 25;
 constexpr float PLAY_HEADING = 91;
 /** Above the trigger column. */
 constexpr Point VELOCITY_IN{TRIGGER_X, 117};
-/** The strengths, from the softest. */
-constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 117}; }
-constexpr float STRENGTH_RADIUS = 8;
+/** The touch strip, from the softest hit at the left to the hardest at the right. */
+constexpr Rect STRENGTH_STRIP{59, VELOCITY_IN.y - 8.7f, 242, 17.4f};
+/** This close to an end of the strip, a hit is the softest or the hardest. */
+constexpr float STRENGTH_STRIP_END = 4;
+/** The strength of a hit at this place on the strip, from 0 to 1. */
+constexpr float strengthAt(float x) {
+	const float strength = (x - STRENGTH_STRIP.x - STRENGTH_STRIP_END) / (STRENGTH_STRIP.w - 2 * STRENGTH_STRIP_END);
+	return strength < 0 ? 0 : strength > 1 ? 1 : strength;
+}
 constexpr Point MODE_SWITCH{380, 117};
 constexpr float PLAY_CAPTIONS = 138;
 

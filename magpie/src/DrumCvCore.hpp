@@ -165,9 +165,6 @@ inline Settings withInputs(Settings s, const CvInputs& inputs, const Numbers& cv
 	return s;
 }
 
-/** The buttons 1 to 8, from the softest to the hardest, as MIDI velocity goes up. */
-constexpr int STRENGTHS = 8;
-inline float hardnessOf(int strength) { return strength / float(STRENGTHS - 1); }
 inline float triggerFor(float hardness) { return SOFTEST_TRIGGER + (HARDEST_TRIGGER - SOFTEST_TRIGGER) * hardness; }
 inline float hardnessFromVelocity(float volts) { return std::min(std::max(volts / 10.f, 0.f), 1.f); }
 

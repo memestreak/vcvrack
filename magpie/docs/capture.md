@@ -23,7 +23,7 @@ The gray blocks mark the outputs.
   have.
 - **VARIATION MODE** says how they differ. In **DRIFT** every hit is at 10 V. In
   **VELOCITY** they go up in even steps from 0.1 V for take 1 to 10 V for the
-  last. Eight layers then match Drum CV's eight strength buttons. If the softest
+  last. If the softest
   takes can't be heard, raise the softest voltage in the right-click menu.
 - **CAPTURE** listens to the noise for a moment, then plays and records each hit
   until it is silent. Pressing it again cancels. Each new take shows as soon as it is

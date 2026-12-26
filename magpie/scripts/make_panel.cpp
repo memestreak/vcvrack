@@ -4,6 +4,7 @@
 // Writes the panel SVGs. Rack's SVG renderer draws no text, so the
 // lettering becomes outlines here. Usage: make_panel <font folder> <res folder>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -90,6 +91,10 @@ struct Font {
 	/** Text that starts at x. */
 	std::string from(const std::string& text, float x, float cy, float size, const char* color) const {
 		return line(text, x, 0.f, cy, size, color);
+	}
+	/** Text that ends at x. */
+	std::string until(const std::string& text, float x, float cy, float size, const char* color) const {
+		return line(text, x, 1.f, cy, size, color);
 	}
 
 private:
@@ -179,6 +184,70 @@ static std::string drawLogo(float panelWidth, const char* color) {
 		+ color + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
 }
 
+/** The part of an outline to the right of `x`, or to the left of it. */
+static std::vector<Point> cut(const std::vector<Point>& outline, float x, bool right) {
+	auto keeps = [&](Point p) { return right ? p.x >= x : p.x <= x; };
+	std::vector<Point> part;
+	for (size_t i = 0; i < outline.size(); i++) {
+		const Point a = outline[i], b = outline[(i + 1) % outline.size()];
+		if (keeps(a)) part.push_back(a);
+		if (keeps(a) != keeps(b)) part.push_back({x, a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)});
+	}
+	return part;
+}
+
+/** A perched magpie of straight lines and arcs that faces right. Its head is around the origin. */
+static std::vector<Point> magpie() {
+	std::vector<Point> outline{{-17.74f, 13.5f}};
+	auto arc = [&](float x, float y, float radius, float from, float to, int steps) {
+		for (int i = 0; i <= steps; i++) {
+			const float angle = (from + (to - from) * i / steps) * float(M_PI) / 180;
+			outline.push_back({x + radius * std::cos(angle), y + radius * std::sin(angle)});
+		}
+	};
+	arc(0, 0, 3, 225, 325, 8);
+	for (Point p : {Point{6, 0.5f}, Point{2.95f, 1.1f}, Point{3, 3.5f}}) outline.push_back(p); // the beak
+	arc(-2, 3.5f, 5, 0, 140, 12);
+	for (Point p : {Point{-8.4f, 6.9f}, Point{-14.4f, 13.5f}}) outline.push_back(p); // under the tail
+	return outline;
+}
+
+/** Drum CV's touch strip: three rows of magpies that face right and left in turn, as
+closely packed as they go. Their eyes are copper contacts. */
+static std::string touchStrip(Rect strip) {
+	const float EDGE = 1.7f, SCALE = (strip.h - 2 * EDGE) / 45.5f;
+	// In the magpie's own units: from one bird to the next, from one row to the next, and how far the rows
+	// that face left are moved.
+	const float STEP = 14.4f, ROW = 14.45f, SHIFT = 5.53f, TOP = 3.05f;
+	const float left = strip.x + EDGE, right = strip.x + strip.w - EDGE;
+	const std::vector<Point> outline = magpie();
+	std::string birds, eyes;
+	auto circle = [&](float x, float y, float radius, const char* color) {
+		eyes += "<circle cx=\"" + num(x) + "\" cy=\"" + num(y) + "\" r=\"" + num(radius * SCALE) + "\" fill=\"" + color + "\"/>\n";
+	};
+	for (int row = 0; row < 3; row++) {
+		const float facing = row == 1 ? -1 : 1, y = strip.y + EDGE + SCALE * (TOP + row * ROW);
+		for (int column = -2; column < strip.w / (STEP * SCALE) + 2; column++) {
+			const float x = left + SCALE * (column * STEP + (row == 1 ? SHIFT : 0));
+			std::vector<Point> bird;
+			for (Point p : outline) bird.push_back({x + facing * SCALE * p.x, y + SCALE * p.y});
+			bird = cut(cut(bird, left, true), right, false);
+			if (bird.size() < 3) continue;
+			// Each bird is a path of its own, because in one path Rack could take some for holes in others.
+			birds += "<path fill=\"#d6d1cc\" d=\"";
+			for (size_t i = 0; i < bird.size(); i++) birds += (i ? "L" : "M") + num(bird[i].x) + " " + num(bird[i].y);
+			birds += "Z\"/>\n";
+			const float eyeX = x + facing * 0.35f * SCALE, eyeY = y + 0.25f * SCALE, RING = 1.26f;
+			if (eyeX - RING * SCALE < left || eyeX + RING * SCALE > right) continue;
+			circle(eyeX, eyeY, RING, "#0b0a09");
+			circle(eyeX, eyeY, 0.84f, "#cf7638");
+			circle(eyeX - 0.2f * SCALE, eyeY - 0.25f * SCALE, 0.4f, "#f3ac77");
+		}
+	}
+	const Rect line{strip.x + 0.55f, strip.y + 0.55f, strip.w - 1.1f, strip.h - 1.1f}, inside{line.x + 0.5f, line.y + 0.5f, line.w - 1, line.h - 1};
+	return rect(strip, 3, "#000000") + rect(line, 2.45f, "#3a3632") + rect(inside, 1.95f, "#0b0a09") + birds + eyes;
+}
+
 int main(int argc, char** argv) {
 	if (argc != 3) return 2;
 	std::string fonts = argv[1], res = argv[2];
@@ -262,9 +331,10 @@ int main(int argc, char** argv) {
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
 	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
 	rules(dr::SOUND_HEADING, 52, dr::WIDTH);
-	caption("SOFT", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
-	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
-	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
+	const Rect strip = dr::STRENGTH_STRIP;
+	p += touchStrip(strip) + semi.from("SOFT", strip.x, dr::PLAY_CAPTIONS, dr::CAPTION_TEXT, soft);
+	caption("STRENGTH", strip.x + strip.w / 2, dr::PLAY_CAPTIONS);
+	p += semi.until("HARD", strip.x + strip.w, dr::PLAY_CAPTIONS, dr::CAPTION_TEXT, soft);
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
 	caption("VARIATION MODE", dr::MODE_SWITCH.x, dr::PLAY_CAPTIONS);
 	const Rect box = dr::TRIGGER_BOX;

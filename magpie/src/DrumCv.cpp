@@ -390,6 +390,36 @@ struct HintArea : ClickArea {
 	}
 };
 
+/** The touch strip, which the panel shows. A press plays a hit, harder toward the right.
+Dragging then changes the strength for the next hit without playing. */
+struct StrengthStrip : HintArea {
+	M* module = nullptr;
+	/** Where the mouse is, from the panel's left edge. */
+	float mouse = 0;
+
+	StrengthStrip() {
+		hint = [this]() -> std::string {
+			if (module->getMode() != M::VELOCITY) return "Strength: only in velocity mode";
+			return string::f("Strength %.0f%%\nClick to play, drag to change it without playing\nTRIG and Space play %.0f%%",
+				100 * drumcvlayout::strengthAt(mouse), 100 * module->getStrength());
+		};
+	}
+	void onHover(const HoverEvent& e) override {
+		HintArea::onHover(e);
+		if (APP->event->getDraggedWidget() != this) mouse = box.pos.x + e.pos.x;
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+		mouse = box.pos.x + e.pos.x;
+		module->playStrength(drumcvlayout::strengthAt(mouse));
+		e.consume(this);
+	}
+	void onDragMove(const DragMoveEvent& e) override {
+		mouse += e.mouseDelta.x / getAbsoluteZoom();
+		module->setStrength(drumcvlayout::strengthAt(mouse));
+	}
+};
+
 /** Adds Cmd-click (Ctrl on Windows and Linux) to a control: it sets the amount that
 the column's ring shows to 0. Rack uses Cmd-drag for fine
 adjustment, so the control only hears of the click once the mouse has moved. */
@@ -530,8 +560,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		if (module) {
 			addClick(MODULE, [=]() { addModuleItems(createMenu(), module); });
 			addClick(SOUND, [=]() { addSoundItems(createMenu(), module); });
-			for (int i = 0; i < STRENGTHS; i++)
-				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
+			addArea<StrengthStrip>(STRENGTH_STRIP)->module = module;
 			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 				bool velocity = mode == M::VELOCITY;
 				auto* button = addArea<HintArea>(modeswitch::area(MODE_SWITCH, velocity));
@@ -630,7 +659,6 @@ struct DrumCvWidget : app::ModuleWidget {
 			s.module = m->moduleName();
 			s.sound = m->soundName();
 			s.velocityMode = m->getMode() == M::VELOCITY;
-			for (int i = 0; i < STRENGTHS; i++) s.pressed[i] = math::clamp(m->lights[M::STRENGTH_LIGHT + i].getBrightness(), 0.f, 1.f);
 			s.settings = m->getSettings();
 			s.cvAmounts = m->getCvAmounts();
 			for (int c = 0; c < COLUMNS; c++) {
