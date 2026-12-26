@@ -20,6 +20,7 @@
 #include "DrumCvScreen.hpp"
 #include "Cv8Screen.hpp"
 #include "Layout.hpp"
+#include "ModeSwitch.hpp"
 #include "TextBox.hpp"
 #include "check.hpp"
 
@@ -60,8 +61,96 @@ static void savePicture(NVGcontext* vg, int w, int h, const char* path) {
 	savePart(h, 0, 0, w, h, path);
 }
 
+/** Rack's own drawing of a part, as its widget shows it, with the light shadow that jacks and screws have. */
+struct Part {
+	window::Svg svg;
+	Part(const std::string& name) {
+		svg.loadFile("/Applications/VCV Rack 2 Pro.app/Contents/Resources/res/ComponentLibrary/" + name + ".svg");
+		CHECK(svg.handle);
+	}
+	void draw(NVGcontext* vg, float x, float y, bool shadow = true) {
+		math::Vec size = svg.getSize();
+		if (shadow) drawing::dot(vg, x, y + 0.1f * size.y, size.x / 2, nvgRGBAf(0, 0, 0, 0.15f));
+		nvgSave(vg);
+		nvgTranslate(vg, x - size.x / 2, y - size.y / 2);
+		window::svgDraw(vg, svg.handle);
+		nvgRestore(vg);
+	}
+};
+
+static void drawScrews(NVGcontext* vg, float width) {
+	static Part part("ScrewSilver");
+	CHECK(std::round(part.svg.getSize().x) == SCREW && std::round(part.svg.getSize().y) == SCREW);
+	for (int i = 0; i < 4; i++) part.draw(vg, screw(i, width).x + SCREW / 2, screw(i, width).y + SCREW / 2);
+}
+
+static void drawModeSwitch(NVGcontext* vg, Point middle, bool velocityMode) {
+	static Part down("CKSS_0"), up("CKSS_1");
+	window::Svg& svg = (velocityMode ? up : down).svg;
+	math::Vec upright = svg.getSize();
+	nvgSave(vg);
+	nvgTranslate(vg, middle.x - upright.y / 2, middle.y - upright.x / 2);
+	drawSideways(vg, svg.handle, upright.y);
+	nvgRestore(vg);
+}
+
+/** The real switch draws what the pictures show, and nothing else, and Rack's square on a
+control that is mapped to MIDI. */
+static void checkRealModeSwitch(NVGcontext* vg) {
+	APP->engine = new engine::Engine;
+	auto* module = new engine::Module;
+	module->config(1, 0, 0);
+	module->configSwitch(0, 0.f, 1.f, 0.f, "Mode", {"Drift", "Velocity"});
+	APP->engine->addModule(module);
+	engine::ParamHandle handle;
+	handle.color = nvgRGB(0xff, 0xff, 0x40);
+	APP->engine->addParamHandle(&handle);
+	const int SCALE = 8, W = 40 * SCALE, H = 30 * SCALE;
+	const Point middle{20, 15};
+	auto pixels = [&](std::function<void()> draw, const char* path) {
+		beginPicture(vg, W, H, SCALE);
+		draw();
+		savePicture(vg, W, H, path);
+		std::vector<unsigned char> all(W * H * 4);
+		glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, all.data());
+		return all;
+	};
+	auto* widget = createParamCentered<ModeSwitch>(Vec(middle.x, middle.y), module, 0);
+	CHECK(widget->box.size.x > 20 && widget->box.size.y == 14);
+	auto drawWidget = [&]() {
+		widget::Widget::DrawArgs args;
+		args.vg = vg;
+		args.clipBox = math::Rect(Vec(), widget->box.size);
+		nvgTranslate(vg, widget->box.pos.x, widget->box.pos.y);
+		widget->draw(args);
+	};
+	for (bool velocity : {false, true}) {
+		APP->engine->setParamValue(module, 0, velocity);
+		widget->step();
+		const auto plain = pixels(drawWidget, velocity ? "build/switch-velocity.png" : "build/switch-drift.png");
+		CHECK(plain == pixels([&]() { drawModeSwitch(vg, middle, velocity); }, "build/switch-expected.png"));
+		APP->engine->updateParamHandle(&handle, module->id, 0);
+		CHECK(plain != pixels(drawWidget, "build/switch-mapped.png"));
+		APP->engine->updateParamHandle(&handle, -1, 0);
+	}
+	delete widget;
+}
+
+/** The switch is clear of its badges, and all of it is between `top` and the captions. */
+static void checkModeSwitch(Point middle, float top, float captions, float panelWidth) {
+	const float SWITCH_WIDTH = 20.64f, SWITCH_HEIGHT = 14;
+	CHECK(modeswitch::BADGE_AWAY - modeswitch::BADGE_WIDTH / 2 > SWITCH_WIDTH / 2 + 3);
+	CHECK(modeswitch::name(middle, true).y - 7.5f / 2 > top + 2 && modeswitch::NAME_UP - 7.5f / 2 > SWITCH_HEIGHT / 2 + 1);
+	CHECK(middle.y + SWITCH_HEIGHT / 2 + 5 < captions - 6.5f / 2);
+	for (bool velocity : {false, true}) {
+		standard::Rect area = modeswitch::area(middle, velocity);
+		CHECK(area.x + area.w <= panelWidth - 5);
+		CHECK(velocity ? area.x > middle.x + SWITCH_WIDTH / 2 : area.x + area.w < middle.x - SWITCH_WIDTH / 2);
+	}
+}
+
 /** Drum CV with every factory module, one below the other, the Ultra-Perc first,
-in VARIATION on the left and VELOCITY on the right. The second row has cables in
+in DRIFT on the left and VELOCITY on the right. The second row has cables in
 some CV inputs. The first row is also saved as
 two pictures, for the guide, and the second one's left as a third. */
 static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
@@ -70,27 +159,26 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	const float ROW = HEIGHT + 20;
 	int bold = nvgCreateFont(vg, "bold", "res/fonts/Manrope-Bold.ttf"), mono = nvgCreateFont(vg, "mono", "res/fonts/SpaceMono-Regular.ttf");
 	CHECK(bold >= 0 && mono >= 0);
-	window::Svg panel, jack, velocityJack, cvJack;
+	window::Svg panel;
+	Part jack("PJ301M");
+	CHECK(jack.svg.getSize().x <= JACK_SIZE);
 	panel.loadFile("res/DrumCv.svg");
-	jack.loadFile("res/JackTrigger.svg");
-	velocityJack.loadFile("res/JackVelocity.svg");
-	cvJack.loadFile("res/JackAudio.svg");
 	CHECK(panel.getSize().x == dr::WIDTH && panel.getSize().y == HEIGHT);
 
 	// Nothing touches: neighboring rings, even with both dots between them, and what
 	// is above and below them.
 	const float RING = dr::RING_RADIUS + std::max(dr::RING_WIDTH / 2, dr::RING_DOT_RADIUS);
 	CHECK(dr::columnX(1) - dr::columnX(0) > 2 * RING + 1);
-	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::readout(0).y + dr::READOUT_HEIGHT);
-	CHECK(dr::KNOBS + dr::KNOB_RADIUS < dr::readout(0).y);
+	CHECK(dr::KNOBS - RING > dr::LABELS + dr::LABEL_TEXT / 2 && dr::KNOBS + RING < dr::IN_LABELS - dr::LABEL_TEXT / 2);
 	const float JACK_RADIUS = JACK_SIZE / 2, noteEnd = dr::NOTE.y + dr::NOTE.h;
 	CHECK(dr::columnX(1) - dr::columnX(0) > JACK_SIZE);
 	CHECK(dr::NOTE.y - (dr::IN_JACKS + JACK_RADIUS) == dr::OUT_PLATE.y - noteEnd && dr::OUT_PLATE.y - noteEnd > 5);
 	// The velocity jack is above TRIG IN, left of the buttons, and they are left of the modes.
 	const float buttonsEnd = dr::strengthButton(7).x + dr::STRENGTH_RADIUS;
 	CHECK(dr::VELOCITY_IN.x == dr::columnX(0) && dr::VELOCITY_IN.x + JACK_RADIUS + 10 < dr::strengthButton(0).x - dr::STRENGTH_RADIUS);
-	CHECK(buttonsEnd + 10 < dr::VARIATION_MODE.x);
-	CHECK(dr::IN_LABELS - dr::LABEL_TEXT / 2 > dr::readout(0).y + dr::READOUT_HEIGHT && dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
+	CHECK(buttonsEnd + 10 < modeswitch::area(dr::MODE_SWITCH, false).x);
+	checkModeSwitch(dr::MODE_SWITCH, dr::PLAY_HEADING + dr::HEADING_TEXT / 2, dr::PLAY_CAPTIONS, dr::WIDTH);
+	CHECK(dr::IN_LABELS + dr::LABEL_TEXT / 2 < dr::IN_JACKS - JACK_RADIUS);
 	// The outputs' heading, jacks and labels, from top to bottom.
 	CHECK(dr::OUT_HEADING + dr::HEADING_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
 	CHECK(dr::TRIG_OUT_LABEL + dr::LABEL_TEXT / 2 < dr::OUT_JACKS - JACK_RADIUS);
@@ -98,6 +186,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::OUT_LABELS + dr::LABEL_TEXT / 2 < dr::OUT_PLATE.y + dr::OUT_PLATE.h);
 	// The plate is behind the CVs' jacks, and clear of the trigger's.
 	CHECK(dr::OUT_PLATE.x + 5 < dr::columnX(1) - JACK_RADIUS);
+
+	CHECK(dr::DISPLAY_CAPTIONS - dr::CAPTION_TEXT / 2 > SCREW && dr::OUT_PLATE.y + dr::OUT_PLATE.h < HEIGHT - SCREW);
 
 	// The trigger's box is around its button and jacks, and clear of the plate, the rings and the heading.
 	const float boxEnd = dr::TRIGGER_BOX.x + dr::TRIGGER_BOX.w;
@@ -125,7 +215,6 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		screen.settings = sound.settings;
 		screen.velocityMode = i % 2;
 		screen.pressed[2] = 0.6f; // as if just pressed
-		screen.ringInUse = 2; // as if the mouse were on its ring
 		screen.showsNoteHint = i / 2 == 2; // the third row, without a note
 		if (i / 2 == 1) {
 			screen.patched[0] = screen.patched[1] = screen.patched[3] = screen.patched[5] = true;
@@ -138,20 +227,14 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		nvgTranslate(vg, i % 2 * (dr::WIDTH + 20), i / 2 * ROW);
 		window::svgDraw(vg, panel.handle);
 		screen.drawBody(vg);
-		auto drawJack = [&](float x, float y, const window::Svg& svg) {
-			nvgSave(vg);
-			nvgTranslate(vg, x - JACK_SIZE / 2, y - JACK_SIZE / 2);
-			window::svgDraw(vg, svg.handle);
-			nvgRestore(vg);
-		};
-		drawJack(dr::columnX(0), dr::IN_JACKS, jack);
-		for (int c = 1; c <= drumcv::COLUMNS; c++) drawJack(dr::columnX(c), dr::IN_JACKS, cvJack);
-		drawJack(dr::VELOCITY_IN.x, dr::VELOCITY_IN.y, velocityJack);
-		for (int c = 0; c <= drumcv::COLUMNS; c++) drawJack(dr::columnX(c), dr::OUT_JACKS, jack);
-		nvgBeginPath(vg);
-		nvgCircle(vg, dr::columnX(0), dr::KNOBS, dr::KNOB_RADIUS);
-		nvgFillColor(vg, nvgRGB(0xf0, 0x8a, 0x3c));
-		nvgFill(vg);
+		drawScrews(vg, dr::WIDTH);
+		for (int c = 0; c <= drumcv::COLUMNS; c++) {
+			jack.draw(vg, dr::columnX(c), dr::IN_JACKS);
+			jack.draw(vg, dr::columnX(c), dr::OUT_JACKS);
+		}
+		jack.draw(vg, dr::VELOCITY_IN.x, dr::VELOCITY_IN.y);
+		drawModeSwitch(vg, dr::MODE_SWITCH, screen.velocityMode);
+		drawing::roundButton(vg, dr::columnX(0), dr::KNOBS, dr::KNOB_RADIUS, drawing::ORANGE);
 		screen.drawShade(vg);
 		screen.drawLit(vg, {medium, bold, mono});
 
@@ -185,7 +268,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 			CHECK(shown.width <= dr::NOTE.w - 2 * note.padX + 0.5f && shown.size >= dr::DISPLAY_TEXT);
 		}
 
-		// Names and voltages fit, and so does the widest label a person can type.
+		// Names fit, and so does the widest label a person can type.
 		auto width = [&](const std::string& text, float size) {
 			nvgFontSize(vg, size * TextLayout::NANOVG_SIZE);
 			return nvgTextBounds(vg, 0, 0, text.c_str(), NULL, NULL);
@@ -195,8 +278,6 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 		CHECK(width(preset.name, NAMES) <= dr::MODULE.w - 24);
 		for (const drumcv::SoundPreset& any : preset.sounds) CHECK(width(any.name, NAMES) <= dr::SOUND.w - 24);
 		nvgFontFaceId(vg, medium);
-		CHECK(width("-10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH && width("±10.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH);
-		CHECK(width("+20.00 V", dr::LABEL_TEXT) <= dr::READOUT_WIDTH + 2);
 		CHECK(width("WWWWWWWW", 4.5f) <= dr::COLUMN_WIDTH - 2);
 		nvgRestore(vg);
 	}
@@ -215,14 +296,15 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	const int SCALE = 3, GAP = 20, SIDES = 4, W = (SIDES * cl::WIDTH + (SIDES - 1) * GAP) * SCALE, H = HEIGHT * SCALE;
 	int bold = nvgFindFont(vg, "bold"), mono = nvgFindFont(vg, "mono");
 	CHECK(bold >= 0 && mono >= 0);
-	window::Svg panel, trigger, velocity, audio;
+	window::Svg panel;
+	Part jack("PJ301M");
 	panel.loadFile("res/Capture.svg");
-	trigger.loadFile("res/JackTrigger.svg");
-	velocity.loadFile("res/JackVelocity.svg");
-	audio.loadFile("res/JackAudio.svg");
 	CHECK(panel.getSize().x == cl::WIDTH && panel.getSize().y == HEIGHT);
-	const std::pair<float, window::Svg*> jacks[] = {{cl::OUT_LEFT, &audio}, {cl::OUT_RIGHT, &audio}, {cl::TRIG, &trigger}, {cl::VELOCITY, &velocity}, {cl::IN_LEFT, &audio}, {cl::IN_RIGHT, &audio}};
-	for (int i = 1; i < 6; i++) CHECK(jacks[i].first - jacks[i - 1].first >= JACK_SIZE);
+	const float jacks[] = {cl::OUT_LEFT, cl::OUT_RIGHT, cl::TRIG, cl::VELOCITY, cl::IN_LEFT, cl::IN_RIGHT};
+	for (int i = 1; i < 6; i++) CHECK(jacks[i] - jacks[i - 1] >= JACK_SIZE);
+	checkModeSwitch(cl::MODE_SWITCH, cl::NAME.y + cl::NAME.h, cl::SETTING_CAPTIONS, cl::WIDTH);
+	CHECK(cl::NAME.y > SCREW && cl::PLATE.y + cl::PLATE.h < HEIGHT - SCREW);
+	CHECK(cl::NAME.y == drumcvlayout::MODULE.y && cl::JACKS == drumcvlayout::OUT_JACKS);
 	CHECK(cl::TRIG_IN.y - JACK_SIZE / 2 > cl::CAPTURE.y + cl::CAPTURE.h + 5 && cl::TRIG_IN.y + JACK_SIZE / 2 < cl::PLATE.y - 5);
 
 	auto drum = [](float volts, float decay) {
@@ -243,9 +325,6 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		screen.playingAll = side == 2;
 		screen.selectedPad = side;
 		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;
-		const char* status[] = {"Saved ultra-perc_snare-2", "Recording 3 of 8", "Too loud, clipped: take 1 3", "CAPTURE records 4 takes"};
-		screen.status = status[side];
-		screen.warns = side == 2;
 		screen.showsNameHint = side == 3;
 		if (side == 2) screen.selection.chooseTo(1), screen.selection.chooseTo(2);
 
@@ -253,14 +332,10 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		nvgTranslate(vg, side * (cl::WIDTH + GAP), 0);
 		window::svgDraw(vg, panel.handle);
 		screen.drawBody(vg);
-		auto drawJack = [&](float x, float y, window::Svg& jack) {
-			nvgSave(vg);
-			nvgTranslate(vg, x - JACK_SIZE / 2, y - JACK_SIZE / 2);
-			window::svgDraw(vg, jack.handle);
-			nvgRestore(vg);
-		};
-		for (auto& jack : jacks) drawJack(jack.first, cl::JACKS, *jack.second);
-		drawJack(cl::TRIG_IN.x, cl::TRIG_IN.y, trigger);
+		drawScrews(vg, cl::WIDTH);
+		for (float x : jacks) jack.draw(vg, x, cl::JACKS);
+		drawModeSwitch(vg, cl::MODE_SWITCH, screen.velocityMode);
+		jack.draw(vg, cl::TRIG_IN.x, cl::TRIG_IN.y);
 		screen.drawLit(vg, {medium, bold, mono});
 		TextBox name;
 		name.box.size = math::Vec(cl::NAME.w, cl::NAME.h);
@@ -272,24 +347,6 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		nvgTranslate(vg, cl::NAME.x, cl::NAME.y);
 		name.drawText(vg, mono, false);
 		nvgRestore(vg);
-	}
-	// Every status line fits, except where a long name is in it.
-	nvgFontFaceId(vg, medium);
-	nvgFontSize(vg, cl::STATUS_TEXT * TextLayout::NANOVG_SIZE);
-	for (const char* text : {"Patch the drum's sound to AUDIO IN first", "Canceled. The takes from before are still here", "No sound from hit 8. Nothing was changed",
-			"No sound came in. Nothing was changed", "Too loud, clipped: take 1 2 3 4 5 6 7 8", "Cut off at 30 s: take 1 2 3 4 5 6 7 8", "Already saved as bia-simple-snare-v-12",
-			"Couldn't save. Check the folder in the menu", "Cleared. The menu can bring the takes back", "Couldn't keep the takes in the patch", "Records a drum's hits for a sampler"}) {
-		float width = nvgTextBounds(vg, 0, 0, text, NULL, NULL);
-		printf("  %-48s %.1f of %.0f px wide\n", text, width, cl::STATUS.w - 8);
-		CHECK(width <= cl::STATUS.w - 8 && CaptureScreen::fitStatus(vg, text) == text);
-	}
-	// A long name loses its middle, and keeps its number.
-	for (std::string letter : {"w", "i", "ö"}) {
-		std::string name;
-		for (int i = 0; i < 60; i++) name += letter;
-		std::string fitted = CaptureScreen::fitStatus(vg, "Already saved as " + name + "-v-12");
-		CHECK(nvgTextBounds(vg, 0, 0, fitted.c_str(), NULL, NULL) <= cl::STATUS.w - 8);
-		CHECK(fitted.substr(0, 8) == "Already " && fitted.substr(fitted.size() - 5) == "-v-12");
 	}
 	savePicture(vg, W, H, path);
 	savePart(H, 0, 0, cl::WIDTH * SCALE, HEIGHT * SCALE, "build/capture-guide.png");
@@ -316,13 +373,17 @@ int main(int argc, char** argv) {
 	pluginInstance = new Plugin;
 	pluginInstance->path = ".";
 	asset::userDir = "build/no-user-folder"; // only the factory's presets
+	asset::systemDir = "/Applications/VCV Rack 2 Pro.app/Contents/Resources";
+	checkRealModeSwitch(vg);
 
 	auto load = [](const char* file) {
 		auto* svg = new window::Svg;
 		svg->loadFile(file);
 		return svg;
 	};
-	window::Svg *panel = load("res/PadStrip.svg"), *trigger = load("res/JackTrigger.svg"), *audio = load("res/JackAudio.svg"), *velocity = load("res/JackVelocity.svg");
+	window::Svg *panel = load("res/PadStrip.svg");
+	Part jack("PJ301M");
+	CHECK(NAME.y > SCREW && AUDIO_PLATE.y + AUDIO_PLATE.h < HEIGHT - SCREW);
 	CHECK(panel->getSize().x == WIDTH && panel->getSize().y == HEIGHT);
 
 	std::vector<Point> round = {TRIG_IN, BUTTON, VELOCITY_IN};
@@ -345,22 +406,10 @@ int main(int argc, char** argv) {
 		nvgSave(vg);
 		nvgTranslate(vg, side * (WIDTH + GAP), 0);
 		window::svgDraw(vg, panel->handle);
-		auto jack = [&](Point p, window::Svg* svg) {
-			nvgSave(vg);
-			nvgTranslate(vg, p.x - JACK_SIZE / 2, p.y - JACK_SIZE / 2);
-			window::svgDraw(vg, svg->handle);
-			nvgRestore(vg);
-		};
-		jack(TRIG_IN, trigger);
-		for (Point p : TRIG_OUT) jack(p, trigger);
-		jack(VELOCITY_IN, velocity);
-		for (Point p : VELOCITY_OUT) jack(p, velocity);
-		for (Point p : AUDIO_IN) jack(p, audio);
-		for (Point p : AUDIO_OUT) jack(p, audio);
-		nvgBeginPath(vg);
-		nvgCircle(vg, BUTTON.x, BUTTON.y, BUTTON_SIZE / 2);
-		nvgFillColor(vg, nvgRGB(0xf0, 0x8a, 0x3c));
-		nvgFill(vg);
+		drawScrews(vg, WIDTH);
+		for (Point p : round)
+			if (p.x != BUTTON.x || p.y != BUTTON.y) jack.draw(vg, p.x, p.y);
+		drawing::roundButton(vg, BUTTON.x, BUTTON.y, BUTTON_SIZE / 2, drawing::ORANGE);
 
 		for (standard::Rect r : {NAME, NOTES}) {
 			bool isName = r.y == NAME.y;
@@ -414,6 +463,7 @@ int main(int argc, char** argv) {
 	namespace ad = cv8layout;
 	window::Svg* cv8Panel = load("res/Cv8.svg");
 	CHECK(cv8Panel->getSize().x == ad::WIDTH && cv8Panel->getSize().y == HEIGHT);
+	CHECK(ad::AUDIO.y > SCREW && ad::LEGEND + 4 < HEIGHT - SCREW);
 	std::vector<Point> cv8Jacks;
 	for (int i = 0; i < 8; i++) {
 		cv8Jacks.push_back(ad::toJack(i));
@@ -435,12 +485,10 @@ int main(int argc, char** argv) {
 		nvgSave(vg);
 		nvgTranslate(vg, CV8_X + side * (ad::WIDTH + GAP), 0);
 		window::svgDraw(vg, cv8Panel->handle);
+		drawScrews(vg, ad::WIDTH);
 		for (int i = 0; i < 16; i++) {
 			Point p = cv8Jacks[i];
-			nvgSave(vg);
-			nvgTranslate(vg, p.x - JACK_SIZE / 2, p.y - JACK_SIZE / 2);
-			window::svgDraw(vg, (i % 2 ? audio : trigger)->handle);
-			nvgRestore(vg);
+			jack.draw(vg, p.x, p.y);
 			// Stand-ins for the lights: red, blue, off, and one clipping.
 			auto light = [&](float x, float w, float h, NVGcolor color) {
 				nvgBeginPath(vg);

@@ -4,7 +4,7 @@ Plays one drum with a trigger and up to ten CVs, to find its sounds before
 sampling it. It is meant for hardware: patch its outputs to
 [CV 8](cv-8.md), or any other way out of Rack.
 
-![Hits that change by variation](drum-cv-variation.png)
+![Hits that drift](drum-cv-variation.png)
 
 - **MODULE** names the drum. It sets the labels, the voltage ranges and which CVs
   are used. The others are faint and send 0 V.
@@ -57,18 +57,18 @@ Alia's sounds have not been tried on the hardware, so tune by ear.
 ## What makes hits differ
 
 The ring around each knob shows and edits one of two amounts. Drag it,
-double-click it to reset it, or right-click it to type. While the mouse is on it,
-the number below is the ring's.
+double-click it to reset it, or right-click it to type. The voltage of a knob or a ring
+shows in its tooltip while the mouse is on it.
 
 **Cmd-click** a knob or its ring (Ctrl-click on Windows and Linux) to set the
-amount that shows, variation or velocity, to 0. The knob stays where it is. Cmd-drag is still Rack's fine adjustment.
+amount that shows, drift or velocity, to 0. The knob stays where it is. Cmd-drag is still Rack's fine adjustment.
 
-- **VARIATION**, the default. Every hit is off by a random part of this amount, up
+- **DRIFT**, the default. Every hit is off by a random part of this amount, up
   or down. The velocity amounts wait unused.
 - **VELOCITY**. The knob is the softest hit, and the dot on the ring is where the
   hardest one lands. Strengths in between are in proportion. The same strength always gives the same voltages. To add the
-  random variation here as well, right-click **VELOCITY** or the panel and turn on
-  **Add variation in velocity mode**.
+  random drift here as well, right-click the switch or the panel and turn on
+  **Add drift in velocity mode**.
 
 ![Hits that change by velocity](drum-cv-velocity.png)
 
@@ -79,10 +79,10 @@ their strength, from 10 V for the hardest to 0 V for the softest.
 
 The trigger rises with the strength too, from 4 V to 8 V, because some drums play
 harder for a higher trigger, such as SSF's Metalloid. The others need no more than
-that it is high enough. In VARIATION the trigger is always 5 V.
+that it is high enough. In DRIFT the trigger is always 5 V.
 
-To set all the variation or all the velocity amounts to zero in one undo step,
-right-click **VARIATION**, **VELOCITY** or the panel. The knobs and the other
+To set all the drift or all the velocity amounts to zero in one undo step,
+right-click the **VARIATION MODE** switch or the panel. The knobs and the other
 mode's amounts stay.
 
 Nothing ever leaves the CV's range. Switching between the two loses nothing.
@@ -99,7 +99,7 @@ turn it to hear the CV.
   **Cmd-click** the ring or its knob to go back to zero.
 - The knob sends its own voltage plus the input times the amount. At +100%, a
   knob at 1 V with 2 V coming in sends 3 V. At -50% it sends 0 V.
-- That knob's velocity and variation are paused, and come back when you pull the
+- That knob's velocity and drift are paused, and come back when you pull the
   cable out.
 - The amounts are saved with the patch. Choosing another sound doesn't change
   them.
@@ -112,7 +112,7 @@ voltages are steady until the trigger ends.
 
 At any other time a knob you turn, or a CV input, changes its voltage at once, without waiting for a
 hit, so you hear it while a sound still rings. What the last hit added for velocity
-or variation stays added. Rings count from the next hit.
+or drift stays added. Rings count from the next hit.
 
 - A hit during the trigger ends it and starts over.
 - A hit during the wait replaces the one that was waiting, and the wait starts

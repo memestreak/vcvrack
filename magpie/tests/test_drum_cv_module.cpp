@@ -321,7 +321,7 @@ static void testEditing() {
 	// Names: at most 8 characters, whole ones, and shown by Rack too.
 	m->editText(M::LABEL_TEXT, "TÖNEÜÄÖß and more");
 	CHECK(m->getText(M::LABEL_TEXT) == "TÖNEÜÄÖß" && m->getColumn(0).label == "TÖNEÜÄÖß");
-	CHECK(knob->name == "TÖNEÜÄÖß" && velocity->name == "TÖNEÜÄÖß velocity amount" && variation->name == "TÖNEÜÄÖß variation amount");
+	CHECK(knob->name == "TÖNEÜÄÖß" && velocity->name == "TÖNEÜÄÖß velocity amount" && variation->name == "TÖNEÜÄÖß drift amount");
 	history->undo();
 	CHECK(m->getColumn(0).label == "CV 1" && m->outputInfos[M::CV_OUTPUT]->name == "1: CV 1");
 }
@@ -830,7 +830,7 @@ static void testPanel() {
 	M* m = newModule(8);
 	app::ModuleWidget* widget = modelDrumCv->createModuleWidget(m);
 	CHECK(widget->box.size.x == 450 && widget->getInputs().size() == 12 && widget->getOutputs().size() == 11);
-	CHECK(widget->getParams().size() == 41); // all but the mode, which has buttons
+	CHECK(widget->getParams().size() == 42);
 	// These need Rack's window in every step.
 	for (widget::Widget* child : std::list<widget::Widget*>(widget->children))
 		if (dynamic_cast<app::SvgPanel*>(child) || dynamic_cast<app::PortWidget*>(child)) widget->removeChild(child);
@@ -888,7 +888,61 @@ static void testPanel() {
 	testCommandClick(m, widget);
 	testSpace(m, widget);
 
-	// A right-click on a mode's button offers to reset that mode's amounts, whichever
+	// The mode's switch: each press is the other mode, as one undo step. A click on a
+	// name chooses that mode.
+	const drumcvlayout::Point middle = drumcvlayout::MODE_SWITCH;
+	auto nameOf = [&](M::Mode mode) {
+		const standard::Rect r = modeswitch::area(middle, mode == M::VELOCITY);
+		return math::Vec(r.x + r.w / 2, r.y + r.h / 2);
+	};
+	auto clickAt = [&](math::Vec pos) {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = pos;
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		CHECK(context.target);
+		context.target->onDragStart(widget::Widget::DragStartEvent());
+		context.target->onDragEnd(widget::Widget::DragEndEvent());
+		return context.target;
+	};
+	auto* modeSwitch = widget->getParam(M::MODE_PARAM);
+	m->setMode(M::VARIATION);
+	for (M::Mode mode : {M::VELOCITY, M::VARIATION, M::VELOCITY}) {
+		const M::Mode before = m->getMode();
+		const int steps = APP->history->actionIndex;
+		CHECK(clickAt(math::Vec(middle.x, middle.y)) == modeSwitch);
+		CHECK(m->getMode() == mode && APP->history->actionIndex == steps + 1);
+		APP->history->undo();
+		CHECK(m->getMode() == before);
+		APP->history->redo();
+		CHECK(m->getMode() == mode);
+	}
+	// All of the drawn switch is it, and nothing above or below.
+	for (float x : {-10.f, 10.f})
+		for (float y : {-6.5f, 6.5f}) {
+			const M::Mode before = m->getMode();
+			CHECK(clickAt(math::Vec(middle.x + x, middle.y + y)) == modeSwitch && m->getMode() != before);
+		}
+	CHECK(!modeSwitch->box.contains(math::Vec(middle.x, middle.y - 9)) && !modeSwitch->box.contains(math::Vec(middle.x, middle.y + 9)));
+	// A double-click doesn't reset it, as it would for Rack's own switches.
+	modeSwitch->onDoubleClick(widget::Widget::DoubleClickEvent());
+	CHECK(m->getMode() == M::VELOCITY);
+	for (M::Mode mode : {M::VARIATION, M::VARIATION, M::VELOCITY}) {
+		clickAt(nameOf(mode));
+		CHECK(m->getMode() == mode);
+	}
+	// The switch's menu has what both names' menus have.
+	ui::Menu switchMenu;
+	modeSwitch->appendContextMenu(&switchMenu);
+	std::vector<std::string> items;
+	for (widget::Widget* child : switchMenu.children)
+		if (auto* item = dynamic_cast<ui::MenuItem*>(child)) items.push_back(item->text);
+	CHECK((items == std::vector<std::string>{"Reset all drift", "Reset all velocity changes", "Add drift in velocity mode"}));
+
+	// A right-click on a mode's name offers to reset that mode's amounts, whichever
 	// shows. It is one undo step, and gray when there is nothing to reset.
 	m->loadModule(*Library::load().findModule("SSF Entity Metalloid"));
 	for (M::Mode shown : {M::VARIATION, M::VELOCITY})
@@ -899,7 +953,7 @@ static void testPanel() {
 				widget::EventContext context;
 				widget::Widget::ButtonEvent e;
 				e.context = &context;
-				e.pos = math::Vec(mode == M::VARIATION ? 348 : 412, 102);
+				e.pos = nameOf(mode);
 				e.button = GLFW_MOUSE_BUTTON_RIGHT;
 				e.action = GLFW_PRESS;
 				widget->Widget::onButton(e);
@@ -908,7 +962,7 @@ static void testPanel() {
 				return dynamic_cast<ui::MenuItem*>(menu->children.front());
 			};
 			ui::MenuItem* item = rightClick();
-			CHECK(item->text == (mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes") && !item->disabled);
+			CHECK(item->text == (mode == M::VARIATION ? "Reset all drift" : "Reset all velocity changes") && !item->disabled);
 			item->doAction(false);
 			const Settings after = m->getSettings();
 			CHECK(!m->hasAmounts(mode) && m->hasAmounts(mode == M::VARIATION ? M::VELOCITY : M::VARIATION));
@@ -948,7 +1002,7 @@ static void testPanel() {
 	int options = 0;
 	for (widget::Widget* child : menu.children) {
 		auto* item = dynamic_cast<ui::MenuItem*>(child);
-		if (!item || item->text != "Add variation in velocity mode") continue;
+		if (!item || item->text != "Add drift in velocity mode") continue;
 		options++;
 		for (bool on : {true, false}) {
 			item->doAction(false);
@@ -1817,6 +1871,7 @@ int main() {
 	std::string made = std::string(temp ? temp : "/tmp") + "/drum-cv-test-XXXXXX";
 	CHECK(mkdtemp(&made[0]));
 	asset::userDir = made;
+	asset::systemDir = "/Applications/VCV Rack 2 Pro.app/Contents/Resources"; // for the size of Rack's own switch
 	Context* context = new Context;
 	contextSet(context);
 	context->engine = new engine::Engine;

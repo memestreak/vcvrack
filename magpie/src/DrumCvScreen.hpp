@@ -21,10 +21,6 @@ struct DrumCvScreen {
 	drumcv::Numbers cvAmounts = {};
 	/** How bright each strength button still is from being pressed, from 0 to 1. */
 	std::array<float, drumcv::STRENGTHS> pressed = {};
-	/** The column whose ring is in use, so that its amount shows, or -1.
-	The CVs are 1 to 10. */
-	int ringInUse = -1;
-
 	/** Whether the note is empty, and not being typed. */
 	bool showsNoteHint = true;
 
@@ -37,7 +33,4 @@ struct DrumCvScreen {
 	void drawLit(NVGcontext* vg, const drawing::Fonts& fonts) const;
 	/** Over the jacks and lettering: fades what isn't used. */
 	void drawShade(NVGcontext* vg) const;
-
-private:
-	std::string readoutText(int column) const;
 };

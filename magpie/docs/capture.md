@@ -10,7 +10,7 @@ sounds inside Rack.
 
 - **TRIG IN** plays the selected pad, see [below](#playing-a-pad).
 - **TRIG** and **VEL** go to the drum. For hardware, patch them to the
-  trigger's IN and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to VARIATION or both to
+  trigger's IN and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to DRIFT or both to
   VELOCITY.
 - **AUDIO IN** is the drum's sound. With one cable, in L or R, the takes are mono.
 - **AUDIO OUT** is that sound, and the takes when you play them.
@@ -19,7 +19,7 @@ sounds inside Rack.
 
 - **LAYERS** is how many takes to record next. Changing it leaves the takes you
   have.
-- **LAYERS DIFFER BY** says how. In **VARIATION** every hit is at 10 V. In
+- **VARIATION MODE** says how they differ. In **DRIFT** every hit is at 10 V. In
   **VELOCITY** they go up in even steps from 0.1 V for take 1 to 10 V for the
   last. Eight layers then match Drum CV's eight strength buttons. If the softest
   takes can't be heard, raise the softest voltage in the right-click menu.
@@ -43,8 +43,10 @@ interface took to answer. It ends when the sound has been below the silence leve
 or close to the noise, for 0.3 seconds. The menu sets that level and the longest
 length.
 
-The line under the takes warns if one was clipped, or cut off at the longest
-length.
+With the mouse on **CAPTURE**, **PLAY**, **CLEAR** or **SAVE**, a tooltip says what Capture
+is doing or did last. A warning also shows by itself for a few seconds: no sound came in,
+a take was clipped or cut off at the longest length, or saving failed. The right-click menu
+shows the last message too.
 
 ## Playing a pad
 
@@ -86,14 +88,14 @@ back to 0 when released. How hard it is pressed makes no difference.
 is no need to type one. The name gets small letters, and underscores for spaces.
 How the takes were recorded shows in the names too:
 
-| Takes differ by | Folder | Files |
+| Variation mode | Folder | Files |
 | --- | --- | --- |
-| **VARIATION** | `low_tom-2` | `low_tom-2-1.wav`, `low_tom-2-2.wav` and so on |
+| **DRIFT** | `low_tom-2` | `low_tom-2-1.wav`, `low_tom-2-2.wav` and so on |
 | **VELOCITY** | `low_tom-v-2` | `low_tom-2-v-1.wav` (the softest hit), `low_tom-2-v-2.wav` and so on |
 
 The number is one more than the highest that this name has so far, counted
-separately for the two kinds. Saving never replaces or removes anything. The line
-under the takes shows the new folder's name.
+separately for the two kinds. Saving never replaces or removes anything. The tooltip
+shows the new folder's name.
 
 Pressing **SAVE** again doesn't make a copy, as long as the takes, the name and the
 folder to save in are the same and the saved folder is still there.

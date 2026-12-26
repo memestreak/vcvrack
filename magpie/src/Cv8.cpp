@@ -5,7 +5,7 @@
 #include "Cv8Layout.hpp"
 #include "Cv8Module.hpp"
 #include "Cv8Screen.hpp"
-#include "Jack.hpp"
+#include "Screws.hpp"
 
 using cv8::CHANNELS;
 
@@ -253,11 +253,12 @@ struct Cv8Widget : app::ModuleWidget {
 		using namespace cv8layout;
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/Cv8.svg")));
+		addScrews(this);
 
 		for (int i = 0; i < CHANNELS; i++) {
 			Point to = toJack(i), from = fromJack(i);
-			addInput(createInputCentered<TriggerJack>(at(to), module, Cv8Module::TO_INPUT + i));
-			addOutput(createOutputCentered<AudioJack>(at(from), module, Cv8Module::FROM_OUTPUT + i));
+			addInput(createInputCentered<PJ301MPort>(at(to), module, Cv8Module::TO_INPUT + i));
+			addOutput(createOutputCentered<PJ301MPort>(at(from), module, Cv8Module::FROM_OUTPUT + i));
 			addChild(createLightCentered<SignalLight>(Vec(to.x + cv8layout::TO_LIGHT, to.y - LABEL_UP), module, Cv8Module::TO_LIGHT + 2 * i));
 			addChild(createLightCentered<SignalLight>(Vec(from.x + cv8layout::FROM_LIGHT, from.y - LABEL_UP), module, Cv8Module::FROM_LIGHT + 2 * i));
 			addChild(createLightCentered<ClipLight>(Vec(to.x + CLIP, to.y - LABEL_UP), module, Cv8Module::CLIP_LIGHT + i));

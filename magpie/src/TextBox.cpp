@@ -151,7 +151,9 @@ int TextBox::getTextPosition(math::Vec mousePos) {
 void TextBox::drawText(NVGcontext* vg, int font, bool editing) {
 	math::Vec view = inner();
 	nvgSave(vg);
-	nvgIntersectScissor(vg, 1, 1, box.size.x - 2, box.size.y - 2);
+	// Inside the edge that the panel draws, unless the text starts closer to the side.
+	const float edgeX = std::min(padX, EDGE);
+	nvgIntersectScissor(vg, edgeX, EDGE, box.size.x - 2 * edgeX, box.size.y - 2 * EDGE);
 	nvgFontFaceId(vg, font);
 	TextLayout layout = layOut(vg);
 	float line = layout.size * TextLayout::LINE_HEIGHT;

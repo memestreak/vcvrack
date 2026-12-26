@@ -36,22 +36,9 @@ bool CaptureScreen::hasTakes() const {
 	return std::any_of(takes.begin(), takes.end(), [](const TakePtr& take) { return bool(take); });
 }
 
-std::string CaptureScreen::fitStatus(NVGcontext* vg, const std::string& status) {
-	const float WIDTH = layout::STATUS.w - 8;
-	nvgFontSize(vg, layout::STATUS_TEXT * EM);
-	nvgTextLetterSpacing(vg, 0);
-	std::string fitted = status;
-	int length = rack::string::UTF8Length(status);
-	for (int kept = length - 1; kept > 0 && nvgTextBounds(vg, 0, 0, fitted.c_str(), NULL, NULL) > WIDTH; kept--) {
-		int tail = kept / 2, head = kept - tail;
-		fitted = status.substr(0, rack::string::UTF8CodepointPos(status, head)) + "…" + status.substr(rack::string::UTF8CodepointPos(status, length - tail));
-	}
-	return fitted;
-}
-
 void CaptureScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (Rect key : {layout::FEWER, layout::MORE, layout::VARIATION_MODE, layout::VELOCITY_MODE, layout::CAPTURE, layout::PLAY, layout::CLEAR, layout::SAVE}) box(vg, key, drawing::PLATE);
+	for (Rect key : {layout::FEWER, layout::MORE, layout::CAPTURE, layout::PLAY, layout::CLEAR, layout::SAVE}) box(vg, key, drawing::PLATE);
 	nvgRestore(vg);
 }
 
@@ -60,8 +47,6 @@ void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	nvgFontFaceId(vg, fonts.mono);
 	if (showsNameHint) text(vg, "Name of the sound", layout::NAME.x + 6, center(layout::NAME).y, layout::DISPLAY_TEXT * MONO_SCALE, NVG_ALIGN_LEFT, nvgTransRGBAf(QUIET, 0.6f));
 	nvgFontFaceId(vg, fonts.medium);
-	Point status = center(layout::STATUS);
-	text(vg, fitStatus(vg, this->status), status.x, status.y, layout::STATUS_TEXT, NVG_ALIGN_CENTER, warns ? AMBER : INK);
 	Point count = center(layout::LAYERS);
 	text(vg, rack::string::f("%d", layers), count.x, count.y, layout::DISPLAY_TEXT, NVG_ALIGN_CENTER, INK);
 
@@ -87,7 +72,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 		bool chosen = takes[i] && selection.chosen[i];
 		if (chosen) box(vg, slot, nvgTransRGBAf(INK, 0.2f));
 		text(vg, rack::string::f("%d", i + 1), slot.x + 5, slot.y + 8, layout::LABEL_TEXT, NVG_ALIGN_LEFT, faintUnless(used, i == selectedPad ? BLUE : INK));
-		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing || i < newTakes, velocityMode ? LAVENDER : ORANGE));
+		if (takes[i] && loudest > 0) drawWaveform(vg, slot, *takes[i], loudest, faintUnless(!replacing || i < newTakes, velocityMode ? VELOCITY_COLOR : DRIFT_COLOR));
 		if (i != active && !chosen && i != selectedPad) continue;
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, slot.x + 0.75f, slot.y + 0.75f, slot.w - 1.5f, slot.h - 1.5f, 2.5f);
@@ -97,12 +82,7 @@ void CaptureScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	}
 
 	auto key = [&](Rect r, const char* name, NVGcolor color, float offset = 0) { text(vg, name, center(r).x + offset, center(r).y, layout::LABEL_TEXT, NVG_ALIGN_CENTER, color); };
-	auto mode = [&](Rect r, const char* name, bool lit, NVGcolor light) {
-		if (lit) box(vg, r, light);
-		key(r, name, lit ? DARK : INK);
-	};
-	mode(layout::VARIATION_MODE, "VARIATION", !velocityMode, ORANGE);
-	mode(layout::VELOCITY_MODE, "VELOCITY", velocityMode, LAVENDER);
+	modeNames(vg, fonts, layout::MODE_SWITCH, velocityMode);
 	key(layout::CAPTURE, recording ? "CANCEL" : "CAPTURE", RED);
 
 	bool works = hasTakes() && !recording;

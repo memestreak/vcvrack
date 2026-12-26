@@ -7,7 +7,8 @@
 #include "DrumCvModule.hpp"
 #include "DrumCvScreen.hpp"
 #include "HitButton.hpp"
-#include "Jack.hpp"
+#include "ModeSwitch.hpp"
+#include "Screws.hpp"
 #include "ScreenWidget.hpp"
 #include "TextBox.hpp"
 
@@ -326,7 +327,7 @@ void addColumnItems(ui::Menu* menu, M* module, int column) {
 }
 
 std::string resetText(M::Mode mode) {
-	return mode == M::VARIATION ? "Reset all variation" : "Reset all velocity changes";
+	return mode == M::VARIATION ? "Reset all drift" : "Reset all velocity changes";
 }
 
 /** Gray when there is nothing to reset. */
@@ -337,7 +338,7 @@ void addResetItem(ui::Menu* menu, M* module, M::Mode mode) {
 
 void addVariesItem(ui::Menu* menu, M* module) {
 	int64_t id = module->id;
-	menu->addChild(createCheckMenuItem("Add variation in velocity mode", "",
+	menu->addChild(createCheckMenuItem("Add drift in velocity mode", "",
 		[=]() { M* m = findModule(id); return m && m->variesInVelocity(); },
 		[=]() { if (M* m = findModule(id)) m->setVariesInVelocity(!m->variesInVelocity()); }));
 }
@@ -448,7 +449,6 @@ struct VoltsControl : ResetsAmount<app::Knob> {
 		menu->addChild(new ui::MenuSeparator);
 		addColumnItems(menu, static_cast<M*>(module), column - 1);
 	}
-	bool isInUse() { return visible && (APP->event->getHoveredWidget() == this || APP->event->getDraggedWidget() == this); }
 };
 
 struct LabelBox : TextBox {
@@ -517,6 +517,7 @@ struct DrumCvWidget : app::ModuleWidget {
 		using namespace drumcvlayout;
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/DrumCv.svg")));
+		addScrews(this);
 		display = addArea<Display>({0, 0, WIDTH, HEIGHT});
 
 		if (module) {
@@ -526,20 +527,32 @@ struct DrumCvWidget : app::ModuleWidget {
 				addClick(around(strengthButton(i).x, strengthButton(i).y, 22, 22), [=]() { module->playStrength(i); });
 			for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 				bool velocity = mode == M::VELOCITY;
-				auto* button = addArea<HintArea>(velocity ? VELOCITY_MODE : VARIATION_MODE);
+				auto* button = addArea<HintArea>(modeswitch::area(MODE_SWITCH, velocity));
 				button->click = [=]() { module->setMode(mode); };
 				button->rightClick = [=]() {
 					ui::Menu* menu = createMenu();
 					addResetItem(menu, module, mode);
 					if (velocity) addVariesItem(menu, module);
 				};
-				button->hint = [=]() { return std::string(velocity ? "Hits change by velocity" : "Hits vary at random") + (velocity ? "\nRight-click to reset, or to add variation" : "\nRight-click to reset"); };
+				button->hint = [=]() { return std::string(velocity ? "Velocity: hits change with their strength" : "Drift: hits vary at random") + (velocity ? "\nRight-click to reset, or to add drift" : "\nRight-click to reset"); };
 			}
 			// Under the rest of the column, for its menu.
+			const float top = labelBox(1).y, bottom = IN_LABELS - LABEL_TEXT / 2;
 			for (int c = 0; c < COLUMNS; c++)
-				addClick(around(columnX(c + 1), (LABELS + READOUTS) / 2, COLUMN_WIDTH, READOUTS - LABELS + READOUT_HEIGHT),
+				addClick(around(columnX(c + 1), (top + bottom) / 2, COLUMN_WIDTH, bottom - top),
 					[=]() { addColumnItems(createMenu(), module, c); }, GLFW_MOUSE_BUTTON_RIGHT);
 		}
+
+		auto* modeSwitch = createParamCentered<ModeSwitch>(Vec(MODE_SWITCH.x, MODE_SWITCH.y), module, M::MODE_PARAM);
+		if (module) {
+			modeSwitch->toggle = [=]() { module->setMode(module->getMode() == M::VELOCITY ? M::VARIATION : M::VELOCITY); };
+			modeSwitch->fillMenu = [=](ui::Menu* menu) {
+				menu->addChild(new ui::MenuSeparator);
+				for (M::Mode mode : {M::VARIATION, M::VELOCITY}) addResetItem(menu, module, mode);
+				addVariesItem(menu, module);
+			};
+		}
+		addParam(modeSwitch);
 
 		// Of each column's rings, only one can be seen and used, see update().
 		for (int c = 0; c < COLUMNS; c++) {
@@ -556,13 +569,13 @@ struct DrumCvWidget : app::ModuleWidget {
 		button->setRadius(KNOB_RADIUS);
 		button->box.pos = Vec(knob(0).x, knob(0).y).minus(button->box.size.div(2));
 		addParam(button);
-		addInput(createInputCentered<TriggerJack>(Vec(columnX(0), IN_JACKS), module, M::TRIG_INPUT));
+		addInput(createInputCentered<PJ301MPort>(Vec(columnX(0), IN_JACKS), module, M::TRIG_INPUT));
 		for (int c = 0; c < COLUMNS; c++)
-			addInput(createInputCentered<AudioJack>(Vec(columnX(c + 1), IN_JACKS), module, M::CV_INPUT + c));
-		addInput(createInputCentered<VelocityJack>(Vec(VELOCITY_IN.x, VELOCITY_IN.y), module, M::VELOCITY_INPUT));
-		addOutput(createOutputCentered<TriggerJack>(Vec(columnX(0), OUT_JACKS), module, M::TRIG_OUTPUT));
+			addInput(createInputCentered<PJ301MPort>(Vec(columnX(c + 1), IN_JACKS), module, M::CV_INPUT + c));
+		addInput(createInputCentered<PJ301MPort>(Vec(VELOCITY_IN.x, VELOCITY_IN.y), module, M::VELOCITY_INPUT));
+		addOutput(createOutputCentered<PJ301MPort>(Vec(columnX(0), OUT_JACKS), module, M::TRIG_OUTPUT));
 		for (int c = 0; c < COLUMNS; c++)
-			addOutput(createOutputCentered<TriggerJack>(Vec(columnX(c + 1), OUT_JACKS), module, M::CV_OUTPUT + c));
+			addOutput(createOutputCentered<PJ301MPort>(Vec(columnX(c + 1), OUT_JACKS), module, M::CV_OUTPUT + c));
 		addArea<Shade>({0, 0, WIDTH, HEIGHT})->display = display;
 		update();
 	}
@@ -610,14 +623,9 @@ struct DrumCvWidget : app::ModuleWidget {
 			}
 		}
 		s.showsNoteHint = note->text.empty() && APP->event->getSelectedWidget() != note;
-		s.ringInUse = -1;
-		auto show = [&](VoltsControl* ring, bool visible) {
-			ring->visible = visible;
-			if (ring->isInUse()) s.ringInUse = ring->column;
-		};
 		for (int mode : {M::VARIATION, M::VELOCITY})
-			for (VoltsControl* ring : rings[mode]) show(ring, mode == s.velocityMode && !s.patched[ring->column - 1]);
-		for (VoltsControl* ring : cvRings) show(ring, s.patched[ring->column - 1]);
+			for (VoltsControl* ring : rings[mode]) ring->visible = mode == s.velocityMode && !s.patched[ring->column - 1];
+		for (VoltsControl* ring : cvRings) ring->visible = s.patched[ring->column - 1];
 		for (int c = 0; c < COLUMNS; c++) labels[c]->color.a = s.columns[c].used ? 1.f : DrumCvScreen::FAINT;
 	}
 
