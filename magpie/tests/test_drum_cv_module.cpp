@@ -106,42 +106,46 @@ static void testPlaying() {
 	run(m, 0.1f);
 	CHECK(near(cv(m, 0), 2) && near(cv(m, 9), 2.9f) && trigger(m) == 0 && m->lights[M::HIT_LIGHT].getBrightness() == 0);
 
-	// VARIATION: always the knobs alone, whatever the VELOCITY jack says. The strength
-	// buttons do nothing, not even later.
+	// VARIATION: always the knobs alone, whatever the VELOCITY jack says. The touch
+	// strip plays the same anywhere, and sets no strength.
 	CHECK(nearAll(playJack(m, 5, 0), knob) && nearAll(playJack(m, 5, 5), knob));
 	CHECK(nearAll(play(m, 5, [&]() { pressButton(m); }), knob));
-	for (int strength = 0; strength < STRENGTHS; strength++) {
-		m->playStrength(strength);
-		CHECK(secondsToTrigger(m) == -1 && m->lights[M::STRENGTH_LIGHT + strength].getBrightness() == 0);
+	for (float strength : {0.f, 0.4f, 1.f}) {
+		CHECK(nearAll(play(m, 5, [&]() { m->playStrength(strength); }), knob));
+		m->setStrength(strength);
+		CHECK(secondsToTrigger(m) == -1 && m->getStrength() == 1);
 	}
 	m->setMode(M::VELOCITY);
-	CHECK(secondsToTrigger(m) == -1);
+	CHECK(secondsToTrigger(m) == -1 && m->getStrength() == 1);
 
 	// VELOCITY: the softest is the knob, the hardest has all of the amount added,
-	// and the buttons and the VELOCITY jack agree, both with TRIG IN and the trigger button.
-	for (int strength = 0; strength < STRENGTHS; strength++) {
-		float hardness = strength / 7.f, level = 4 + 4 * hardness;
-		Numbers fromKey = play(m, level, [&]() {
-			m->playStrength(strength);
-			run(m, 0.5f / 48000);
-			CHECK(m->lights[M::STRENGTH_LIGHT + strength].getBrightness() > 0.9f);
-		});
-		Numbers fromJack = playJack(m, level, 10 * hardnessOf(strength));
+	// and the touch strip and the VELOCITY jack agree, both with TRIG IN and the trigger button.
+	for (float hardness : {0.f, 0.05f, 0.37f, 0.5f, 0.81f, 1.f}) {
+		const float level = 4 + 4 * hardness;
+		Numbers fromStrip = play(m, level, [&]() { m->playStrength(hardness); });
+		Numbers fromJack = playJack(m, level, 10 * hardness);
+		m->setStrength(1 - hardness); // the jack counts, not this
 		Numbers fromButton = play(m, level, [&]() { pressButton(m); });
 		for (int c = 0; c < COLUMNS; c++)
-			CHECK(near(fromKey[c], 2 + c * 0.1f - 1.5f * hardness) && near(fromJack[c], fromKey[c]) && near(fromButton[c], fromKey[c]));
+			CHECK(near(fromStrip[c], 2 + c * 0.1f - 1.5f * hardness) && near(fromJack[c], fromStrip[c]) && near(fromButton[c], fromStrip[c]));
 	}
-	run(m, 1);
-	CHECK(m->lights[M::STRENGTH_LIGHT + 7].getBrightness() < 0.01f);
-	// Without the VELOCITY jack, TRIG IN and the trigger button play the hardest hit. The
-	// button pressed last isn't remembered.
+	// Without the VELOCITY jack, the trigger button repeats the strip's last strength, and TRIG
+	// IN plays the hardest hit.
 	m->inputs[M::VELOCITY_INPUT].channels = 0;
 	CHECK(nearAll(play(m, 4, [&]() { m->playStrength(0); }), knob));
-	CHECK(nearAll(play(m, 8, [&]() { pressButton(m); }), hardest));
-	CHECK(nearAll(play(m, 8, [&]() { m->playHit(); }), hardest));
+	CHECK(nearAll(play(m, 4, [&]() { pressButton(m); }), knob));
+	CHECK(nearAll(play(m, 4, [&]() { m->playHit(); }), knob));
 	CHECK(nearAll(play(m, 8, [&]() { setJack(m, M::TRIG_INPUT, 10); }), hardest));
 	CHECK(secondsToTrigger(m) == -1); // once for each rise
 	setJack(m, M::TRIG_INPUT, 0);
+	// Setting the strength plays nothing until the next hit. It stays from 0 to 1.
+	m->setStrength(0.5f);
+	CHECK(secondsToTrigger(m) == -1 && near(cv(m, 0), 0.5f));
+	CHECK(near(play(m, 6, [&]() { pressButton(m); })[0], 1.25f));
+	m->setStrength(-1);
+	CHECK(m->getStrength() == 0);
+	m->setStrength(2);
+	CHECK(m->getStrength() == 1 && nearAll(play(m, 8, [&]() { m->playHit(); }), hardest));
 
 	// A velocity that comes half a millisecond late still counts, and the trigger
 	// waits for it. Later changes don't.
@@ -169,7 +173,7 @@ static void testPlaying() {
 	run(m, 0.001f);
 	CHECK(near(cv(m, 0), 3));
 	set(m, M::VOLTS_PARAM, 2);
-	CHECK(nearAll(play(m, 8, [&]() { m->playStrength(7); }), hardest));
+	CHECK(nearAll(play(m, 8, [&]() { m->playStrength(1); }), hardest));
 	m->setMode(M::VARIATION);
 
 	// A turned knob is heard at once, at the last hit's strength, without a trigger.
@@ -187,7 +191,7 @@ static void testPlaying() {
 
 	// Bypassed: 0 V, and no hit is saved up.
 	APP->engine->bypassModule(m, true);
-	m->playStrength(7);
+	m->playStrength(1);
 	engine::Module::ProcessArgs args{48000.f, 1.f / 48000, 0};
 	m->processBypass(args);
 	CHECK(cv(m, 0) == 0 && trigger(m) == 0);
@@ -217,7 +221,7 @@ static void testPlaying() {
 	set(m, M::VELOCITY_PARAM, -1);
 	run(m, 0.001f);
 	CHECK(near(cv(m, 0), 3.5f));
-	CHECK(near(play(m, 8, [&]() { m->playStrength(7); })[0], 2.5f));
+	CHECK(near(play(m, 8, [&]() { m->playStrength(1); })[0], 2.5f));
 	set(m, M::VELOCITY_PARAM, -2);
 	set(m, M::VOLTS_PARAM, 4);
 	run(m, 0.001f);
@@ -244,7 +248,7 @@ static void testVariation() {
 	for (M::Mode mode : {M::VARIATION, M::VELOCITY}) {
 		float center = mode == M::VELOCITY ? 3 : 2, last = -1;
 		auto start = [&](M* each) {
-			if (mode == M::VELOCITY) each->playStrength(7);
+			if (mode == M::VELOCITY) each->playStrength(1);
 			else pressButton(each);
 		};
 		for (M* each : {m, twin}) each->setMode(mode);
@@ -272,8 +276,8 @@ static void testVelocityWithoutVariation() {
 	set(m, M::VOLTS_PARAM, 2);
 	set(m, M::VARIATION_PARAM, 0.5f);
 	set(m, M::VELOCITY_PARAM, 1);
-	auto strength = [&](int i) { return play(m, triggerFor(hardnessOf(i)), [&]() { m->playStrength(i); })[0]; };
-	auto button = [&]() { return play(m, m->getMode() == M::VELOCITY ? 8 : 5, [&]() { pressButton(m); })[0]; };
+	auto strength = [&](float hardness) { return play(m, triggerFor(hardness), [&]() { m->playStrength(hardness); })[0]; };
+	auto button = [&]() { m->setStrength(1); return play(m, m->getMode() == M::VELOCITY ? 8 : 5, [&]() { pressButton(m); })[0]; };
 	auto differs = [](std::function<float()> hit) {
 		float first = hit();
 		return hit() != first || hit() != first;
@@ -282,8 +286,8 @@ static void testVelocityWithoutVariation() {
 		m->setVariesInVelocity(varies);
 		m->setMode(M::VELOCITY);
 		m->inputs[M::VELOCITY_INPUT].channels = 0;
-		for (int i = 0; i < STRENGTHS; i++) CHECK(varies || near(strength(i), 2 + i / 7.f));
-		CHECK(differs([&]() { return strength(3); }) == varies && differs(button) == varies);
+		for (float hardness : {0.f, 0.3f, 1.f}) CHECK(varies || near(strength(hardness), 2 + hardness));
+		CHECK(differs([&]() { return strength(0.4f); }) == varies && differs(button) == varies);
 		CHECK(varies || near(playJack(m, 4, 0)[0], 2) && near(playJack(m, 8, 10)[0], 3));
 		CHECK(differs([&]() { return playJack(m, 5.6f, 4)[0]; }) == varies);
 		m->setMode(M::VARIATION);
@@ -826,6 +830,69 @@ static void testSpace(M* m, app::ModuleWidget* widget) {
 	root.removeChild(widget);
 }
 
+/** A press on the touch strip plays a hit, harder toward the right. Dragging then sets the
+strength without playing. Neither is an undo step. */
+static void testStrip(M* m, app::ModuleWidget* widget) {
+	const drumcvlayout::Rect strip = drumcvlayout::STRENGTH_STRIP;
+	const float middle = strip.x + strip.w / 2, right = strip.x + strip.w, y = strip.y + strip.h / 2;
+	CHECK(drumcvlayout::strengthAt(strip.x) == 0 && near(drumcvlayout::strengthAt(middle), 0.5f) && drumcvlayout::strengthAt(right) == 1);
+	const int undoSteps = APP->history->actionIndex;
+	auto press = [&](float x, float y, int button = GLFW_MOUSE_BUTTON_LEFT) {
+		widget::EventContext context;
+		widget::Widget::ButtonEvent e;
+		e.context = &context;
+		e.pos = math::Vec(x, y);
+		e.button = button;
+		e.action = GLFW_PRESS;
+		widget->Widget::onButton(e);
+		return context.target;
+	};
+	m->inputs[M::VELOCITY_INPUT].channels = 0;
+	m->setMode(M::VARIATION);
+	for (float x : {strip.x + 1, middle, right - 1}) {
+		play(m, 5, [&]() { press(x, y)->onDragMove(widget::Widget::DragMoveEvent()); });
+		CHECK(m->getStrength() == 1);
+	}
+	m->setMode(M::VELOCITY);
+	for (float x : {strip.x + 1, strip.x + 60, middle, right - 1})
+		for (float inside : {-7.f, 0.f, 7.f}) {
+			const float strength = drumcvlayout::strengthAt(x);
+			play(m, triggerFor(strength), [&]() { press(x, y + inside); });
+			CHECK(near(m->getStrength(), strength));
+			play(m, triggerFor(strength), [&]() { m->playHit(); });
+		}
+	// Above and below it, and with the right button, nothing plays.
+	press(middle, strip.y - 2);
+	press(middle, strip.y + strip.h + 2);
+	press(middle, y, GLFW_MOUSE_BUTTON_RIGHT);
+	CHECK(secondsToTrigger(m) == -1 && m->getStrength() == 1);
+
+	widget::Widget* target = nullptr;
+	play(m, 6, [&]() { target = press(middle, y); });
+	auto drag = [&](float distance) {
+		widget::Widget::DragMoveEvent e;
+		e.button = GLFW_MOUSE_BUTTON_LEFT;
+		e.mouseDelta = math::Vec(distance, 3);
+		target->onDragMove(e);
+	};
+	drag(50);
+	CHECK(near(m->getStrength(), drumcvlayout::strengthAt(middle + 50)));
+	drag(500);
+	CHECK(m->getStrength() == 1);
+	// Back from beyond the end, it is where the mouse is.
+	drag(-550);
+	CHECK(near(m->getStrength(), 0.5f) && secondsToTrigger(m) == -1);
+	play(m, 6, [&]() { m->playHit(); });
+
+	APP->engine->bypassModule(m, true);
+	press(middle, y);
+	m->processBypass(engine::Module::ProcessArgs{48000.f, 1.f / 48000, 0});
+	APP->engine->bypassModule(m, false);
+	CHECK(secondsToTrigger(m) == -1);
+	m->setStrength(1);
+	CHECK(APP->history->actionIndex == undoSteps + 2); // both of the mode
+}
+
 static void testPanel() {
 	delete modelDrumCv->createModuleWidget(NULL); // as the module browser does
 	M* m = newModule(8);
@@ -872,20 +939,8 @@ static void testPanel() {
 		}
 	}
 
-	// Each strength button plays its own strength, where it is drawn.
-	m->setMode(M::VELOCITY);
-	for (int i = 0; i < STRENGTHS; i++) {
-		const drumcvlayout::Point button = drumcvlayout::strengthButton(i);
-		widget::EventContext context;
-		widget::Widget::ButtonEvent e;
-		e.context = &context;
-		e.pos = math::Vec(button.x, button.y);
-		e.button = GLFW_MOUSE_BUTTON_LEFT;
-		e.action = GLFW_PRESS;
-		play(m, triggerFor(hardnessOf(i)), [&]() { widget->Widget::onButton(e); });
-	}
-
 	APP->scene = new app::Scene;
+	testStrip(m, widget);
 	testCommandClick(m, widget);
 	testSpace(m, widget);
 

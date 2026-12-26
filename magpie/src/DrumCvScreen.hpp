@@ -19,8 +19,6 @@ struct DrumCvScreen {
 	std::array<bool, drumcv::COLUMNS> patched = {};
 	/** From -1 to 1. */
 	drumcv::Numbers cvAmounts = {};
-	/** How bright each strength button still is from being pressed, from 0 to 1. */
-	std::array<float, drumcv::STRENGTHS> pressed = {};
 	/** Whether the note is empty, and not being typed. */
 	bool showsNoteHint = true;
 

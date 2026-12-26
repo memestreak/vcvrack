@@ -29,21 +29,31 @@ constexpr float TRIGGER_X = 25;
 constexpr float PLAY_HEADING = 91;
 /** Above the trigger column. */
 constexpr Point VELOCITY_IN{TRIGGER_X, 117};
-/** The strengths, from the softest. */
-constexpr Point strengthButton(int strength) { return {67.4f + 30 * strength, 117}; }
-constexpr float STRENGTH_RADIUS = 8;
 constexpr Point MODE_SWITCH{380, 117};
+/** The touch strip, from the softest hit at the left to the hardest at the right. */
+constexpr float STRENGTH_STRIP_WIDTH = 243.2f, STRENGTH_STRIP_HEIGHT = 18.6f;
+/** Halfway between the VELOCITY jack and DRIFT's badge. */
+constexpr float STRENGTH_STRIP_X = (VELOCITY_IN.x + standard::JACK_SIZE / 2 + modeswitch::badge(MODE_SWITCH, false).x - modeswitch::BADGE_WIDTH / 2) / 2;
+constexpr Rect STRENGTH_STRIP{STRENGTH_STRIP_X - STRENGTH_STRIP_WIDTH / 2, VELOCITY_IN.y - STRENGTH_STRIP_HEIGHT / 2, STRENGTH_STRIP_WIDTH, STRENGTH_STRIP_HEIGHT};
+/** This close to an end of the strip, a hit is the softest or the hardest. */
+constexpr float STRENGTH_STRIP_END = 4;
+/** The strength of a hit at this place on the strip, from 0 to 1. */
+constexpr float strengthAt(float x) {
+	const float strength = (x - STRENGTH_STRIP.x - STRENGTH_STRIP_END) / (STRENGTH_STRIP.w - 2 * STRENGTH_STRIP_END);
+	return strength < 0 ? 0 : strength > 1 ? 1 : strength;
+}
 constexpr float PLAY_CAPTIONS = 138;
 
 constexpr float SOUND_HEADING = 158;
 /** Column 0 is the trigger. The CVs are columns 1 to 10. */
 constexpr float columnX(int column) { return column == 0 ? TRIGGER_X : 28 + 39.4f * column; }
 constexpr float COLUMN_WIDTH = 39;
-constexpr float LABELS = 180, KNOBS = 212;
+/** From top to bottom: a knob, its name and its CV input. In column 0, the trigger's button, TRIG and its input. */
+constexpr float KNOBS = 203, LABELS = 234, IN_JACKS = 262;
 constexpr float KNOB_RADIUS = 12.5f, RING_RADIUS = 16.5f, RING_WIDTH = 3, RING_DOT_RADIUS = 2.4f;
 constexpr float LABEL_HEIGHT = 16;
-/** The trigger's jack, and one for each CV. */
-constexpr float IN_LABELS = 253, IN_JACKS = 272;
+/** A thin line joins each knob to its jack, with a gap this far above and below the middle of the name. */
+constexpr float JOIN_WIDTH = 1, JOIN_GAP = 5.7f;
 
 /** Behind the CVs' outputs. The trigger's has a plate of its own, TRIGGER_OUT_PLATE. */
 constexpr Rect OUT_PLATE{47.4f, 293, 394.6f, 68};

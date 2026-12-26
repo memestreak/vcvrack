@@ -10,7 +10,7 @@ sounds inside Rack.
 
 - **TRIG IN** plays the selected pad, see [below](#playing-a-pad).
 - **TRIG** and **VEL** go to the drum. For hardware, patch them to the
-  trigger's IN and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to DRIFT or both to
+  trigger input and to VELOCITY on [Drum CV](drum-cv.md), and set both modules to DRIFT or both to
   VELOCITY.
 - **AUDIO IN** is the drum's sound. With one cable, in L or R, the takes are mono.
 - **AUDIO OUT** is that sound, and the takes when you play them.
@@ -23,7 +23,7 @@ The gray blocks mark the outputs.
   have.
 - **VARIATION MODE** says how they differ. In **DRIFT** every hit is at 10 V. In
   **VELOCITY** they go up in even steps from 0.1 V for take 1 to 10 V for the
-  last. Eight layers then match Drum CV's eight strength buttons. If the softest
+  last. If the softest
   takes can't be heard, raise the softest voltage in the right-click menu.
 - **CAPTURE** listens to the noise for a moment, then plays and records each hit
   until it is silent. Pressing it again cancels. Each new take shows as soon as it is

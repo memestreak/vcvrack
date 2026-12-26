@@ -24,7 +24,7 @@ struct DrumCvModule : TextModule {
 	};
 	enum InputId { TRIG_INPUT, VELOCITY_INPUT, CV_INPUT, INPUTS_LEN = CV_INPUT + drumcv::COLUMNS };
 	enum OutputId { TRIG_OUTPUT, CV_OUTPUT, OUTPUTS_LEN = CV_OUTPUT + drumcv::COLUMNS };
-	enum LightId { HIT_LIGHT, STRENGTH_LIGHT, LIGHTS_LEN = STRENGTH_LIGHT + drumcv::STRENGTHS };
+	enum LightId { HIT_LIGHT, LIGHTS_LEN };
 	enum TextId { LABEL_TEXT, NOTE_TEXT = LABEL_TEXT + drumcv::COLUMNS, TEXTS_LEN };
 	static constexpr int SETTLE_MS[3] = {5, 20, 50};
 
@@ -44,9 +44,14 @@ struct DrumCvModule : TextModule {
 	Mode getMode();
 	/** This is one undo step. */
 	void setMode(Mode mode);
-	/** Plays a hit with one of the strengths, from 0 for the softest. Does nothing in
-	VARIATION. */
-	void playStrength(int strength) { strengthRequested = strength; }
+	/** Plays a hit from 0, the softest, to 1, the hardest, and remembers its strength as
+	setStrength() does. In VARIATION it is a hit like the trigger button's. */
+	void playStrength(float strength);
+	/** Sets how hard the trigger button and playHit() hit in VELOCITY, unless a cable in the
+	VELOCITY jack does. It starts as the hardest, and patches don't save it, because the
+	panel doesn't show it. Does nothing in VARIATION. */
+	void setStrength(float strength);
+	float getStrength() const { return strength; }
 	/** Plays a hit as the trigger button does. */
 	void playHit() { hitRequested = true; }
 	/** Makes the variation repeatable. */
@@ -152,7 +157,10 @@ private:
 	std::atomic<drumcv::Range> limits[drumcv::COLUMNS];
 	std::atomic<int> settleMs{SETTLE_MS[0]};
 	std::atomic<bool> velocityVaries{false};
-	std::atomic<int> strengthRequested{-1};
+	/** See setStrength(). */
+	std::atomic<float> strength{1.f};
+	/** Of a hit to play, or -1. */
+	std::atomic<float> strengthRequested{-1.f};
 	std::atomic<bool> hitRequested{false};
 
 	drumcv::Edge input, button;

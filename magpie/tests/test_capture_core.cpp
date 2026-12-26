@@ -67,8 +67,6 @@ static void testVelocities() {
 		for (int i = 1; i < layers; i++) CHECK(near(velocityOf(i, layers, 2) - velocityOf(i - 1, layers, 2), 8.f / (layers - 1)));
 	}
 	CHECK(velocityOf(0, 1, SOFTEST_VOLTS) == 10);
-	// Eight layers are Drum CV's eight strengths, within its 1%.
-	for (int i = 0; i < 8; i++) CHECK(near(velocityOf(i, 8, SOFTEST_VOLTS) / 10, i / 7.f, 0.0101f));
 }
 
 static void testSequence() {

@@ -9,7 +9,6 @@ using namespace drawing;
 using namespace drumcvlayout;
 using drumcv::COLUMNS;
 using drumcv::Range;
-using drumcv::STRENGTHS;
 
 namespace {
 
@@ -84,7 +83,6 @@ void drawDisplay(NVGcontext* vg, Rect r, const std::string& name, const char* ot
 
 void DrumCvScreen::drawBody(NVGcontext* vg) const {
 	nvgSave(vg);
-	for (int i = 0; i < STRENGTHS; i++) roundButton(vg, strengthButton(i).x, strengthButton(i).y, STRENGTH_RADIUS, PLATE);
 	for (int c = 0; c < COLUMNS; c++) {
 		const Range& range = columns[c].range;
 		Point center = knob(c + 1);
@@ -106,13 +104,19 @@ void DrumCvScreen::drawShade(NVGcontext* vg) const {
 	};
 	for (int c = 0; c < COLUMNS; c++) {
 		if (columns[c].used) continue;
-		shade(around(columnX(c + 1), KNOBS, COLUMN_WIDTH, COLUMN_WIDTH), PANEL);
-		shade(around(columnX(c + 1), (IN_LABELS - 5 + IN_JACKS + 13) / 2, 30, IN_JACKS + 13 - (IN_LABELS - 5)), PANEL);
+		// The knob and the jack, each with its part of the line. The name between them is faint by itself.
+		const float left = columnX(c + 1) - COLUMN_WIDTH / 2, knobTop = KNOBS - COLUMN_WIDTH / 2, below = LABELS + JOIN_GAP;
+		shade({left, knobTop, COLUMN_WIDTH, LABELS - JOIN_GAP - knobTop}, PANEL);
+		shade({left, below, COLUMN_WIDTH, IN_JACKS + 13 - below}, PANEL);
 		float top = OUT_JACKS - 13, bottom = OUT_LABELS + 5;
 		shade(around(columnX(c + 1), (top + bottom) / 2, 26, bottom - top), PLATE);
 	}
-	// The buttons and the velocity jack, with their captions.
-	if (!velocityMode) shade({6, VELOCITY_IN.y - 16, strengthButton(STRENGTHS - 1).x + 18, PLAY_CAPTIONS + 5 - (VELOCITY_IN.y - 16)}, PANEL);
+	// The velocity jack, and the captions of it and the touch strip. The strip itself still plays.
+	if (!velocityMode) {
+		const float top = VELOCITY_IN.y - 16, captions = PLAY_CAPTIONS - 5, bottom = PLAY_CAPTIONS + 5;
+		shade({6, top, STRENGTH_STRIP.x - 10 - 6, bottom - top}, PANEL);
+		shade({STRENGTH_STRIP.x - 2, captions, STRENGTH_STRIP.w + 4, bottom - captions}, PANEL);
+	}
 }
 
 void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
@@ -122,12 +126,6 @@ void DrumCvScreen::drawLit(NVGcontext* vg, const Fonts& fonts) const {
 	drawDisplay(vg, SOUND, sound, "Choose a sound");
 	if (showsNoteHint) text(vg, "Notes", NOTE.x + NOTE_PAD, center(NOTE).y, DISPLAY_TEXT * MONO_SCALE, NVG_ALIGN_LEFT, QUIET);
 
-	nvgFontFaceId(vg, fonts.bold);
-	for (int i = 0; i < STRENGTHS; i++) {
-		Point p = strengthButton(i);
-		if (velocityMode) dot(vg, p.x, p.y, buttonFace(STRENGTH_RADIUS), nvgLerpRGBA(VELOCITY_COLOR, nvgRGB(0xff, 0xff, 0xff), pressed[i]));
-		text(vg, rack::string::f("%d", i + 1), p.x, p.y, HEADING_TEXT, NVG_ALIGN_CENTER, velocityMode ? DARK : nvgTransRGBAf(INK, FAINT));
-	}
 	modeNames(vg, fonts, MODE_SWITCH, velocityMode);
 	nvgRestore(vg);
 }

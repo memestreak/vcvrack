@@ -4,6 +4,7 @@
 // Writes the panel SVGs. Rack's SVG renderer draws no text, so the
 // lettering becomes outlines here. Usage: make_panel <font folder> <res folder>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -19,6 +20,7 @@
 #include "CaptureLayout.hpp"
 
 using namespace standard;
+namespace dr = drumcvlayout;
 
 static std::string num(float v) {
 	char s[32];
@@ -90,6 +92,10 @@ struct Font {
 	/** Text that starts at x. */
 	std::string from(const std::string& text, float x, float cy, float size, const char* color) const {
 		return line(text, x, 0.f, cy, size, color);
+	}
+	/** Text that ends at x. */
+	std::string until(const std::string& text, float x, float cy, float size, const char* color) const {
+		return line(text, x, 1.f, cy, size, color);
 	}
 
 private:
@@ -170,6 +176,8 @@ static void write(const std::string& path, float w, float h, const std::string& 
 }
 
 constexpr const char* DIVIDER = "#35312d";
+/** The lines around Drum CV's trigger and its touch strip, and from its knobs to their jacks. */
+constexpr const char* OUTLINE = "#6b6661";
 /** The line above a row of a text box, as on VCV's Audio 8. */
 static std::string divider(Rect box, Rect row) { return rect({box.x, row.y - 0.5f, box.w, 1}, 0, DIVIDER); }
 
@@ -177,6 +185,71 @@ static std::string drawLogo(float panelWidth, const char* color) {
 	const Rect place = logo(panelWidth);
 	return "<g transform=\"translate(" + num(place.x) + " " + num(place.y) + ") scale(" + num(place.w / 44) + ")\"><path fill=\""
 		+ color + "\" d=\"M0 0L21.335 31.63L12.99 44L0 44ZM44 0L44 44L14.32 44Z\"/></g>\n";
+}
+
+/** The part of an outline to the right of `x`, or to the left of it. */
+static std::vector<Point> cut(const std::vector<Point>& outline, float x, bool right) {
+	auto keeps = [&](Point p) { return right ? p.x >= x : p.x <= x; };
+	std::vector<Point> part;
+	for (size_t i = 0; i < outline.size(); i++) {
+		const Point a = outline[i], b = outline[(i + 1) % outline.size()];
+		if (keeps(a)) part.push_back(a);
+		if (keeps(a) != keeps(b)) part.push_back({x, a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)});
+	}
+	return part;
+}
+
+/** A perched magpie of straight lines and arcs that faces right. Its head is around the origin. */
+static std::vector<Point> magpie() {
+	std::vector<Point> outline{{-17.74f, 13.5f}};
+	auto arc = [&](float x, float y, float radius, float from, float to, int steps) {
+		for (int i = 0; i <= steps; i++) {
+			const float angle = (from + (to - from) * i / steps) * float(M_PI) / 180;
+			outline.push_back({x + radius * std::cos(angle), y + radius * std::sin(angle)});
+		}
+	};
+	arc(0, 0, 3, 225, 325, 8);
+	for (Point p : {Point{6, 0.5f}, Point{2.95f, 1.1f}, Point{3, 3.5f}}) outline.push_back(p); // the beak
+	arc(-2, 3.5f, 5, 0, 140, 12);
+	for (Point p : {Point{-8.4f, 6.9f}, Point{-14.4f, 13.5f}}) outline.push_back(p); // under the tail
+	return outline;
+}
+
+/** Drum CV's touch strip: three rows of magpies that face right and left in turn, as
+closely packed as they go. Their eyes are copper contacts. */
+static std::string touchStrip(Rect strip) {
+	const float EDGE = 2.3f, SCALE = (strip.h - 2 * EDGE) / 45.5f;
+	// In the magpie's own units: from one bird to the next, from one row to the next, and how far the rows
+	// that face left are moved.
+	const float STEP = 14.4f, ROW = 14.45f, SHIFT = 5.53f, TOP = 3.05f;
+	const float left = strip.x + EDGE, right = strip.x + strip.w - EDGE;
+	const std::vector<Point> outline = magpie();
+	std::string birds, eyes;
+	auto circle = [&](float x, float y, float radius, const char* color) {
+		eyes += "<circle cx=\"" + num(x) + "\" cy=\"" + num(y) + "\" r=\"" + num(radius * SCALE) + "\" fill=\"" + color + "\"/>\n";
+	};
+	for (int row = 0; row < 3; row++) {
+		const float facing = row == 1 ? -1 : 1, y = strip.y + EDGE + SCALE * (TOP + row * ROW);
+		for (int column = -2; column < strip.w / (STEP * SCALE) + 2; column++) {
+			const float x = left + SCALE * (column * STEP + (row == 1 ? SHIFT : 0));
+			std::vector<Point> bird;
+			for (Point p : outline) bird.push_back({x + facing * SCALE * p.x, y + SCALE * p.y});
+			bird = cut(cut(bird, left, true), right, false);
+			if (bird.size() < 3) continue;
+			// Each bird is a path of its own, because in one path Rack could take some for holes in others.
+			birds += "<path fill=\"#d6d1cc\" d=\"";
+			for (size_t i = 0; i < bird.size(); i++) birds += (i ? "L" : "M") + num(bird[i].x) + " " + num(bird[i].y);
+			birds += "Z\"/>\n";
+			const float eyeX = x + facing * 0.35f * SCALE, eyeY = y + 0.25f * SCALE, RING = 1.26f;
+			if (eyeX - RING * SCALE < left || eyeX + RING * SCALE > right) continue;
+			circle(eyeX, eyeY, RING, "#0b0a09");
+			circle(eyeX, eyeY, 0.84f, "#cf7638");
+			circle(eyeX - 0.2f * SCALE, eyeY - 0.25f * SCALE, 0.4f, "#f3ac77");
+		}
+	}
+	const float LINE = dr::TRIGGER_BOX_LINE;
+	const Rect inside{strip.x + LINE, strip.y + LINE, strip.w - 2 * LINE, strip.h - 2 * LINE};
+	return rect(strip, 3, OUTLINE) + rect(inside, 3 - LINE, "#0b0a09") + birds + eyes;
 }
 
 int main(int argc, char** argv) {
@@ -246,7 +319,6 @@ int main(int argc, char** argv) {
 	write(res + "/Cv8.svg", ad::WIDTH, HEIGHT, p);
 
 	// Drum CV. DrumCvScreen draws the rest.
-	namespace dr = drumcvlayout;
 	auto rules = [&](float y, float gap, float width) { // beside a heading `gap` wide
 		float w = (width - gap) / 2 - 8;
 		p += rect({8, y - 0.5f, w, 1}, 0, orange) + rect({width - 8 - w, y - 0.5f, w, 1}, 0, orange);
@@ -262,22 +334,25 @@ int main(int argc, char** argv) {
 	p += bold.centered("SOUND", dr::WIDTH / 2, dr::SOUND_HEADING, dr::HEADING_TEXT, orange);
 	rules(dr::PLAY_HEADING, 44, dr::WIDTH);
 	rules(dr::SOUND_HEADING, 52, dr::WIDTH);
-	caption("SOFT", dr::strengthButton(0).x, dr::PLAY_CAPTIONS);
-	caption("STRENGTH", (dr::strengthButton(0).x + dr::strengthButton(7).x) / 2, dr::PLAY_CAPTIONS);
-	caption("HARD", dr::strengthButton(7).x, dr::PLAY_CAPTIONS);
+	const Rect strip = dr::STRENGTH_STRIP;
+	p += touchStrip(strip) + semi.from("SOFT", strip.x, dr::PLAY_CAPTIONS, dr::CAPTION_TEXT, soft);
+	caption("STRENGTH", strip.x + strip.w / 2, dr::PLAY_CAPTIONS);
+	p += semi.until("HARD", strip.x + strip.w, dr::PLAY_CAPTIONS, dr::CAPTION_TEXT, soft);
 	label("VELOCITY", dr::VELOCITY_IN.x, dr::PLAY_CAPTIONS);
 	caption("VARIATION MODE", dr::MODE_SWITCH.x, dr::PLAY_CAPTIONS);
 	const Rect box = dr::TRIGGER_BOX;
 	const float edge = dr::TRIGGER_BOX_LINE;
 	const Rect inside{box.x + edge, box.y + edge, box.w - 2 * edge, box.h - 2 * edge}, trigOut = dr::TRIGGER_OUT_PLATE;
 	const float corner = 4 - edge;
-	p += rect(box, 4, "#6b6661") + rect(inside, corner, "#23201e");
+	p += rect(box, 4, OUTLINE) + rect(inside, corner, "#23201e");
 	// Round at the bottom like the box, and square at the top, where it crosses the box.
 	p += rect(trigOut, corner, plate) + rect({trigOut.x, trigOut.y, trigOut.w, trigOut.h / 2}, 0, plate);
-	label("TRIG", dr::columnX(0), dr::LABELS);
+	label("TRIG", dr::columnX(0), dr::LABELS); // the CVs' names can change, so the module draws them
 	p += rect(dr::OUT_PLATE, 3, plate) + bold.centered("CV OUT", dr::OUT_PLATE.x + dr::OUT_PLATE.w / 2, dr::OUT_HEADING, dr::HEADING_TEXT, orange);
 	for (int i = 0; i <= 10; i++) {
-		label(i ? "CV IN" : "IN", dr::columnX(i), dr::IN_LABELS);
+		// The knob and the jack cover the ends.
+		const float x = dr::columnX(i) - dr::JOIN_WIDTH / 2, above = dr::LABELS - dr::JOIN_GAP, below = dr::LABELS + dr::JOIN_GAP;
+		p += rect({x, dr::KNOBS, dr::JOIN_WIDTH, above - dr::KNOBS}, 0, OUTLINE) + rect({x, below, dr::JOIN_WIDTH, dr::IN_JACKS - below}, 0, OUTLINE);
 		label(i ? std::to_string(i).c_str() : "OUT", dr::columnX(i), i ? dr::OUT_LABELS : dr::TRIG_OUT_LABEL);
 	}
 	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);
