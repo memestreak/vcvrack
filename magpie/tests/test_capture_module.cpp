@@ -567,7 +567,7 @@ static void testFiles(const std::string& folder) {
 	CHECK(string::UTF8Length(cleanName(std::string(100, 'a'))) == 60);
 
 	const std::string ROOT = folder + "/new/deep";
-	std::vector<TakePtr> three = {take, take, take}, one = {take};
+	std::vector<TakePtr> three = {take, take, take}, two = {take, take}, one = {take};
 	auto names = [&](const std::string& path) {
 		std::vector<std::string> names;
 		for (const std::string& entry : system::getEntries(path)) names.push_back(system::getFilename(entry));
@@ -586,47 +586,80 @@ static void testFiles(const std::string& folder) {
 	CHECK(as == "untouched" && !system::exists(ROOT));
 
 	// The first and the next, counted for each kind.
-	CHECK(save("Kick", three, false) == "kick-1" && save("kick", one, false) == "kick-2" && save("Kick", three, true) == "kick-v-1" && save("Kick", one, true) == "kick-v-2");
+	CHECK(save("Kick", three, false) == "kick-1" && save("kick", two, false) == "kick-2" && save("Kick", three, true) == "kick-v-1" && save("Kick", two, true) == "kick-v-2");
 	CHECK((names(ROOT) == Names{"kick-1", "kick-2", "kick-v-1", "kick-v-2"}));
-	CHECK((names(ROOT + "/kick-1") == Names{"kick-1-1.wav", "kick-1-2.wav", "kick-1-3.wav"}) && (names(ROOT + "/kick-2") == Names{"kick-2-1.wav"}));
-	CHECK((names(ROOT + "/kick-v-1") == Names{"kick-1-v-1.wav", "kick-1-v-2.wav", "kick-1-v-3.wav"}) && (names(ROOT + "/kick-v-2") == Names{"kick-2-v-1.wav"}));
+	CHECK((names(ROOT + "/kick-1") == Names{"kick-1-1.wav", "kick-1-2.wav", "kick-1-3.wav"}) && (names(ROOT + "/kick-2") == Names{"kick-2-1.wav", "kick-2-2.wav"}));
+	CHECK((names(ROOT + "/kick-v-1") == Names{"kick-1-v-1.wav", "kick-1-v-2.wav", "kick-1-v-3.wav"}) && (names(ROOT + "/kick-v-2") == Names{"kick-2-v-1.wav", "kick-2-v-2.wav"}));
 	CHECK(near(readTake(ROOT + "/kick-1/kick-1-1.wav").peak, std::pow(10.f, -1 / 20.f), 1e-6f));
 
 	// Gaps stay. Upper case counts, and so do zeros in front.
 	system::createDirectories(ROOT + "/Kick-7");
-	CHECK(save("Kick", one, false) == "kick-8" && save("Kick", one, true) == "kick-v-3");
+	CHECK(save("Kick", two, false) == "kick-8" && save("Kick", two, true) == "kick-v-3");
 	system::createDirectories(ROOT + "/KICK-V-010");
-	CHECK(save("Kick", one, true) == "kick-v-11" && save("Kick", one, false) == "kick-9");
+	CHECK(save("Kick", two, true) == "kick-v-11" && save("Kick", two, false) == "kick-9");
 
 	// Names that only look alike don't count.
 	for (const char* name : {"rim", "rim-", "rim-v", "rim-v-", "rim-hard-3", "rim-3-old", "rim-3b", "rim-3.5", "rim--4", "rim 5", "rim_6", "a-rim-7", "rimshot-8", "rim-99999999999999999999", ".rim-9"})
 		system::createDirectories(ROOT + "/" + name);
-	CHECK(save("Rim", one, false) == "rim-1" && save("Rim", one, true) == "rim-v-1");
+	CHECK(save("Rim", two, false) == "rim-1" && save("Rim", two, true) == "rim-v-1");
 	// A number that was typed stays.
-	CHECK(save("Rim-3", one, false) == "rim-3-1" && save("Rim-3", one, true) == "rim-3-v-1" && (names(ROOT + "/rim-3-v-1") == Names{"rim-3-1-v-1.wav"}));
+	CHECK(save("Rim-3", two, false) == "rim-3-1" && save("Rim-3", two, true) == "rim-3-v-1" && (names(ROOT + "/rim-3-v-1") == Names{"rim-3-1-v-1.wav", "rim-3-1-v-2.wav"}));
 	// Two names that clean up to the same one are the same sound.
-	CHECK(save("Ultra-Perc Snare", one, false) == "ultra-perc_snare-1" && save("ultra-perc  SNARE", one, false) == "ultra-perc_snare-2");
+	CHECK(save("Ultra-Perc Snare", two, false) == "ultra-perc_snare-1" && save("ultra-perc  SNARE", two, false) == "ultra-perc_snare-2");
 
 	// Files don't count, but they are in the way. So is a link to nowhere.
 	std::ofstream(ROOT + "/clap-5") << "mine";
 	std::ofstream(ROOT + "/Clap-1") << "mine";
 	CHECK(symlink("nowhere", (ROOT + "/clap-2").c_str()) == 0);
-	CHECK(save("Clap", one, false) == "clap-3" && save("Clap", one, false) == "clap-4" && save("Clap", one, false) == "clap-6");
+	CHECK(save("Clap", two, false) == "clap-3" && save("Clap", two, false) == "clap-4" && save("Clap", two, false) == "clap-6");
 	CHECK(system::getFileSize(ROOT + "/clap-5") == 4 && system::getFileSize(ROOT + "/Clap-1") == 4);
 
 	// Left by a crash while saving.
 	system::createDirectories(ROOT + "/.tom.new");
 	std::ofstream(ROOT + "/.tom.new/tom-1-8.wav") << "half";
-	CHECK(save("Tom", one, false) == "tom-1" && (names(ROOT + "/tom-1") == Names{"tom-1-1.wav"}) && !system::exists(ROOT + "/.tom.new"));
+	CHECK(save("Tom", two, false) == "tom-1" && (names(ROOT + "/tom-1") == Names{"tom-1-1.wav", "tom-1-2.wav"}) && !system::exists(ROOT + "/.tom.new"));
 
 	// Failures leave nothing behind, and change nothing.
 	Names before = names(ROOT);
 	as = "untouched";
-	CHECK(saveSound(ROOT + "/clap-5", "Kick", one, false, as) == SaveResult::FAILED);
+	CHECK(saveSound(ROOT + "/clap-5", "Kick", two, false, as) == SaveResult::FAILED);
 	CHECK(chmod(ROOT.c_str(), 0555) == 0);
 	CHECK(saveSound(ROOT, "Kick", three, false, as) == SaveResult::FAILED && saveSound(ROOT, "Snare", three, true, as) == SaveResult::FAILED);
 	CHECK(chmod(ROOT.c_str(), 0755) == 0);
 	CHECK(as == "untouched" && names(ROOT) == before && names(ROOT + "/kick-1").size() == 3);
+
+	// A single take goes into the folder for its drum, whatever the mode.
+	for (const char* code : {"bd", "sd", "ss", "cp", "lt", "mt", "ht", "ch", "oh", "cy", "pc"}) CHECK(drumFolder(std::string("up-") + code) == code);
+	CHECK(drumFolder("ultra-perc_ss") == "ss" && drumFolder("up-ss-hard") == "ss" && drumFolder("bd") == "bd" && drumFolder("cy-bd") == "bd");
+	CHECK(drumFolder("kick") == "misc" && drumFolder("up-ss2") == "misc" && drumFolder("bass") == "misc" && drumFolder("misc") == "misc");
+	const std::string SINGLES = folder + "/singles/deep";
+	auto saveOne = [&](const std::string& name, bool byVelocity = false) {
+		std::string savedAs;
+		CHECK(saveSound(SINGLES, name, one, byVelocity, savedAs) == SaveResult::SAVED);
+		CHECK(near(readTake(SINGLES + "/" + savedAs).peak, std::pow(10.f, -1 / 20.f), 1e-6f));
+		return savedAs;
+	};
+	CHECK(saveOne("up-ss") == "ss/up-ss.wav" && saveOne("UP SS") == "ss/up_ss.wav" && saveOne("Up-SS", true) == "ss/up-ss-2.wav" && saveOne("up-ss") == "ss/up-ss-3.wav");
+	CHECK(saveOne("up-sd") == "sd/up-sd.wav" && saveOne("Conga") == "misc/conga.wav" && saveOne("conga") == "misc/conga-2.wav");
+	CHECK((names(SINGLES) == Names{"misc", "sd", "ss"}) && (names(SINGLES + "/ss") == Names{"up-ss-2.wav", "up-ss-3.wav", "up-ss.wav", "up_ss.wav"}));
+	// Upper case counts, gaps stay, and names that only look alike don't count.
+	std::ofstream(SINGLES + "/ss/UP-SS-7.WAV") << "mine";
+	std::ofstream(SINGLES + "/ss/up-ss-9.txt") << "mine";
+	std::ofstream(SINGLES + "/ss/up-ss-hard-9.wav") << "mine";
+	CHECK(saveOne("up-ss") == "ss/up-ss-8.wav" && system::getFileSize(SINGLES + "/ss/UP-SS-7.WAV") == 4);
+	// A number that was typed stays.
+	CHECK(saveOne("up-ss-3") == "ss/up-ss-3-2.wav" && saveOne("up-ss-20") == "ss/up-ss-20.wav" && saveOne("up-ss") == "ss/up-ss-21.wav");
+	// Several takes still get their own folder, beside these.
+	std::string set;
+	CHECK(saveSound(SINGLES, "up-ss", two, false, set) == SaveResult::SAVED && set == "up-ss-1");
+	// Failures leave no files behind.
+	before = names(SINGLES + "/ss");
+	CHECK(chmod((SINGLES + "/ss").c_str(), 0555) == 0);
+	CHECK(saveSound(SINGLES, "up-ss", one, false, as) == SaveResult::FAILED);
+	CHECK(chmod((SINGLES + "/ss").c_str(), 0755) == 0);
+	CHECK(as == "untouched" && names(SINGLES + "/ss") == before);
+	std::ofstream(SINGLES + "/cy") << "mine";
+	CHECK(saveSound(SINGLES, "up-cy", one, false, as) == SaveResult::FAILED && as == "untouched" && system::getFileSize(SINGLES + "/cy") == 4);
 
 	const std::string DEFAULT = "/Music/Magpie/one-shots", made = defaultFolder();
 	CHECK(made.size() > DEFAULT.size() && made.substr(made.size() - DEFAULT.size()) == DEFAULT);
@@ -808,6 +841,30 @@ static void testDraggingOut(const std::string& folder) {
 	m->retake(2);
 	drum.finish();
 	CHECK(m->getFiles({2}) == Paths{SOUNDS + "/low_tom-2/low_tom-2-3.wav"});
+
+	// A single take is a file in its drum's folder, for SAVE and dragging alike.
+	m->setLayers(1);
+	drum.capture();
+	CHECK(m->getFiles({0}) == Paths{SOUNDS + "/misc/low_tom.wav"});
+	m->editText(M::NAME_TEXT, "up-ss");
+	CHECK(m->save() == SaveResult::SAVED && m->getStatus().text == "Saved ss/up-ss.wav" && m->getFiles({0}) == Paths{SOUNDS + "/ss/up-ss.wav"});
+	CHECK(m->save() == SaveResult::ALREADY_SAVED && m->getStatus().text == "Already saved as ss/up-ss.wav");
+	CHECK(system::remove(SOUNDS + "/ss/up-ss.wav") && m->save() == SaveResult::SAVED && system::isFile(SOUNDS + "/ss/up-ss.wav"));
+	m->retake(0);
+	drum.finish();
+	CHECK(m->getFiles({0}) == Paths{SOUNDS + "/ss/up-ss-2.wav"});
+	// One that an older version saved in its own folder is saved again, sorted.
+	system::createDirectories(SOUNDS + "/up-ss-1");
+	json_t* patch = m->toJson();
+	json_object_set_new(json_object_get(patch, "data"), "savedAs", json_string("up-ss-1"));
+	system::copy(system::join(APP->patch->autosavePath, "modules/6"), system::join(APP->patch->autosavePath, "modules/7"));
+	auto* reopened = new M;
+	reopened->id = 7;
+	reopened->model = modelCapture;
+	reopened->fromJson(patch);
+	reopened->onAdd(engine::Module::AddEvent());
+	CHECK(reopened->getTakes().size() == 1 && reopened->save() == SaveResult::SAVED && reopened->getStatus().text == "Saved ss/up-ss-3.wav");
+	m->setLayers(3);
 
 	// A save that fails gives nothing to drag.
 	drum.capture();

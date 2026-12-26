@@ -36,7 +36,7 @@ right-click menu swaps them back, until the next recording. A recording that is
 canceled or hears nothing changes nothing.
 
 **CLEAR** removes the takes, which leaves the slots empty. Sounds that you saved stay
-in their folder, and **Bring back previous takes** undoes it.
+where they are, and **Bring back previous takes** undoes it.
 
 Every take starts 1 ms before its sound, however long the drum and the audio
 interface took to answer. It ends when the sound has been below the silence level,
@@ -84,9 +84,35 @@ back to 0 when released. How hard it is pressed makes no difference.
 
 ## Saving
 
-**SAVE** makes a new folder with the sound's name and the next free number, so there
-is no need to type one. The name gets small letters, and underscores for spaces.
-How the takes were recorded shows in the names too:
+**SAVE** turns the sound's name into small letters, with underscores for spaces, and
+adds a number where one is needed, so there is no need to type one. Saving never
+replaces or removes anything. The tooltip shows what was saved.
+
+### A single take
+
+One take is saved as a file in the folder for its kind of drum. A code in the name says
+which: `up-ss` is saved as `ss/up-ss.wav`.
+
+| Code and folder | Drum |
+| --- | --- |
+| `bd` | Kick drum |
+| `sd` | Snare |
+| `ss` | Side stick or rimshot |
+| `cp` | Clap |
+| `lt`, `mt`, `ht` | Low, mid and high tom |
+| `ch`, `oh` | Closed and open hat |
+| `cy` | Cymbal |
+| `pc` | Percussion |
+| `misc` | A name without any of these codes |
+
+The code has to be a part of its own, between dashes, underscores or spaces. If there
+are several, the last one counts. When the folder has a file with that name already, the
+next is `up-ss-2.wav`, then `up-ss-3.wav` and so on.
+
+### Several takes
+
+Several takes get a new folder of their own, with the sound's name and the next free
+number. How they were recorded shows in the names too:
 
 | Variation mode | Folder | Files |
 | --- | --- | --- |
@@ -94,18 +120,19 @@ How the takes were recorded shows in the names too:
 | **VELOCITY** | `low_tom-v-2` | `low_tom-2-v-1.wav` (the softest hit), `low_tom-2-v-2.wav` and so on |
 
 The number is one more than the highest that this name has so far, counted
-separately for the two kinds. Saving never replaces or removes anything. The tooltip
-shows the new folder's name.
+separately for the two kinds.
+
+### Saving again, dragging, and the folder
 
 Pressing **SAVE** again doesn't make a copy, as long as the takes, the name and the
-folder to save in are the same and the saved folder is still there.
+folder to save in are the same and what was saved is still there.
 
 Dragging takes out saves them in the same way first, unless they are saved already.
 The other program can then use the files where they are. A sound without a name is
 saved as `untitled`.
 
 The files are 24-bit, at Rack's sample rate, and each is raised or lowered to a peak
-of -1 dB. The folders go into `Music/Magpie/one-shots` in your home folder, or
+of -1 dB. All of these folders are in `Music/Magpie/one-shots` in your home folder, or
 another that you choose in the menu.
 
 The patch keeps the takes too, saved or not, and so does Rack's autosave. It doesn't

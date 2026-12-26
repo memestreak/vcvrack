@@ -123,7 +123,8 @@ private:
 		Mode mode = VARIATION;
 		bool saved = false;
 		/** Where they were saved last: the folder set in the menu then, the clean
-		name, and the sound's own folder. Empty in patches from before 2.4.8. */
+		name, and the sound's own folder, or a single take's file with the folder
+		it is in. Empty in patches from before 2.4.8. */
 		std::string savedIn, savedName, savedAs;
 	};
 	/** Who may touch `recorder`: the audio thread while RUNNING, else the main one. */
