@@ -120,8 +120,8 @@ are several, the last one counts.
 
 ### A single take
 
-One take is saved as a file, such as `ss/up-ss.wav`. When that name is taken, the next is
-`ss/up-ss-2.wav`, then `ss/up-ss-3.wav` and so on.
+One take is saved as a file that always ends in a number: `ss/up-ss-1.wav`, then
+`ss/up-ss-2.wav` and so on.
 
 ### Several takes
 
