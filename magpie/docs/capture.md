@@ -130,13 +130,12 @@ and the next free number. How they were recorded shows in the names too:
 
 | Variation mode | Folder | Files |
 | --- | --- | --- |
-| **DRIFT** | `sd/alia-sd-1` | `alia-sd-1-1.wav`, `alia-sd-1-2.wav` and so on |
+| **DRIFT** | `sd/alia-sd-m-1` (`m` for multi-sample) | `alia-sd-1-m-1.wav`, `alia-sd-1-m-2.wav` and so on |
 | **VELOCITY** | `sd/alia-sd-v-1` | `alia-sd-1-v-1.wav` (the softest hit), `alia-sd-1-v-2.wav` and so on |
 
-The number starts at 1. After that it is one more than the last set with this name,
-counted separately for the two kinds. A number that a single take or anything else
-already has is left out: with `sd/alia-sd-2.wav` there, `sd/alia-sd-1` is followed by
-`sd/alia-sd-3`.
+The number starts at 1. After that it is one more than the last set with this name.
+Single takes and the two kinds of sets are counted separately. A number is left out if
+anything else in the folder has that name already.
 
 ### Saving again, dragging, and the folder
 

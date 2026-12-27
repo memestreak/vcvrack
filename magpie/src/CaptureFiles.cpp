@@ -150,9 +150,9 @@ std::string drumFolder(const std::string& cleanName) {
 	return found;
 }
 
-/** What comes before a number, for each kind of takes. */
+/** What comes before a number, for each kind of set: velocity or multi-sample. */
 static std::string numberPrefix(const std::string& name, bool byVelocity) {
-	return name + (byVelocity ? "-v-" : "-");
+	return name + (byVelocity ? "-v-" : "-m-");
 }
 
 /** The number in a name that is only the prefix and digits, or 0. */
@@ -200,7 +200,7 @@ static int nextNumber(const std::string& folder, const std::string& prefix) {
 	return number;
 }
 
-/** A take's file, such as kick-2-1.wav or kick-2-v-1.wav. `take` counts from 0. */
+/** A take's file, such as kick-2-m-1.wav or kick-2-v-1.wav. `take` counts from 0. */
 static std::string fileName(const std::string& name, const std::string& number, bool byVelocity, int take) {
 	return numberPrefix(name + "-" + number, byVelocity) + std::to_string(take + 1) + ".wav";
 }
@@ -211,7 +211,12 @@ std::vector<std::string> soundFiles(const std::string& folder, const std::string
 	if (count == 1) return {system::join(folder, savedAs)};
 	// Up to 2.5.36, sets were not in a drum's folder.
 	std::string set = savedAs.substr(savedAs.rfind('/') + 1);
-	if (set.compare(0, prefix.size(), prefix)) return paths;
+	if (set.compare(0, prefix.size(), prefix)) {
+		// Up to 2.5.38, other sets than velocity had no letter: kick-2 with kick-2-1.wav.
+		if (byVelocity || !numberAfter(name + "-", set)) return paths;
+		for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, set + "-" + std::to_string(i + 1) + ".wav"));
+		return paths;
+	}
 	for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, fileName(name, set.substr(prefix.size()), byVelocity, i)));
 	return paths;
 }

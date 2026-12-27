@@ -42,9 +42,10 @@ it made there. Nothing that exists is changed, and a failure leaves no files beh
 It all goes into the sound's drumFolder(). A single take becomes a file with
 the next number: ss/up-ss-1.wav, ss/up-ss-2.wav and so on.
 
-Several get a new folder. With the clean name and the next number, that is ss/up-ss-1
-with up-ss-1-1.wav and so on, or ss/up-ss-v-1 with up-ss-1-v-1.wav for takes that
-differ by velocity. A file and a folder never get the same name, apart from .wav. */
+Several get a new folder. With the clean name and the next number, that is ss/up-ss-m-1
+with up-ss-1-m-1.wav and so on (m for multi-sample), or ss/up-ss-v-1 with
+up-ss-1-v-1.wav for takes that differ by velocity. A file and a folder never get the
+same name, apart from .wav. */
 SaveResult saveSound(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs);
 
 /** Where saveSound() put the files of `count` takes, in their order. `savedAs` is
