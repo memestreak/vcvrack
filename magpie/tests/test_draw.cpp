@@ -301,11 +301,12 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	savePart(H, 0, 2 * ROW * SCALE, dr::WIDTH * SCALE, HEIGHT * SCALE, "build/drum-cv-no-note.png");
 }
 
-/** Capture with takes to save, while recording by velocity, while playing, and as
-it opens. The first is also saved alone, for the guide. */
+/** Capture with takes to save, while recording by velocity, while playing, as it
+opens, and with velocity takes to save. The first is also saved alone, for the guide,
+and the last, for the readme. */
 static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	namespace cl = capturelayout;
-	const int SCALE = 3, GAP = 20, SIDES = 4, W = (SIDES * cl::WIDTH + (SIDES - 1) * GAP) * SCALE, H = HEIGHT * SCALE;
+	const int SCALE = 3, GAP = 20, SIDES = 5, W = (SIDES * cl::WIDTH + (SIDES - 1) * GAP) * SCALE, H = HEIGHT * SCALE;
 	int bold = nvgFindFont(vg, "bold"), mono = nvgFindFont(vg, "mono");
 	CHECK(bold >= 0 && mono >= 0);
 	window::Svg panel;
@@ -335,16 +336,17 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 	beginPicture(vg, W, H, SCALE);
 	for (int side = 0; side < SIDES; side++) {
 		CaptureScreen screen;
-		screen.layers = side == 1 ? 8 : 4;
-		screen.velocityMode = side == 1;
-		if (side < 3)
-			for (int i = 0; i < screen.layers; i++) screen.takes[i] = drum(side == 1 ? capture::velocityOf(i, 8, 0.1f) : 8 - i % 3, 3000 + 400 * (i * 7 % 4));
+		const bool velocity = side == 1 || side == 4, opened = side == 3;
+		screen.layers = velocity ? 8 : 4;
+		screen.velocityMode = velocity;
+		if (!opened)
+			for (int i = 0; i < screen.layers; i++) screen.takes[i] = drum(velocity ? capture::velocityOf(i, 8, 0.1f) : 8 - i % 3, 3000 + 400 * (i * 7 % 4));
 		screen.recording = screen.replacing = side == 1;
 		screen.newTakes = side == 1 ? 2 : 0;
 		screen.playingAll = side == 2;
-		screen.selectedPad = side;
+		screen.selectedPad = side == 4 ? 7 : side;
 		screen.active = side == 1 ? 2 : side == 2 ? 1 : -1;
-		screen.showsNameHint = side == 3;
+		screen.showsNameHint = opened;
 		if (side == 2) screen.selection.chooseTo(1), screen.selection.chooseTo(2);
 
 		nvgSave(vg);
@@ -362,13 +364,14 @@ static void drawCapture(NVGcontext* vg, int medium, const char* path) {
 		name.fontSize = cl::DISPLAY_TEXT;
 		name.smallestSize = cl::LABEL_TEXT;
 		name.useMono();
-		if (side < 3) name.text = "Ultra-Perc Snare";
+		if (!opened) name.text = "Ultra-Perc Snare";
 		nvgTranslate(vg, cl::NAME.x, cl::NAME.y);
 		name.drawText(vg, mono, false);
 		nvgRestore(vg);
 	}
 	savePicture(vg, W, H, path);
 	savePart(H, 0, 0, cl::WIDTH * SCALE, HEIGHT * SCALE, "build/capture-guide.png");
+	savePart(H, 4 * (cl::WIDTH + GAP) * SCALE, 0, cl::WIDTH * SCALE, HEIGHT * SCALE, "build/capture-velocity.png");
 }
 
 int main(int argc, char** argv) {
@@ -545,6 +548,8 @@ int main(int argc, char** argv) {
 	CHECK(empty.rows.size() == 1 && empty.indexAt(vg, "", math::Vec(50, 50)) == 0);
 
 	savePicture(vg, W, H, argv[1]);
+	savePart(H, 0, 0, WIDTH * SCALE, HEIGHT * SCALE, "build/pad-strip.png");
+	savePart(H, CV8_X * SCALE, 0, ad::WIDTH * SCALE, HEIGHT * SCALE, "build/cv-8.png");
 
 	drawDrumCv(vg, font, argv[2]);
 	drawCapture(vg, font, argv[3]);

@@ -1,6 +1,6 @@
 # vcvrack README
 
-The Magpie Utilities plugin, with the Pad Strip, CV 8, Drum CV and Capture modules, is in [magpie](magpie/README.md).
+The Magpie Utilities plugin, with the Drum CV, CV 8, Capture and Pad Strip modules, is in [magpie](magpie/README.md). They are tools for making multi-layer samples from hardware synthesizers.
 
 ## Setup
 ```sh
