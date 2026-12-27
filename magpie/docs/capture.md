@@ -98,10 +98,10 @@ back to 0 when released. How hard it is pressed makes no difference.
 adds a number where one is needed, so there is no need to type one. Saving never
 replaces or removes anything. The tooltip shows what was saved.
 
-### A single take
+### Folders for drums
 
-One take is saved as a file in the folder for its kind of drum. A code in the name says
-which: `up-ss` is saved as `ss/up-ss.wav`.
+Every sound is saved in the folder for its kind of drum. A code in the name says which:
+`up-ss` goes into `ss`.
 
 | Code and folder | Drum |
 | --- | --- |
@@ -116,21 +116,26 @@ which: `up-ss` is saved as `ss/up-ss.wav`.
 | `misc` | A name without any of these codes |
 
 The code has to be a part of its own, between dashes, underscores or spaces. If there
-are several, the last one counts. When the folder has a file with that name already, the
-next is `up-ss-2.wav`, then `up-ss-3.wav` and so on.
+are several, the last one counts.
+
+### A single take
+
+One take is saved as a file, such as `ss/up-ss.wav`. When that name is taken, the next is
+`ss/up-ss-2.wav`, then `ss/up-ss-3.wav` and so on.
 
 ### Several takes
 
-Several takes get a new folder of their own, with the sound's name and the next free
-number. How they were recorded shows in the names too:
+Several takes get a new folder of their own in the drum's folder, with the sound's name
+and the next free number. How they were recorded shows in the names too:
 
 | Variation mode | Folder | Files |
 | --- | --- | --- |
-| **DRIFT** | `low_tom-2` | `low_tom-2-1.wav`, `low_tom-2-2.wav` and so on |
-| **VELOCITY** | `low_tom-v-2` | `low_tom-2-v-1.wav` (the softest hit), `low_tom-2-v-2.wav` and so on |
+| **DRIFT** | `sd/alia-sd-m-1` (`m` for multi-sample) | `alia-sd-1-m-1.wav`, `alia-sd-1-m-2.wav` and so on |
+| **VELOCITY** | `sd/alia-sd-v-1` | `alia-sd-1-v-1.wav` (the softest hit), `alia-sd-1-v-2.wav` and so on |
 
-The number is one more than the highest that this name has so far, counted
-separately for the two kinds.
+The number of a set starts at 1. After that it is one more than the last set with this name.
+Single takes and the two kinds of sets are counted separately. A number is left out if
+anything else in the folder has that name already.
 
 ### Saving again, dragging, and the folder
 

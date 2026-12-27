@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
-// Writes Capture's takes as WAV files: a single one into the folder for its kind of
-// drum, several into a new folder of their own.
+// Writes Capture's takes as WAV files into the folder for their kind of drum: a single
+// one as a file, several in a new folder of their own.
 
 #include <memory>
 #include <string>
@@ -32,19 +32,20 @@ std::string cleanName(const std::string& name);
 
 enum class SaveResult { SAVED, ALREADY_SAVED, NO_NAME, NO_TAKES, FAILED };
 
-/** The folder for a single take: the last part of the clean name that is a drum code,
+/** The folder for a sound: the last part of the clean name that is a drum code,
 such as ss for up-ss, or misc if there is none. */
 std::string drumFolder(const std::string& cleanName);
 
 /** Writes the takes into `folder`, each at a peak of -1 dB, and sets `savedAs` to what
 it made there. Nothing that exists is changed, and a failure leaves no files behind.
 
-A single take becomes a file in its drumFolder(): ss/up-ss.wav, or ss/up-ss-2.wav and
-so on if that name is taken.
+It all goes into the sound's drumFolder(). A single take becomes a file:
+ss/up-ss.wav, or ss/up-ss-2.wav and so on if that name is taken.
 
-Several get a new folder. With the clean name and the next number, that is kick-2 with
-kick-2-1.wav and so on, or kick-v-2 with kick-2-v-1.wav for takes that differ by
-velocity. */
+Several get a new folder. With the clean name and the next number, that is ss/up-ss-m-1
+with up-ss-1-m-1.wav and so on (m for multi-sample), or ss/up-ss-v-1 with
+up-ss-1-v-1.wav for takes that differ by velocity. A file and a folder never get the
+same name, apart from .wav. */
 SaveResult saveSound(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs);
 
 /** Where saveSound() put the files of `count` takes, in their order. `savedAs` is

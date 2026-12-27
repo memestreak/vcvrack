@@ -150,9 +150,9 @@ std::string drumFolder(const std::string& cleanName) {
 	return found;
 }
 
-/** What comes before a number, for each kind of takes. */
+/** What comes before a number, for each kind of set: velocity or multi-sample. */
 static std::string numberPrefix(const std::string& name, bool byVelocity) {
-	return name + (byVelocity ? "-v-" : "-");
+	return name + (byVelocity ? "-v-" : "-m-");
 }
 
 /** The number in a name that is only the prefix and digits, or 0. */
@@ -164,22 +164,43 @@ static int numberAfter(const std::string& prefix, const std::string& name) {
 	return std::atoi(digits.c_str());
 }
 
-/** One more than the highest number of a folder with this prefix, or the next one
-that nothing else is in the way of. */
-static int nextNumber(const std::string& folder, const std::string& prefix) {
-	std::set<std::string> names;
-	int highest = 0;
-	for (const std::string& path : system::getEntries(folder)) {
-		std::string name = string::lowercase(system::getFilename(path));
-		names.insert(name);
-		if (system::isDirectory(path)) highest = std::max(highest, numberAfter(prefix, name));
+static const std::string EXTENSION = ".wav";
+
+/** What the folder for a kind of drum holds, in lower case. */
+struct Contents {
+	std::set<std::string> folders, files; // sets of takes, and single ones without .wav
+	std::set<std::string> others;
+
+	explicit Contents(const std::string& folder) {
+		for (const std::string& path : system::getEntries(folder)) {
+			std::string name = string::lowercase(system::getFilename(path));
+			if (system::isDirectory(path)) folders.insert(name);
+			else if (name.size() > EXTENSION.size() && string::endsWith(name, EXTENSION)) files.insert(name.substr(0, name.size() - EXTENSION.size()));
+			else others.insert(name);
+		}
 	}
-	int number = highest + 1;
-	while (names.count(prefix + std::to_string(number)) || system::exists(system::join(folder, prefix + std::to_string(number)))) number++;
+	bool has(const std::string& name) const {
+		return folders.count(name) || files.count(name) || others.count(name);
+	}
+};
+
+/** One more than the highest number with this prefix. */
+static int numberAfterAll(const std::set<std::string>& names, const std::string& prefix) {
+	int highest = 0;
+	for (const std::string& name : names) highest = std::max(highest, numberAfter(prefix, name));
+	return highest + 1;
+}
+
+/** The number for a new set of takes: one more than the last set's, or the next one
+that neither a single take nor anything else has. */
+static int nextNumber(const std::string& folder, const std::string& prefix) {
+	Contents contents(folder);
+	int number = numberAfterAll(contents.folders, prefix);
+	while (contents.has(prefix + std::to_string(number)) || system::exists(system::join(folder, prefix + std::to_string(number)))) number++;
 	return number;
 }
 
-/** A take's file, such as kick-2-1.wav or kick-2-v-1.wav. `take` counts from 0. */
+/** A take's file, such as kick-2-m-1.wav or kick-2-v-1.wav. `take` counts from 0. */
 static std::string fileName(const std::string& name, const std::string& number, bool byVelocity, int take) {
 	return numberPrefix(name + "-" + number, byVelocity) + std::to_string(take + 1) + ".wav";
 }
@@ -188,8 +209,15 @@ std::vector<std::string> soundFiles(const std::string& folder, const std::string
 	std::string name = cleanName(rawName), prefix = numberPrefix(name, byVelocity);
 	std::vector<std::string> paths;
 	if (count == 1) return {system::join(folder, savedAs)};
-	if (savedAs.compare(0, prefix.size(), prefix)) return paths;
-	for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, fileName(name, savedAs.substr(prefix.size()), byVelocity, i)));
+	// Up to 2.5.36, sets were not in a drum's folder.
+	std::string set = savedAs.substr(savedAs.rfind('/') + 1);
+	if (set.compare(0, prefix.size(), prefix)) {
+		// Up to 2.5.38, other sets than velocity had no letter: kick-2 with kick-2-1.wav.
+		if (byVelocity || !numberAfter(name + "-", set)) return paths;
+		for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, set + "-" + std::to_string(i + 1) + ".wav"));
+		return paths;
+	}
+	for (int i = 0; i < count; i++) paths.push_back(system::join(folder, savedAs, fileName(name, set.substr(prefix.size()), byVelocity, i)));
 	return paths;
 }
 
@@ -202,18 +230,14 @@ static bool writeNormalized(const std::string& path, const Take& take) {
 }
 
 /** A file name that is free in `folder`: up-ss.wav, or else one more than the highest
-number there is, such as up-ss-3.wav. */
+number there is, such as up-ss-3.wav. It isn't the name of a set of takes either. */
 static std::string freeFileName(const std::string& folder, const std::string& name) {
-	const std::string EXTENSION = ".wav", prefix = name + "-";
-	bool taken = system::exists(system::join(folder, name + EXTENSION));
-	int highest = 1; // the one without a number
-	for (const std::string& path : system::getEntries(folder)) {
-		std::string entry = string::lowercase(system::getFilename(path));
-		if (entry == name + EXTENSION) taken = true;
-		if (entry.size() <= EXTENSION.size() || entry.substr(entry.size() - EXTENSION.size()) != EXTENSION) continue;
-		highest = std::max(highest, numberAfter(prefix, entry.substr(0, entry.size() - EXTENSION.size())));
-	}
-	return (taken ? prefix + std::to_string(highest + 1) : name) + EXTENSION;
+	Contents contents(folder);
+	if (!contents.has(name) && !contents.has(name + EXTENSION)) return name + EXTENSION;
+	const std::string prefix = name + "-";
+	int number = std::max(2, numberAfterAll(contents.files, prefix)); // the first has no number
+	while (contents.has(prefix + std::to_string(number))) number++;
+	return prefix + std::to_string(number) + EXTENSION;
 }
 
 /** Creates an empty file. Returns false if there is something with that name. */
@@ -222,18 +246,18 @@ static bool reserveFile(const std::string& path) {
 	return file && std::fclose(file) == 0;
 }
 
+/** Saves a single take in `folder`. `savedAs` becomes the file's name. */
 static SaveResult saveSingle(const std::string& folder, const std::string& name, const Take& take, std::string& savedAs) {
-	std::string drum = drumFolder(name), drumPath = system::join(folder, drum), incoming = system::join(drumPath, "." + name + ".new");
-	system::createDirectories(drumPath); // false if it is there already
-	if (!system::isDirectory(drumPath)) return SaveResult::FAILED;
+	std::string incoming = system::join(folder, "." + name + ".new");
+	system::removeRecursively(incoming); // a crash can leave one
 	bool saved = false;
 	if (writeNormalized(incoming, take)) {
 		for (int i = 0; !saved && i < SAVE_TRIES; i++) {
-			std::string file = freeFileName(drumPath, name), target = system::join(drumPath, file);
+			std::string file = freeFileName(folder, name), target = system::join(folder, file);
 			// Renaming replaces a file, so this makes sure that it is only our own.
 			if (!reserveFile(target)) continue;
 			saved = system::rename(incoming, target);
-			if (saved) savedAs = drum + "/" + file;
+			if (saved) savedAs = file;
 			else system::remove(target);
 		}
 	}
@@ -241,11 +265,8 @@ static SaveResult saveSingle(const std::string& folder, const std::string& name,
 	return saved ? SaveResult::SAVED : SaveResult::FAILED;
 }
 
-SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
-	std::string name = cleanName(rawName);
-	if (name.empty()) return SaveResult::NO_NAME;
-	if (takes.empty()) return SaveResult::NO_TAKES;
-	if (takes.size() == 1) return saveSingle(folder, name, *takes[0], savedAs);
+/** Saves several takes in a new folder in `folder`. `savedAs` becomes its name. */
+static SaveResult saveSet(const std::string& folder, const std::string& name, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
 	std::string prefix = numberPrefix(name, byVelocity), incoming = system::join(folder, "." + name + ".new");
 	for (int i = 0; i < SAVE_TRIES; i++) {
 		int number = nextNumber(folder, prefix);
@@ -264,6 +285,18 @@ SaveResult saveSound(const std::string& folder, const std::string& rawName, cons
 		if (!written || !system::exists(target)) break;
 	}
 	return SaveResult::FAILED;
+}
+
+SaveResult saveSound(const std::string& folder, const std::string& rawName, const std::vector<TakePtr>& takes, bool byVelocity, std::string& savedAs) {
+	std::string name = cleanName(rawName);
+	if (name.empty()) return SaveResult::NO_NAME;
+	if (takes.empty()) return SaveResult::NO_TAKES;
+	std::string drum = drumFolder(name), drumPath = system::join(folder, drum), made;
+	system::createDirectories(drumPath); // false if it is there already
+	if (!system::isDirectory(drumPath)) return SaveResult::FAILED;
+	SaveResult result = takes.size() == 1 ? saveSingle(drumPath, name, *takes[0], made) : saveSet(drumPath, name, takes, byVelocity, made);
+	if (result == SaveResult::SAVED) savedAs = drum + "/" + made;
+	return result;
 }
 
 } // namespace capture
