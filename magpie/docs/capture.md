@@ -120,8 +120,8 @@ are several, the last one counts.
 
 ### A single take
 
-One take is saved as a file that always ends in a number: `ss/up-ss-1.wav`, then
-`ss/up-ss-2.wav` and so on.
+One take is saved as a file, such as `ss/up-ss.wav`. When that name is taken, the next is
+`ss/up-ss-2.wav`, then `ss/up-ss-3.wav` and so on.
 
 ### Several takes
 
@@ -133,7 +133,7 @@ and the next free number. How they were recorded shows in the names too:
 | **DRIFT** | `sd/alia-sd-m-1` (`m` for multi-sample) | `alia-sd-1-m-1.wav`, `alia-sd-1-m-2.wav` and so on |
 | **VELOCITY** | `sd/alia-sd-v-1` | `alia-sd-1-v-1.wav` (the softest hit), `alia-sd-1-v-2.wav` and so on |
 
-The number starts at 1. After that it is one more than the last set with this name.
+The number of a set starts at 1. After that it is one more than the last set with this name.
 Single takes and the two kinds of sets are counted separately. A number is left out if
 anything else in the folder has that name already.
 

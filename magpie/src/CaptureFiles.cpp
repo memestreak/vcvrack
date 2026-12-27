@@ -229,12 +229,13 @@ static bool writeNormalized(const std::string& path, const Take& take) {
 	return writeWav(path, take, WavFormat::PCM_24, take.peak > 0 ? PEAK / take.peak : 0);
 }
 
-/** A file name that is free in `folder`: up-ss-1.wav, or else one more than the highest
+/** A file name that is free in `folder`: up-ss.wav, or else one more than the highest
 number there is, such as up-ss-3.wav. It isn't the name of a set of takes either. */
 static std::string freeFileName(const std::string& folder, const std::string& name) {
 	Contents contents(folder);
+	if (!contents.has(name) && !contents.has(name + EXTENSION)) return name + EXTENSION;
 	const std::string prefix = name + "-";
-	int number = numberAfterAll(contents.files, prefix);
+	int number = std::max(2, numberAfterAll(contents.files, prefix)); // the first has no number
 	while (contents.has(prefix + std::to_string(number))) number++;
 	return prefix + std::to_string(number) + EXTENSION;
 }

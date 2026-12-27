@@ -706,20 +706,20 @@ static void testFiles(const std::string& folder) {
 		CHECK(near(readTake(SINGLES + "/" + savedAs).peak, std::pow(10.f, -1 / 20.f), 1e-6f));
 		return savedAs;
 	};
-	CHECK(saveOne("up-ss") == "ss/up-ss-1.wav" && saveOne("UP SS") == "ss/up_ss-1.wav" && saveOne("Up-SS", true) == "ss/up-ss-2.wav" && saveOne("up-ss") == "ss/up-ss-3.wav");
-	CHECK(saveOne("up-sd") == "sd/up-sd-1.wav" && saveOne("Conga") == "misc/conga-1.wav" && saveOne("conga") == "misc/conga-2.wav");
-	CHECK((names(SINGLES) == Names{"misc", "sd", "ss"}) && (names(SINGLES + "/ss") == Names{"up-ss-1.wav", "up-ss-2.wav", "up-ss-3.wav", "up_ss-1.wav"}));
+	CHECK(saveOne("up-ss") == "ss/up-ss.wav" && saveOne("UP SS") == "ss/up_ss.wav" && saveOne("Up-SS", true) == "ss/up-ss-2.wav" && saveOne("up-ss") == "ss/up-ss-3.wav");
+	CHECK(saveOne("up-sd") == "sd/up-sd.wav" && saveOne("Conga") == "misc/conga.wav" && saveOne("conga") == "misc/conga-2.wav");
+	CHECK((names(SINGLES) == Names{"misc", "sd", "ss"}) && (names(SINGLES + "/ss") == Names{"up-ss-2.wav", "up-ss-3.wav", "up-ss.wav", "up_ss.wav"}));
 	// Upper case counts, gaps stay, and names that only look alike don't count.
 	std::ofstream(SINGLES + "/ss/UP-SS-7.WAV") << "mine";
 	std::ofstream(SINGLES + "/ss/up-ss-9.txt") << "mine";
 	std::ofstream(SINGLES + "/ss/up-ss-hard-9.wav") << "mine";
 	CHECK(saveOne("up-ss") == "ss/up-ss-8.wav" && system::getFileSize(SINGLES + "/ss/UP-SS-7.WAV") == 4);
 	// A number that was typed stays.
-	CHECK(saveOne("up-ss-3") == "ss/up-ss-3-1.wav" && saveOne("up-ss-20") == "ss/up-ss-20-1.wav" && saveOne("up-ss") == "ss/up-ss-9.wav");
-	// One without a number, from an older version, stays.
+	CHECK(saveOne("up-ss-3") == "ss/up-ss-3-2.wav" && saveOne("up-ss-20") == "ss/up-ss-20.wav" && saveOne("up-ss") == "ss/up-ss-21.wav");
+	// One that ends in -1, from version 2.5.38 or 2.5.39, is not in the way.
 	system::createDirectories(SINGLES + "/lt");
-	std::ofstream(SINGLES + "/lt/up-lt.wav") << "mine";
-	CHECK(saveOne("up-lt") == "lt/up-lt-1.wav" && system::getFileSize(SINGLES + "/lt/up-lt.wav") == 4);
+	std::ofstream(SINGLES + "/lt/up-lt-1.wav") << "mine";
+	CHECK(saveOne("up-lt") == "lt/up-lt.wav" && saveOne("up-lt") == "lt/up-lt-2.wav" && system::getFileSize(SINGLES + "/lt/up-lt-1.wav") == 4);
 	// Several takes get a folder beside these. Neither gets the other's name.
 	auto saveSet = [&](const std::string& name, bool byVelocity) {
 		std::string savedAs;
@@ -728,22 +728,22 @@ static void testFiles(const std::string& folder) {
 	};
 	CHECK(saveSet("alia-bd-hard", true) == "bd/alia-bd-hard-v-1" && saveSet("Alia-BD-Hard", true) == "bd/alia-bd-hard-v-2" && saveSet("alia-bd-hard", false) == "bd/alia-bd-hard-m-1");
 	CHECK((names(SINGLES + "/bd/alia-bd-hard-v-2") == Names{"alia-bd-hard-2-v-1.wav", "alia-bd-hard-2-v-2.wav"}));
-	CHECK(saveOne("alia-sd") == "sd/alia-sd-1.wav" && saveOne("alia-sd") == "sd/alia-sd-2.wav");
+	CHECK(saveOne("alia-sd") == "sd/alia-sd.wav" && saveOne("alia-sd") == "sd/alia-sd-2.wav");
 	// Each kind has its own count, whatever the others have.
 	CHECK(saveSet("alia-sd", false) == "sd/alia-sd-m-1" && saveSet("alia-sd", false) == "sd/alia-sd-m-2" && saveSet("alia-sd", true) == "sd/alia-sd-v-1");
 	CHECK((names(SINGLES + "/sd/alia-sd-m-2") == Names{"alia-sd-2-m-1.wav", "alia-sd-2-m-2.wav"}) && saveOne("alia-sd") == "sd/alia-sd-3.wav");
 	// Only a name that looks like the other kind's is in the way.
 	std::ofstream(SINGLES + "/sd/ALIA-SD-M-3.WAV") << "mine";
-	CHECK(saveSet("alia-sd", false) == "sd/alia-sd-m-4" && saveOne("alia-sd-v") == "sd/alia-sd-v-2.wav" && saveSet("alia-sd", true) == "sd/alia-sd-v-3");
+	CHECK(saveSet("alia-sd", false) == "sd/alia-sd-m-4" && saveOne("alia-sd-v") == "sd/alia-sd-v.wav" && saveOne("alia-sd-v") == "sd/alia-sd-v-2.wav" && saveSet("alia-sd", true) == "sd/alia-sd-v-3");
 	// Folders from an older version, without the letter, don't count for sets.
 	system::createDirectories(SINGLES + "/oh/up-oh-1");
-	CHECK(saveSet("up-oh", false) == "oh/up-oh-m-1" && saveOne("up-oh") == "oh/up-oh-2.wav");
+	CHECK(saveSet("up-oh", false) == "oh/up-oh-m-1" && saveOne("up-oh") == "oh/up-oh.wav");
 	// Sets that an older version saved outside of the drums' folders don't count.
 	system::createDirectories(SINGLES + "/up-cp-v-4");
 	CHECK(saveSet("up-cp", true) == "cp/up-cp-v-1");
 	// Left by a crash while saving the other kind.
 	system::createDirectories(SINGLES + "/ht/.up-ht.new");
-	CHECK(saveOne("up-ht") == "ht/up-ht-1.wav" && !system::exists(SINGLES + "/ht/.up-ht.new"));
+	CHECK(saveOne("up-ht") == "ht/up-ht.wav" && !system::exists(SINGLES + "/ht/.up-ht.new"));
 	// Failures leave no files behind.
 	before = names(SINGLES + "/ss");
 	CHECK(chmod((SINGLES + "/ss").c_str(), 0555) == 0);
@@ -942,11 +942,11 @@ static void testDraggingOut(const std::string& folder) {
 	// A single take is a file in its drum's folder, for SAVE and dragging alike.
 	m->setLayers(1);
 	drum.capture();
-	CHECK(m->getFiles({0}) == Paths{SOUNDS + "/misc/low_tom-1.wav"});
+	CHECK(m->getFiles({0}) == Paths{SOUNDS + "/misc/low_tom.wav"});
 	m->editText(M::NAME_TEXT, "up-ss");
-	CHECK(m->save() == SaveResult::SAVED && m->getStatus().text == "Saved ss/up-ss-1.wav" && m->getFiles({0}) == Paths{SOUNDS + "/ss/up-ss-1.wav"});
-	CHECK(m->save() == SaveResult::ALREADY_SAVED && m->getStatus().text == "Already saved as ss/up-ss-1.wav");
-	CHECK(system::remove(SOUNDS + "/ss/up-ss-1.wav") && m->save() == SaveResult::SAVED && system::isFile(SOUNDS + "/ss/up-ss-1.wav"));
+	CHECK(m->save() == SaveResult::SAVED && m->getStatus().text == "Saved ss/up-ss.wav" && m->getFiles({0}) == Paths{SOUNDS + "/ss/up-ss.wav"});
+	CHECK(m->save() == SaveResult::ALREADY_SAVED && m->getStatus().text == "Already saved as ss/up-ss.wav");
+	CHECK(system::remove(SOUNDS + "/ss/up-ss.wav") && m->save() == SaveResult::SAVED && system::isFile(SOUNDS + "/ss/up-ss.wav"));
 	m->retake(0);
 	drum.finish();
 	CHECK(m->getFiles({0}) == Paths{SOUNDS + "/ss/up-ss-2.wav"});

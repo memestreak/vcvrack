@@ -39,8 +39,8 @@ std::string drumFolder(const std::string& cleanName);
 /** Writes the takes into `folder`, each at a peak of -1 dB, and sets `savedAs` to what
 it made there. Nothing that exists is changed, and a failure leaves no files behind.
 
-It all goes into the sound's drumFolder(). A single take becomes a file with
-the next number: ss/up-ss-1.wav, ss/up-ss-2.wav and so on.
+It all goes into the sound's drumFolder(). A single take becomes a file:
+ss/up-ss.wav, or ss/up-ss-2.wav and so on if that name is taken.
 
 Several get a new folder. With the clean name and the next number, that is ss/up-ss-m-1
 with up-ss-1-m-1.wav and so on (m for multi-sample), or ss/up-ss-v-1 with
