@@ -451,7 +451,7 @@ static void testCvInputs() {
 static void testFactory() {
 	Library library = Library::load();
 	CHECK(library.problems.empty() && library.modules.size() == 9);
-	const std::vector<std::string> steady = {"PITCH", "V/OCT", "MODE", "RANGE", "A-PROG", "B-PROG", "MODEL", "GAIN", "N-VCA", "A-VCA", "B-VCA", "DELAY", "LEVEL", "VELOCITY"};
+	const std::vector<std::string> steady = {"PITCH", "V/OCT", "MODE", "RANGE", "S/L/M", "B/A/T", "A-PROG", "B-PROG", "MODEL", "GAIN", "N-VCA", "A-VCA", "B-VCA", "DELAY", "LEVEL", "VELOCITY"};
 	for (const ModulePreset& preset : library.modules) {
 		CHECK(preset.factory && !preset.sounds.empty());
 		for (const Column& column : preset.columns)
