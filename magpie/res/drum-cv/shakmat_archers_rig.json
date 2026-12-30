@@ -1,0 +1,48 @@
+{
+  "module": "Shakmat Archer's Rig",
+  "columns": [
+    {"label": "TUNE", "low": -5, "high": 5},
+    {"label": "DECAY", "low": -5, "high": 5},
+    {"label": "EFFECT", "low": -5, "high": 5},
+    {"label": "FILTER", "low": -5, "high": 5},
+    {"label": "VELOCITY", "low": 0, "high": 5},
+    {"label": "PRESET", "low": -5, "high": 5}
+  ],
+  "sounds": [
+    {
+      "name": "Closed Hat",
+      "note": "OH TRIG, knobs noon, SRC 808, FILT HiPass, RNG Medium",
+      "knobs": [0, -3.5, -5, 0.5, 2.5, 0],
+      "velocity": [0, 0.5, 0, -0.8, 2.5, 0],
+      "variation": [0, 0.1, 0, 0.1, 0, 0]
+    },
+    {
+      "name": "Open Hat",
+      "note": "OH TRIG, knobs noon, SRC 808, FILT HiPass, RNG Medium",
+      "knobs": [0, 1, -5, 0.5, 2.5, 0],
+      "velocity": [0, 0.5, 0, -0.8, 2.5, 0],
+      "variation": [0, 0.1, 0, 0.1, 0, 0]
+    },
+    {
+      "name": "Cymbal",
+      "note": "OH TRIG, knobs noon, SRC Metal, FX Ring, FILT HiPass, RNG Low",
+      "knobs": [0, 3.5, -1, 0, 2.5, 0],
+      "velocity": [0, 0.5, 0.5, -0.8, 2.5, 0],
+      "variation": [0, 0.1, 0.1, 0.1, 0, 0]
+    },
+    {
+      "name": "Shaker",
+      "note": "OH TRIG, knobs noon, SRC Grains, FILT Band-pass, RNG Medium",
+      "knobs": [0, -2.5, -5, -0.5, 2.5, 0],
+      "velocity": [0, 0.4, 0, 0.8, 2.5, 0],
+      "variation": [0, 0.1, 0, 0.1, 0, 0]
+    },
+    {
+      "name": "Cowbell",
+      "note": "OH TRIG, knobs noon, SRC Bell, FILT Band-pass, RNG Full",
+      "knobs": [0, -1.5, -5, -0.5, 2.5, 0],
+      "velocity": [0, 0.4, 0, 0.8, 2.5, 0],
+      "variation": [0, 0.1, 0, 0.1, 0, 0]
+    }
+  ]
+}

@@ -79,6 +79,35 @@ set the switches by hand:
 
 [incus]: https://noiseengineering.us/manuals/incus-iteritas-alia/
 
+## Shakmat Archer's Rig sounds
+
+**Closed Hat, Open Hat, Cymbal, Shaker** and **Cowbell** are our own estimates from the
+[manual][archer]. None has been tried on the hardware, so tune by ear.
+
+Patch the trigger to **OH TRIG** for all of them, the closed hat too: the manual describes
+the decay CV only for the open hat. Hold **CLOSED** and turn Decay fully down once,
+so that the closed hat's decay, which is also the open hat's shortest, is out of the way.
+Then set the module's four knobs to noon, and in its menu:
+
+| Sound | SRC | FX | FILT | RNG |
+| --- | --- | --- | --- | --- |
+| Closed Hat, Open Hat | 808 | any | HiPass | Medium |
+| Cymbal | Metal | Ring Modulation | HiPass | Low |
+| Shaker | Grains | any | Band-pass | Medium |
+| Cowbell | Bell | any | Band-pass | Full |
+
+Set GAIN to 6, and VLCT to 0 for the widest range from soft to hard. Where FX is
+"any", **EFFECT** at -5 V should bypass it, as the knob does when fully down. That the CVs
+add to the knobs is our assumption, because the manual doesn't say.
+
+In DRIFT, **VELOCITY** stays at its knob, 2.5 V. Turn it up to 5 V for full level.
+
+**PRESET** chooses one of the module's own 16 presets in the current bank. A preset
+brings its own menu settings and knob positions, so leave that jack unpatched to use the
+settings above. The manual doesn't say which voltage gives which preset.
+
+[archer]: https://shakmat.com/doc/ar/AR-User_Manual.pdf
+
 ## What makes hits differ
 
 The ring around each knob shows and edits one of two amounts. Drag it,

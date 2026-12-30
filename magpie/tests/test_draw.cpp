@@ -209,7 +209,7 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	CHECK(dr::TRIGGER_OUT_PLATE.y == dr::OUT_PLATE.y && dr::TRIGGER_OUT_PLATE.y < dr::TRIG_OUT_LABEL - dr::LABEL_TEXT / 2);
 
 	std::vector<drumcv::ModulePreset> modules = drumcv::Library::load().modules;
-	CHECK(modules.size() == 10);
+	CHECK(modules.size() == 11);
 	auto first = std::find_if(modules.begin(), modules.end(), [](const drumcv::ModulePreset& m) { return m.name == "SSF Entity Ultra-Perc"; });
 	CHECK(first != modules.end());
 	std::rotate(modules.begin(), first, first + 1);
