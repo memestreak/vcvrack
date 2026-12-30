@@ -56,6 +56,29 @@ Alia's sounds have not been tried on the hardware, so tune by ear.
 
 [patchbook]: https://cdn.shopify.com/s/files/1/0552/0923/0485/files/BIA_patchbook_1c7dc766-c0a7-4fad-b9f8-41990cbf7cd3.pdf
 
+## Incus Iteritas Alia sounds
+
+- **Kick, Snare, Clink** and **Whoosh** were set by ear on the hardware.
+- **Wobble Kick, FM Pluck** and **Supersaw Stab** are starting patches in Noise
+  Engineering's [manual][incus]. The knob positions were read off its drawings, which
+  give no pitch. These three have not been tried on the hardware.
+
+The velocity amounts are ours. Tune Pitch by ear.
+
+Turn the module's own knobs fully down, except Pitch, and set its switches to Grind and
+Bass. The **G/I/H** and **B/A/T** CVs choose the settings from there, as we take it from
+the Basimilus Iteritas Alter, because the Incus manual doesn't say. If you don't patch those two,
+set the switches by hand:
+
+| Sound | Mode | Range |
+| --- | --- | --- |
+| Kick, Wobble Kick, Supersaw Stab | Grind | Bass |
+| Snare | Grind | Alto |
+| Clink | Impact | Treble |
+| Whoosh, FM Pluck | Heavy | Alto |
+
+[incus]: https://noiseengineering.us/manuals/incus-iteritas-alia/
+
 ## What makes hits differ
 
 The ring around each knob shows and edits one of two amounts. Drag it,
