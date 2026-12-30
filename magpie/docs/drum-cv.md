@@ -58,10 +58,12 @@ Alia's sounds have not been tried on the hardware, so tune by ear.
 
 ## Incus Iteritas Alia sounds
 
-**Kick, Wobble Kick, Snare, FM Pluck** and **Supersaw Stab** are the five starting
-patches in Noise Engineering's [manual][incus]. The knob positions were read off its
-drawings, and the velocity amounts are ours. The drawings give no pitch, so tune it by
-ear. None of the sounds have been tried on the hardware.
+- **Snare** was set by ear on the hardware.
+- **Kick, Wobble Kick, FM Pluck** and **Supersaw Stab** are starting patches in Noise
+  Engineering's [manual][incus]. The knob positions were read off its drawings, which
+  give no pitch. These four have not been tried on the hardware.
+
+The velocity amounts are ours. Tune Pitch by ear.
 
 Turn the module's own knobs fully down, except Pitch, and set its switches to Grind and
 Bass. The **G/I/H** and **B/A/T** CVs choose the settings from there, as we take it from
@@ -72,7 +74,7 @@ set the switches by hand:
 | --- | --- | --- |
 | Kick | Impact | Bass |
 | Wobble Kick, Supersaw Stab | Grind | Bass |
-| Snare | Grind | Treble |
+| Snare | Grind | Alto |
 | FM Pluck | Heavy | Alto |
 
 [incus]: https://noiseengineering.us/manuals/incus-iteritas-alia/
