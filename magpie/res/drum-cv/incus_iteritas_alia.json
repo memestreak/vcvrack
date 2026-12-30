@@ -15,7 +15,7 @@
     {
       "name": "Kick",
       "note": "Tune Pitch by ear, other knobs down, switches on Grind and Bass",
-      "knobs": [0, 3.76, 0.57, 0, 0, 0, 0, 2.5, 0],
+      "knobs": [0.81, 1.22, 2.87, 1.1, 1.46, 0, 2.13, 0.87, 0.87],
       "velocity": [0.1, 0.5, -0.4, 0.8, 0, 0, 0.5, 0, 0],
       "variation": [0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0, 0]
     },
