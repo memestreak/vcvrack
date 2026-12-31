@@ -450,8 +450,8 @@ static void testCvInputs() {
 
 static void testFactory() {
 	Library library = Library::load();
-	CHECK(library.problems.empty() && library.modules.size() == 10);
-	const std::vector<std::string> steady = {"PITCH", "V/OCT", "MODE", "RANGE", "S/L/M", "G/I/H", "B/A/T", "A-PROG", "B-PROG", "MODEL", "GAIN", "N-VCA", "A-VCA", "B-VCA", "DELAY", "LEVEL", "VELOCITY"};
+	CHECK(library.problems.empty() && library.modules.size() == 11);
+	const std::vector<std::string> steady = {"PITCH", "V/OCT", "MODE", "RANGE", "S/L/M", "G/I/H", "B/A/T", "A-PROG", "B-PROG", "MODEL", "GAIN", "N-VCA", "A-VCA", "B-VCA", "DELAY", "LEVEL", "VELOCITY", "PRESET"};
 	for (const ModulePreset& preset : library.modules) {
 		CHECK(preset.factory && !preset.sounds.empty());
 		for (const Column& column : preset.columns)
@@ -590,7 +590,7 @@ static void testUserPresets() {
 	CHECK(saveSound("Rim", p, false) == SaveResult::SAVED && read(factoryFile) == before);
 	Library library = Library::load();
 	const ModulePreset* perc = library.findModule(PERC);
-	CHECK(library.modules.size() == 10 && perc->factory && perc->sounds.size() == 2 && perc->sounds[0].factory && !perc->sounds[1].factory);
+	CHECK(library.modules.size() == 11 && perc->factory && perc->sounds.size() == 2 && perc->sounds[0].factory && !perc->sounds[1].factory);
 	CHECK(perc->sounds[1].note == p.note && perc->sounds[1].settings == p.settings && perc->columns[0].label == "V/OCT");
 	// Again: only when told to replace.
 	p.settings.volts[4] = 2;
@@ -640,10 +640,10 @@ static void testUserPresets() {
 	// No folder at all, or one that can't be made.
 	std::string folder = asset::userDir;
 	asset::userDir = folder + "/nowhere";
-	CHECK(Library::load().modules.size() == 10);
+	CHECK(Library::load().modules.size() == 11);
 	std::ofstream(folder + "/file") << "x";
 	asset::userDir = folder + "/file";
-	CHECK(Library::load().modules.size() == 10 && saveModule("X", columns, false) == SaveResult::FAILED);
+	CHECK(Library::load().modules.size() == 11 && saveModule("X", columns, false) == SaveResult::FAILED);
 	asset::userDir = folder;
 }
 
