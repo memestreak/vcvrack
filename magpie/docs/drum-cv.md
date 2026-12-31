@@ -17,6 +17,7 @@ sampling it. It is meant for hardware: patch its outputs to
   [below](#notes).
 - Each **knob** is a voltage. Drag it, or right-click it to type one. You hear it
   at once.
+- The **number** above each knob is the CV OUT that it sends.
 - Click a knob's **name**, below it, to rename it, up to 8 characters. The name belongs to the
   chosen module, see [below](#names-of-the-knobs). Right-click it for the voltage
   range.

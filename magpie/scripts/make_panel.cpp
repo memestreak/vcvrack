@@ -353,7 +353,11 @@ int main(int argc, char** argv) {
 		// The knob and the jack cover the ends.
 		const float x = dr::columnX(i) - dr::JOIN_WIDTH / 2, above = dr::LABELS - dr::JOIN_GAP, below = dr::LABELS + dr::JOIN_GAP;
 		p += rect({x, dr::KNOBS, dr::JOIN_WIDTH, above - dr::KNOBS}, 0, OUTLINE) + rect({x, below, dr::JOIN_WIDTH, dr::IN_JACKS - below}, 0, OUTLINE);
-		label(i ? std::to_string(i).c_str() : "OUT", dr::columnX(i), i ? dr::OUT_LABELS : dr::TRIG_OUT_LABEL);
+	}
+	label("OUT", dr::columnX(0), dr::TRIG_OUT_LABEL);
+	for (int i = 1; i <= 10; i++) {
+		const std::string number = std::to_string(i);
+		for (float y : {dr::KNOB_NUMBERS, dr::OUT_LABELS}) label(number.c_str(), dr::columnX(i), y);
 	}
 	write(res + "/DrumCv.svg", dr::WIDTH, HEIGHT, p);
 
