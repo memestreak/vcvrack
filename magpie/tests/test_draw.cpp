@@ -187,6 +187,8 @@ static void drawDrumCv(NVGcontext* vg, int medium, const char* path) {
 	// Between a knob and its jack is the name, with room for a line above and below it, and the ring doesn't take its clicks.
 	const dr::Rect name = dr::labelBox(1);
 	CHECK(name.y >= dr::KNOBS + dr::COLUMN_WIDTH / 2 && name.y + name.h < dr::IN_JACKS - JACK_RADIUS);
+	CHECK(dr::KNOB_NUMBERS - dr::LABEL_TEXT / 2 > dr::SOUND_HEADING + dr::HEADING_TEXT / 2 + 5);
+	CHECK(dr::KNOB_NUMBERS + dr::LABEL_TEXT / 2 < dr::KNOBS - RING);
 	CHECK(dr::JOIN_GAP > dr::LABEL_TEXT / 2 && dr::KNOBS + dr::KNOB_RADIUS + 5 < dr::LABELS - dr::JOIN_GAP);
 	CHECK(dr::LABELS + dr::JOIN_GAP + 5 < dr::IN_JACKS - JACK_RADIUS);
 	// The outputs' heading, jacks and labels, from top to bottom.

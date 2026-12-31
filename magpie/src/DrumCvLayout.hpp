@@ -48,8 +48,8 @@ constexpr float SOUND_HEADING = 158;
 /** Column 0 is the trigger. The CVs are columns 1 to 10. */
 constexpr float columnX(int column) { return column == 0 ? TRIGGER_X : 28 + 39.4f * column; }
 constexpr float COLUMN_WIDTH = 39;
-/** From top to bottom: a knob, its name and its CV input. In column 0, the trigger's button, TRIG and its input. */
-constexpr float KNOBS = 203, LABELS = 234, IN_JACKS = 262;
+/** From top to bottom: a CV's number, its knob, its name and its CV input. In column 0, the trigger's button, TRIG and its input. */
+constexpr float KNOB_NUMBERS = 177, KNOBS = 203, LABELS = 234, IN_JACKS = 262;
 constexpr float KNOB_RADIUS = 12.5f, RING_RADIUS = 16.5f, RING_WIDTH = 3, RING_DOT_RADIUS = 2.4f;
 constexpr float LABEL_HEIGHT = 16;
 /** A thin line joins each knob to its jack, with a gap this far above and below the middle of the name. */
@@ -64,7 +64,7 @@ constexpr float TRIGGER_BOX_LINE = 1;
 /** Fills the bottom of the box, inside its line, from level with the top of the CVs' plate. */
 constexpr Rect TRIGGER_OUT_PLATE{TRIGGER_BOX.x + TRIGGER_BOX_LINE, OUT_PLATE.y, TRIGGER_BOX.w - 2 * TRIGGER_BOX_LINE, OUT_PLATE.h - TRIGGER_BOX_LINE};
 
-/** The CVs' numbers are below their jacks. The trigger's label is above, in line with the heading. */
+/** The CVs' numbers are here again, below their jacks. The trigger's label is above, in line with the heading. */
 constexpr float OUT_HEADING = 303, OUT_JACKS = 325, OUT_LABELS = 346, TRIG_OUT_LABEL = OUT_HEADING;
 
 /** A box of this size around a center. */
